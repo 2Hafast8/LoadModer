@@ -132,19 +132,19 @@ export const EditVersionLoaderModal: React.FC<EditVersionLoaderModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="w-full max-w-lg bg-[#0D1310] border border-[#1E2822] rounded-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#1E2822] bg-[#131B16]">
+      <div className="w-full max-w-lg bg-obsidian-card border border-obsidian-border rounded-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-obsidian-surface">
           <div className="flex items-center gap-2.5">
             <Cpu className="w-5 h-5 text-emerald-400" />
             <div>
-              <h3 className="text-sm font-semibold text-zinc-100">{t.modalVersion.title}</h3>
-              <p className="text-[11px] text-zinc-400 font-mono">{instance.name}</p>
+              <h3 className="text-sm font-semibold text-nordic-text">{t.modalVersion.title}</h3>
+              <p className="text-[11px] text-nordic-muted font-mono">{instance.name}</p>
             </div>
           </div>
           <button
             onClick={onClose}
             disabled={loading}
-            className="p-1 text-zinc-400 hover:text-zinc-200 hover:bg-[#1E2822] rounded transition-colors cursor-pointer"
+            className="p-1 text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover rounded transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -166,7 +166,7 @@ export const EditVersionLoaderModal: React.FC<EditVersionLoaderModalProps> = ({
           )}
 
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            <label className="block text-xs font-medium text-nordic-text mb-1.5">
               {t.modalVersion.loaderLabel}
             </label>
             <div className="grid grid-cols-2 gap-2">
@@ -178,7 +178,7 @@ export const EditVersionLoaderModal: React.FC<EditVersionLoaderModalProps> = ({
                   className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
                     loader === item.id
                       ? 'border-emerald-500/50 bg-emerald-950/20 text-emerald-300'
-                      : 'border-[#1E2822] bg-[#131B16] text-zinc-400 hover:border-zinc-700'
+                      : 'border-obsidian-border bg-obsidian-surface text-nordic-muted hover:border-obsidian-border'
                   }`}
                 >
                   <div className="text-xs font-semibold">{item.label}</div>
@@ -189,7 +189,7 @@ export const EditVersionLoaderModal: React.FC<EditVersionLoaderModalProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1.5">
+            <label className="block text-xs font-medium text-nordic-text mb-1.5">
               {t.modalVersion.versionLabel}
             </label>
             <div className="relative">
@@ -197,10 +197,10 @@ export const EditVersionLoaderModal: React.FC<EditVersionLoaderModalProps> = ({
                 value={gameVersion}
                 onChange={(e) => setGameVersion(e.target.value)}
                 disabled={fetchingVersions || loading}
-                className="w-full px-3 py-2 bg-[#131B16] border border-[#1E2822] rounded-lg text-xs text-zinc-200 focus:outline-none focus:border-emerald-500/60 font-mono cursor-pointer"
+                className="w-full px-3 py-2 bg-obsidian-surface border border-obsidian-border rounded-lg text-xs text-nordic-text focus:outline-none focus:border-emerald-500/60 font-mono cursor-pointer"
               >
                 {versions.map((ver) => (
-                  <option key={ver} value={ver} className="bg-[#0D1310] text-zinc-200">
+                  <option key={ver} value={ver} className="bg-obsidian-card text-nordic-text">
                     Minecraft {ver}
                   </option>
                 ))}
@@ -213,31 +213,31 @@ export const EditVersionLoaderModal: React.FC<EditVersionLoaderModalProps> = ({
             </div>
           </div>
 
-          <div className="p-3 bg-[#131B16] border border-[#1E2822] rounded-lg">
+          <div className="p-3 bg-obsidian-surface border border-obsidian-border rounded-lg">
             <label className="flex items-start gap-2.5 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={autoSnapshot}
                 onChange={(e) => setAutoSnapshot(e.target.checked)}
-                className="mt-0.5 rounded border-[#1E2822] text-emerald-500 focus:ring-0 focus:ring-offset-0 bg-[#0D1310] cursor-pointer"
+                className="mt-0.5 rounded border-obsidian-border text-emerald-500 focus:ring-0 focus:ring-offset-0 bg-obsidian-bg cursor-pointer"
               />
               <div className="text-xs">
-                <span className="text-zinc-200 font-medium block">
+                <span className="text-nordic-text font-medium block">
                   {t.modalVersion.snapshotToggle}
                 </span>
-                <span className="text-[11px] text-zinc-400 block mt-0.5">
+                <span className="text-[11px] text-nordic-muted block mt-0.5">
                   Menyimpan mod lama ke cadangan snapshot terisolasi dan menyiapkan direktori mods bersih untuk versi ini.
                 </span>
               </div>
             </label>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#1E2822]">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-obsidian-border">
             <button
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="px-4 py-1.5 rounded-lg border border-[#1E2822] bg-[#131B16] text-xs font-medium text-zinc-300 hover:bg-[#1A241E] transition-colors cursor-pointer"
+              className="px-4 py-1.5 rounded-lg border border-obsidian-border bg-obsidian-surface text-xs font-medium text-nordic-muted hover:bg-obsidian-hover transition-colors cursor-pointer"
             >
               {t.modalVersion.cancelBtn}
             </button>

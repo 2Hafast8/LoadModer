@@ -71,13 +71,13 @@ export const BisectView: React.FC = () => {
   return (
     <div className="flex flex-col h-full bg-obsidian-bg p-6 overflow-y-auto">
       <div className="max-w-3xl mx-auto w-full space-y-5">
-        <div data-tour="diagnostics-subtabs" className="flex items-center gap-2 border-b border-[#1E2822] pb-3">
+        <div data-tour="diagnostics-subtabs" className="flex items-center gap-2 border-b border-obsidian-border pb-3">
           <button
             onClick={() => setSubTab('logs')}
             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               subTab === 'logs'
                 ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#131B16]'
+                : 'text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover'
             }`}
           >
             <FileSearch className="w-3.5 h-3.5" />
@@ -88,7 +88,7 @@ export const BisectView: React.FC = () => {
             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               subTab === 'bisect'
                 ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                : 'text-zinc-400 hover:text-zinc-200 hover:bg-[#131B16]'
+                : 'text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover'
             }`}
           >
             <Activity className="w-3.5 h-3.5" />

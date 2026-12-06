@@ -48,8 +48,8 @@ export function getLauncherCapabilities(
 
   // 2. TLauncher (Wadah versi terisolasi di versions/<mypack>)
   if (norm.includes("tlauncher")) {
-    // Evaluasi apakah target saat ini adalah modpack TL-Mods atau bukan wadah modpack LoadModer
     const isExplicitTLMods = context?.isTLMods === true;
+    const isExplicitLoadModer = context?.isTLMods === false;
     const isNonMypackContainer =
       context?.mode === "modpack" &&
       context?.activeContainer &&
@@ -59,7 +59,7 @@ export function getLauncherCapabilities(
       path.basename(path.dirname(context!.rootDir!)).toLowerCase() === "versions" &&
       !isLoadModerModpackContainerName(path.basename(context!.rootDir!));
 
-    if (isExplicitTLMods || isNonMypackContainer || isDirectVersionFolder) {
+    if (isExplicitTLMods || (!isExplicitLoadModer && (isNonMypackContainer || isDirectVersionFolder))) {
       return {
         launcher: "TLauncher",
         supportsModpack: false,

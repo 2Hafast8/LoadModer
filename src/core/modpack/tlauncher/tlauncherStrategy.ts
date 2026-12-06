@@ -7,21 +7,165 @@ import type {ClientContainerInfo, ResolvedContainer} from "../profileManager.js"
 
 export {isTLauncherPreservedEngineItem, isLoadModerModpackContainerName as isLoadModerModpackContainer};
 
+export interface ContainerTypeDiagnosis {
+  type: "loadmoder" | "tlmods";
+  reason: string;
+  source: "user_override" | "multi_profile" | "tlmods_metadata" | "loadmoder_artifact" | "name_heuristic" | "fallback";
+}
+
 /**
- * Memeriksa apakah folder merupakan modpack bawaan TL-Mods TLauncher (bukan wadah buatan LoadModer).
+ * Deteksi mendalam untuk membedakan antara Wadah LoadModer (multi-profile modpack)
+ * dan Wadah TL-Mods (single modpack TLauncher) berbasis berkas dan metadata.
  */
-export async function isTLModsModpackFolder(containerDir: string): Promise<boolean> {
+export async function detectContainerProfileType(containerDir: string): Promise<ContainerTypeDiagnosis> {
   const cName = path.basename(containerDir);
-  if (isLoadModerModpackContainerName(cName)) return false;
+  const storageDir = path.join(containerDir, ".loadmoder");
+  const containerConfigFile = path.join(storageDir, "container.json");
+
+  try {
+    const raw = await readFile(containerConfigFile, "utf8");
+    const parsed = JSON.parse(raw);
+    if (parsed?.type === "loadmoder") {
+      return {
+        type: "loadmoder",
+        reason: "Ditetapkan manual oleh pengguna sebagai Wadah LoadModer",
+        source: "user_override",
+      };
+    }
+    if (parsed?.type === "tlmods") {
+      return {
+        type: "tlmods",
+        reason: "Ditetapkan manual oleh pengguna sebagai Wadah TL-Mods",
+        source: "user_override",
+      };
+    }
+  } catch {}
+
+  const profilesDir = path.join(storageDir, "profiles");
+  try {
+    const pEntries = await readdir(profilesDir, {withFileTypes: true});
+    const profileDirs = pEntries.filter((e) => e.isDirectory());
+    // LoadModer containers support multi-profile switching; TL-Mods containers only hold a single profile
+    if (profileDirs.length > 1) {
+      return {
+        type: "loadmoder",
+        reason: `Memiliki ${profileDirs.length} profil modpack tersimpan (Karakteristik multi-profile LoadModer)`,
+        source: "multi_profile",
+      };
+    }
+    if (profileDirs.length === 1) {
+      const pId = profileDirs[0].name.toLowerCase();
+      if (!pId.startsWith("tlmods-")) {
+        return {
+          type: "loadmoder",
+          reason: `Profil "${profileDirs[0].name}" berasal dari instalasi Modrinth/LoadModer`,
+          source: "loadmoder_artifact",
+        };
+      }
+    }
+  } catch {}
 
   const tlJsonPath = path.join(containerDir, "TLauncherAdditional.json");
   try {
     const raw = await readFile(tlJsonPath, "utf8");
     const parsed = JSON.parse(raw);
-    return Boolean(parsed?.modpack);
-  } catch {
-    return false;
+    if (parsed?.modpack) {
+      const hasTlId = parsed.modpack.id !== undefined && parsed.modpack.id !== null && String(parsed.modpack.id).trim() !== "";
+      const hasTlVerId = parsed.modpack.version?.id !== undefined && parsed.modpack.version?.id !== null && String(parsed.modpack.version?.id).trim() !== "";
+      const hasTlAuthor = Boolean(parsed.modpack.author || parsed.modpack.memory || parsed.modpack.type);
+
+      if (hasTlId || hasTlVerId || hasTlAuthor) {
+        return {
+          type: "tlmods",
+          reason: "Memiliki metadata modpack resmi TLauncher (modpack.id / version.id)",
+          source: "tlmods_metadata",
+        };
+      }
+    }
+  } catch {}
+
+  try {
+    const lockStat = await stat(path.join(containerDir, "loadmoder.lock.json"));
+    if (lockStat.isFile()) {
+      return {
+        type: "loadmoder",
+        reason: "Memiliki berkas lockfile loadmoder.lock.json",
+        source: "loadmoder_artifact",
+      };
+    }
+  } catch {}
+
+  try {
+    const baseStat = await stat(path.join(storageDir, "baseline"));
+    if (baseStat.isDirectory()) {
+      return {
+        type: "loadmoder",
+        reason: "Memiliki direktori snapshot baseline LoadModer (.loadmoder/baseline/)",
+        source: "loadmoder_artifact",
+      };
+    }
+  } catch {}
+
+  try {
+    const dEntries = await readdir(path.join(storageDir, "downloads"));
+    const hasMrpacks = dEntries.some((f) => f.toLowerCase().endsWith(".mrpack"));
+    if (hasMrpacks) {
+      return {
+        type: "loadmoder",
+        reason: "Memiliki arsip modpack Modrinth di .loadmoder/downloads/",
+        source: "loadmoder_artifact",
+      };
+    }
+  } catch {}
+
+  const lowerName = cName.toLowerCase();
+  if (lowerName.startsWith("mypack")) {
+    return {
+      type: "loadmoder",
+      reason: "Nama wadah diawali dengan pola standar 'mypack'",
+      source: "name_heuristic",
+    };
   }
+
+  try {
+    const mStat = await stat(path.join(containerDir, "mods"));
+    if (mStat.isDirectory()) {
+      return {
+        type: "tlmods",
+        reason: "Wadah versi TLauncher dengan folder mods/ (Single-Profile TL-Mods)",
+        source: "fallback",
+      };
+    }
+  } catch {}
+
+  return {
+    type: "loadmoder",
+    reason: "Wadah profil default LoadModer",
+    source: "fallback",
+  };
+}
+
+export async function setContainerProfileType(
+  containerDir: string,
+  type: "loadmoder" | "tlmods",
+): Promise<void> {
+  const storageDir = path.join(containerDir, ".loadmoder");
+  await mkdir(storageDir, {recursive: true});
+  const containerConfigFile = path.join(storageDir, "container.json");
+  const data = {
+    type,
+    updatedAt: new Date().toISOString(),
+    source: "user_override",
+  };
+  await writeFileAtomic(containerConfigFile, JSON.stringify(data, null, 2), "utf8");
+}
+
+/**
+ * Memeriksa apakah folder merupakan modpack bawaan TL-Mods TLauncher (bukan wadah buatan LoadModer).
+ */
+export async function isTLModsModpackFolder(containerDir: string): Promise<boolean> {
+  const diag = await detectContainerProfileType(containerDir);
+  return diag.type === "tlmods";
 }
 
 /**
@@ -72,7 +216,6 @@ export async function discoverTLauncherContainers(
       const cDir = path.join(versionsDir, cName);
       const tlJsonPath = path.join(cDir, "TLauncherAdditional.json");
       let isCandidate = lower.startsWith("mypack");
-      let isTLMods = false;
       let loader: "fabric" | "forge" | "neoforge" | "quilt" = lower.includes("fabric")
         ? "fabric"
         : lower.includes("neoforge")
@@ -94,9 +237,6 @@ export async function discoverTLauncherContainers(
         const tlJson = JSON.parse(raw);
         if (tlJson?.modpack) {
           isCandidate = true;
-          if (!isLoadModerModpackContainerName(cName)) {
-            isTLMods = true;
-          }
           if (tlJson.modpack.version?.gameVersionDTO?.name) {
             gameVersion = tlJson.modpack.version.gameVersionDTO.name;
           }
@@ -113,15 +253,19 @@ export async function discoverTLauncherContainers(
         }
       } catch {}
 
-      // Jika folder memiliki direktori mods/ di dalamnya, maka folder ini adalah wadah modpack yang valid (TL-Mods atau modpack versi terpisah)
       if (hasModsDir) {
         isCandidate = true;
-        if (!isLoadModerModpackContainerName(cName)) {
-          isTLMods = true;
-        }
       }
 
+      try {
+        const lmStat = await stat(path.join(cDir, ".loadmoder"));
+        if (lmStat.isDirectory()) isCandidate = true;
+      } catch {}
+
       if (!isCandidate) continue;
+
+      const diagnosis = await detectContainerProfileType(cDir);
+      const isTLMods = diagnosis.type === "tlmods";
 
       if (gameVersion === "1.20.1") {
         try {
@@ -162,6 +306,7 @@ export async function discoverTLauncherContainers(
           activeProfileName: activeInfo?.name ?? activeInfo?.activeProfile ?? null,
           isLoadModerContainer: !isTLMods,
           isTLMods,
+          containerTypeReason: diagnosis.reason,
         });
       }
     }

@@ -17,6 +17,7 @@ import { formatBytes } from '../../utils/format.js';
 import { hashFile } from '../../utils/crypto.js';
 import { findMinecraftDirs, listLocalDrives, resolveManualMinecraftPath } from '../../core/instance/driveScanner.js';
 import { ModpackUnpacker } from '../../core/modpack/unpacker.js';
+import { registerMrpackFilesToGraph } from '../../core/modpack/mrpackMetadata.js';
 import { ModpackProfileManager } from '../../core/modpack/profileManager.js';
 import { BaselineManager } from '../../core/modpack/baselineManager.js';
 import { profileSnapshotManager } from '../../core/profile/snapshotManager.js';
@@ -145,18 +146,33 @@ export function registerIpcHandlers(getMainWindow?: () => BrowserWindow | null):
     return win?.isMaximized() ?? false;
   });
 
-function formatInstanceWithCaps(inst: any) {
-  if (!inst) return null;
-  let isTLMods = false;
-  if (inst.mode === 'modpack' && inst.activeContainer) {
-    isTLMods = !isLoadModerModpackContainerName(inst.activeContainer);
+async function resolveIsTLMods(active: any): Promise<boolean> {
+  if (!active) return false;
+  let cDir = '';
+  if (active.mode === 'modpack' && active.activeContainer) {
+    const parentDir = active.modpacksDir || (active.rootDir ? path.join(active.rootDir, 'versions') : '');
+    cDir = parentDir ? path.join(parentDir, active.activeContainer) : '';
   } else if (
-    inst.rootDir &&
-    path.basename(path.dirname(inst.rootDir)).toLowerCase() === 'versions' &&
-    !isLoadModerModpackContainerName(path.basename(inst.rootDir))
+    active.rootDir &&
+    path.basename(path.dirname(active.rootDir)).toLowerCase() === 'versions'
   ) {
-    isTLMods = true;
+    cDir = active.rootDir;
   }
+
+  if (cDir) {
+    try {
+      const diag = await ModpackProfileManager.detectContainerType(cDir);
+      return diag.type === 'tlmods';
+    } catch {
+      return !isLoadModerModpackContainerName(path.basename(cDir));
+    }
+  }
+  return false;
+}
+
+async function formatInstanceWithCaps(inst: any) {
+  if (!inst) return null;
+  const isTLMods = await resolveIsTLMods(inst);
 
   const context: InstanceContext = {
     rootDir: inst.rootDir,
@@ -220,16 +236,7 @@ async function computeInstanceStatus(active: any) {
     } catch {}
   }
 
-  let isTLMods = false;
-  if (active.mode === 'modpack' && active.activeContainer) {
-    isTLMods = !isLoadModerModpackContainerName(active.activeContainer);
-  } else if (
-    active.rootDir &&
-    path.basename(path.dirname(active.rootDir)).toLowerCase() === 'versions' &&
-    !isLoadModerModpackContainerName(path.basename(active.rootDir))
-  ) {
-    isTLMods = true;
-  }
+  const isTLMods = await resolveIsTLMods(active);
 
   const context: InstanceContext = {
     rootDir: active.rootDir,
@@ -336,9 +343,12 @@ async function computeInstanceStatus(active: any) {
 
       const status = await computeInstanceStatus(active);
 
+      const activeFormatted = await formatInstanceWithCaps(active);
+      const listFormatted = await Promise.all(list.map((item) => formatInstanceWithCaps(item)));
+
       return {
-        active: formatInstanceWithCaps(active),
-        list: list.map(formatInstanceWithCaps),
+        active: activeFormatted,
+        list: listFormatted,
         status,
       };
     } catch (err: any) {
@@ -434,7 +444,8 @@ async function computeInstanceStatus(active: any) {
 
       await instanceConfig.save();
       setupWatcher(active.modsDir, active.rootDir, getMainWindow);
-      return { success: true, active: formatInstanceWithCaps(active) };
+      const activeFormatted = await formatInstanceWithCaps(active);
+      return { success: true, active: activeFormatted };
     } catch (err: any) {
       return { success: false, error: err.message };
     }
@@ -449,6 +460,16 @@ async function computeInstanceStatus(active: any) {
       return await ModpackProfileManager.discoverClientContainers(targetDir, active.launcher);
     } catch {
       return [];
+    }
+  });
+
+  ipcMain.handle('instances:setContainerType', async (_event, containerDir: string, type: 'loadmoder' | 'tlmods') => {
+    try {
+      if (!containerDir) throw new Error('Direktori wadah tidak boleh kosong');
+      await ModpackProfileManager.setContainerType(containerDir, type);
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Gagal mengubah tipe wadah' };
     }
   });
 
@@ -1205,10 +1226,10 @@ async function computeInstanceStatus(active: any) {
     try {
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
-      const index = await InstalledAssetsIndex.load(active);
+      const index = await InstalledAssetsIndex.load(active, { resolveRemoteHashes: true });
       return index.getSummary();
     } catch (err: any) {
-      return { projectIds: [], slugs: [], filenames: [], versionMap: {} };
+      return { projectIds: [], slugs: [], filenames: [], versionMap: {}, versionIdMap: {} };
     }
   });
 
@@ -1663,16 +1684,7 @@ async function computeInstanceStatus(active: any) {
         }
 
         if (pType === 'modpack' || slugOrId.endsWith('.mrpack')) {
-          let isTLMods = false;
-          if (active.mode === 'modpack' && active.activeContainer) {
-            isTLMods = !isLoadModerModpackContainerName(active.activeContainer);
-          } else if (
-            active.rootDir &&
-            path.basename(path.dirname(active.rootDir)).toLowerCase() === 'versions' &&
-            !isLoadModerModpackContainerName(path.basename(active.rootDir))
-          ) {
-            isTLMods = true;
-          }
+          const isTLMods = await resolveIsTLMods(active);
           const caps = getLauncherCapabilities(active.launcher, {
             rootDir: active.rootDir,
             mode: active.mode,
@@ -1793,26 +1805,7 @@ async function computeInstanceStatus(active: any) {
             container.matchedLoader
           );
           await packGraph.load();
-          for (const file of unpackResult.index.files) {
-            if (modsOnly && !file.path.startsWith('mods/') && !file.path.endsWith('.jar')) continue;
-            const basename = path.basename(file.path);
-            const baseSlug = basename.replace(/\.(jar|zip|mrpack)$/i, '').toLowerCase();
-            if (file.path.startsWith('shaderpacks/') || file.path.includes('/shaderpacks/')) {
-              packGraph.registerAsset('shader', baseSlug, { filename: basename, sha512: file.hashes.sha512 });
-            } else if (file.path.startsWith('resourcepacks/') || file.path.includes('/resourcepacks/')) {
-              packGraph.registerAsset('resourcepack', baseSlug, { filename: basename, sha512: file.hashes.sha512 });
-            } else if (file.path.endsWith('.jar') || file.path.startsWith('mods/')) {
-              packGraph.registerMod(baseSlug, {
-                projectId: baseSlug,
-                versionId: unpackResult.index.versionId,
-                versionNumber: unpackResult.index.versionId,
-                filename: basename,
-                sha512: file.hashes.sha512,
-                isRoot: true,
-                dependencies: [],
-              });
-            }
-          }
+          registerMrpackFilesToGraph(packGraph, unpackResult.index, { modsOnly });
           await packGraph.save();
 
           await ModpackProfileManager.saveActiveToProfile(container.containerDir);
@@ -2154,16 +2147,7 @@ async function computeInstanceStatus(active: any) {
         const active = instanceConfig.getActiveInstance();
         if (!active?.rootDir) throw new Error('Silakan pilih instance aktif terlebih dahulu.');
 
-        let isTLMods = false;
-        if (active.mode === 'modpack' && active.activeContainer) {
-          isTLMods = !isLoadModerModpackContainerName(active.activeContainer);
-        } else if (
-          active.rootDir &&
-          path.basename(path.dirname(active.rootDir)).toLowerCase() === 'versions' &&
-          !isLoadModerModpackContainerName(path.basename(active.rootDir))
-        ) {
-          isTLMods = true;
-        }
+        const isTLMods = await resolveIsTLMods(active);
         const caps = getLauncherCapabilities(active.launcher, {
           rootDir: active.rootDir,
           mode: active.mode,
@@ -2261,26 +2245,7 @@ async function computeInstanceStatus(active: any) {
           container.matchedLoader
         );
         await packGraph.load();
-        for (const file of result.index.files) {
-          if (modsOnly && !file.path.startsWith('mods/') && !file.path.endsWith('.jar')) continue;
-          const basename = path.basename(file.path);
-          const baseSlug = basename.replace(/\.(jar|zip|mrpack)$/i, '').toLowerCase();
-          if (file.path.startsWith('shaderpacks/') || file.path.includes('/shaderpacks/')) {
-            packGraph.registerAsset('shader', baseSlug, { filename: basename, sha512: file.hashes.sha512 });
-          } else if (file.path.startsWith('resourcepacks/') || file.path.includes('/resourcepacks/')) {
-            packGraph.registerAsset('resourcepack', baseSlug, { filename: basename, sha512: file.hashes.sha512 });
-          } else if (file.path.endsWith('.jar') || file.path.startsWith('mods/')) {
-            packGraph.registerMod(baseSlug, {
-              projectId: baseSlug,
-              versionId: result.index.versionId,
-              versionNumber: result.index.versionId,
-              filename: basename,
-              sha512: file.hashes.sha512,
-              isRoot: true,
-              dependencies: [],
-            });
-          }
-        }
+        registerMrpackFilesToGraph(packGraph, result.index, { modsOnly });
         await packGraph.save();
 
         await ModpackProfileManager.saveActiveToProfile(container.containerDir);

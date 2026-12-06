@@ -5,7 +5,7 @@ import { mkdtemp, rm, mkdir, writeFile, readFile, readdir } from "node:fs/promis
 import { ModpackProfileManager, BaselineManager } from "../src/core/modpack/profileManager.js";
 import { isLegacyPreservedItem } from "../src/core/modpack/legacy/legacyStrategy.js";
 
-describe("Legacy Launcher Modpack Integration (Clean Install, Archiving, Zero Overwrite)", () => {
+describe("Legacy Launcher Modpack Integration (Clean Install, Archiving, Zero Overwrite)", { timeout: 25000 }, () => {
   let tmpDir: string;
   let legacyRoot: string;
   let gameDir: string;

@@ -122,7 +122,7 @@ Kartu rincian mod dengan penyelarasan rapi *key-value*:
 
 ## 4. Antarmuka Desktop GUI (Electron + React 19)
 
-Aplikasi desktop LoadModer mengimplementasikan bahasa visual Nordic Clean dalam antarmuka web modern:
+Aplikasi desktop LoadModer mengimplementasikan bahasa visual Nordic Clean melalui sistem token CSS variable dinamis (`ThemeContext.tsx`, `[data-theme="nordic"]`):
 
 ### A. TopBar & Status Instans
 - Menampilkan nama instance Minecraft aktif, badge mod loader (Fabric/Forge/NeoForge/Quilt), dan versi game.
@@ -159,4 +159,4 @@ Aplikasi desktop LoadModer mengimplementasikan bahasa visual Nordic Clean dalam 
 
 ## 6. Verifikasi Kualitas UI/UX
 
-Seluruh implementasi di atas telah terverifikasi melalui 34 berkas pengujian unit, integrasi, dan E2E (`npm test` 244/244 lulus) serta kompilasi bundel produksi (`npm run build:all`).
+Seluruh implementasi di atas telah terverifikasi melalui 44 berkas pengujian unit, integrasi, dan E2E (`npm test` 317/317 lulus) serta kompilasi bundel produksi (`npm run build:all`).

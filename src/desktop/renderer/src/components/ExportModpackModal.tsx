@@ -128,16 +128,16 @@ export const ExportModpackModal: React.FC<ExportModpackModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="w-full max-w-lg bg-[#0D1310] border border-[#1E2822] rounded-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[#1E2822] bg-[#131B16]">
+      <div className="w-full max-w-lg bg-obsidian-card border border-obsidian-border rounded-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-obsidian-surface">
           <div className="flex items-center gap-2.5">
             <Package className="w-5 h-5 text-emerald-400" />
-            <h3 className="text-sm font-semibold text-zinc-100">{t.export.modalTitle}</h3>
+            <h3 className="text-sm font-semibold text-nordic-text">{t.export.modalTitle}</h3>
           </div>
           <button
             onClick={onClose}
             disabled={loading}
-            className="p-1 text-zinc-400 hover:text-zinc-200 hover:bg-[#1E2822] rounded transition-colors"
+            className="p-1 text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover rounded transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -182,11 +182,11 @@ export const ExportModpackModal: React.FC<ExportModpackModalProps> = ({
 
           {savedProfiles.length > 0 && !targetProfile && (
             <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1">{t.export.sourceLabel}</label>
+              <label className="block text-xs font-medium text-nordic-text mb-1">{t.export.sourceLabel}</label>
               <select
                 value={selectedProfile}
                 onChange={(e) => setSelectedProfile(e.target.value)}
-                className="w-full px-3 py-1.5 bg-[#131B16] border border-[#1E2822] focus:border-emerald-500/60 rounded-lg text-xs text-zinc-200 outline-none"
+                className="w-full px-3 py-1.5 bg-obsidian-surface border border-obsidian-border focus:border-emerald-500/60 rounded-lg text-xs text-nordic-text outline-none"
               >
                 <option value="active">{t.export.sourceActive}</option>
                 {savedProfiles.map((p) => (
@@ -200,47 +200,47 @@ export const ExportModpackModal: React.FC<ExportModpackModalProps> = ({
 
           <div className="grid grid-cols-3 gap-3">
             <div className="col-span-2">
-              <label className="block text-xs font-medium text-zinc-300 mb-1">{t.export.packName}</label>
+              <label className="block text-xs font-medium text-nordic-text mb-1">{t.export.packName}</label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                className="w-full px-3 py-1.5 bg-[#131B16] border border-[#1E2822] focus:border-emerald-500/60 rounded-lg text-xs text-zinc-200 outline-none"
+                className="w-full px-3 py-1.5 bg-obsidian-surface border border-obsidian-border focus:border-emerald-500/60 rounded-lg text-xs text-nordic-text outline-none"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-zinc-300 mb-1">{t.export.packVersion}</label>
+              <label className="block text-xs font-medium text-nordic-text mb-1">{t.export.packVersion}</label>
               <input
                 type="text"
                 value={version}
                 onChange={(e) => setVersion(e.target.value)}
                 required
-                className="w-full px-3 py-1.5 bg-[#131B16] border border-[#1E2822] focus:border-emerald-500/60 rounded-lg text-xs text-zinc-200 outline-none"
+                className="w-full px-3 py-1.5 bg-obsidian-surface border border-obsidian-border focus:border-emerald-500/60 rounded-lg text-xs text-nordic-text outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-300 mb-1">{t.export.packSummary}</label>
+            <label className="block text-xs font-medium text-nordic-text mb-1">{t.export.packSummary}</label>
             <input
               type="text"
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
               placeholder="e.g. Optimized vanilla performance pack"
-              className="w-full px-3 py-1.5 bg-[#131B16] border border-[#1E2822] focus:border-emerald-500/60 rounded-lg text-xs text-zinc-200 outline-none placeholder:text-zinc-600"
+              className="w-full px-3 py-1.5 bg-obsidian-surface border border-obsidian-border focus:border-emerald-500/60 rounded-lg text-xs text-nordic-text outline-none placeholder:text-nordic-faint"
             />
           </div>
 
-          <div className="space-y-2 pt-1 border-t border-[#1E2822]">
+          <div className="space-y-2 pt-1 border-t border-obsidian-border">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={includeConfigs}
                 onChange={(e) => setIncludeConfigs(e.target.checked)}
-                className="rounded bg-[#131B16] border-[#1E2822] text-emerald-500 focus:ring-0 focus:ring-offset-0"
+                className="rounded bg-obsidian-surface border-obsidian-border text-emerald-500 focus:ring-0 focus:ring-offset-0"
               />
-              <span className="text-xs text-zinc-300">{t.export.includeConfigs}</span>
+              <span className="text-xs text-nordic-muted">{t.export.includeConfigs}</span>
             </label>
 
             <label className="flex items-center gap-2 cursor-pointer">
@@ -248,9 +248,9 @@ export const ExportModpackModal: React.FC<ExportModpackModalProps> = ({
                 type="checkbox"
                 checked={includeResourcepacks}
                 onChange={(e) => setIncludeResourcepacks(e.target.checked)}
-                className="rounded bg-[#131B16] border-[#1E2822] text-emerald-500 focus:ring-0 focus:ring-offset-0"
+                className="rounded bg-obsidian-surface border-obsidian-border text-emerald-500 focus:ring-0 focus:ring-offset-0"
               />
-              <span className="text-xs text-zinc-300">{t.export.includeResourcepacks}</span>
+              <span className="text-xs text-nordic-muted">{t.export.includeResourcepacks}</span>
             </label>
 
             <label className="flex items-center gap-2 cursor-pointer">
@@ -258,25 +258,25 @@ export const ExportModpackModal: React.FC<ExportModpackModalProps> = ({
                 type="checkbox"
                 checked={includeShaderpacks}
                 onChange={(e) => setIncludeShaderpacks(e.target.checked)}
-                className="rounded bg-[#131B16] border-[#1E2822] text-emerald-500 focus:ring-0 focus:ring-offset-0"
+                className="rounded bg-obsidian-surface border-obsidian-border text-emerald-500 focus:ring-0 focus:ring-offset-0"
               />
-              <span className="text-xs text-zinc-300">{t.export.includeShaderpacks}</span>
+              <span className="text-xs text-nordic-muted">{t.export.includeShaderpacks}</span>
             </label>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#1E2822]">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-obsidian-border">
             <button
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="px-3.5 py-1.5 rounded-lg border border-[#1E2822] text-xs font-medium text-zinc-300 hover:bg-[#131B16] transition-colors"
+              className="px-3.5 py-1.5 rounded-lg border border-obsidian-border text-xs font-medium text-nordic-muted hover:bg-obsidian-hover transition-colors"
             >
               {t.export.cancelBtn}
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-semibold shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-obsidian-bg text-xs font-semibold shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
             >
               {loading ? (
                 <>

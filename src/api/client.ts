@@ -31,6 +31,8 @@ interface RequestOptions {
   query?: Record<string, string | number>;
   body?: unknown;
   skipCache?: boolean;
+  maxRetries?: number;
+  timeoutMs?: number;
 }
 
 export type SearchIndex = "relevance" | "downloads" | "follows" | "newest" | "updated";
@@ -55,6 +57,9 @@ export class ModrinthClient {
       if (cached) return cached;
     }
 
+    const maxRetries = opts.maxRetries ?? 3;
+    const timeoutMs = opts.timeoutMs ?? 15000;
+
     let res: Response;
     try {
       res = await fetch(url, {
@@ -65,24 +70,24 @@ export class ModrinthClient {
           ...(opts.body !== undefined ? {"Content-Type": "application/json"} : {}),
         },
         body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (netErr: any) {
-      if (attempt < 3) {
+      if (attempt < maxRetries) {
         await sleep(1000 * Math.pow(2, attempt) + 200);
         return this.request<T>(endpoint, opts, attempt + 1);
       }
       throw netErr;
     }
 
-    if (res.status === 429 && attempt < 3) {
+    if (res.status === 429 && attempt < maxRetries) {
       const reset = Number(res.headers.get("x-ratelimit-reset"));
       const waitSeconds = Number.isFinite(reset) && reset > 0 ? reset : 2;
       await sleep(waitSeconds * 1000 + 250);
       return this.request<T>(endpoint, opts, attempt + 1);
     }
 
-    if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < 3) {
+    if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxRetries) {
       await sleep(1000 * Math.pow(2, attempt) + 250);
       return this.request<T>(endpoint, opts, attempt + 1);
     }
@@ -157,10 +162,15 @@ export class ModrinthClient {
     return this.request(`/project/${encodeURIComponent(idOrSlug)}`);
   }
 
-  async getProjects(ids: string[]): Promise<ModProject[]> {
+  async getProjects(
+    ids: string[],
+    opts?: {maxRetries?: number; timeoutMs?: number},
+  ): Promise<ModProject[]> {
     if (ids.length === 0) return [];
     return this.request("/projects", {
       query: {ids: JSON.stringify(ids)},
+      maxRetries: opts?.maxRetries,
+      timeoutMs: opts?.timeoutMs,
     });
   }
 
@@ -197,11 +207,16 @@ export class ModrinthClient {
     }
   }
 
-  async getVersionsByHashes(sha1Hashes: string[]): Promise<Record<string, ModVersion>> {
+  async getVersionsByHashes(
+    sha1Hashes: string[],
+    opts?: {maxRetries?: number; timeoutMs?: number},
+  ): Promise<Record<string, ModVersion>> {
     if (sha1Hashes.length === 0) return {};
     return this.request("/version_files", {
       method: "POST",
       body: {hashes: sha1Hashes, algorithm: "sha1"},
+      maxRetries: opts?.maxRetries,
+      timeoutMs: opts?.timeoutMs,
     });
   }
 

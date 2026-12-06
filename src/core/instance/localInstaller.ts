@@ -4,6 +4,7 @@ import { createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import unzipper from 'unzipper';
 import { ModpackUnpacker } from '../modpack/unpacker.js';
+import { registerMrpackFilesToGraph } from '../modpack/mrpackMetadata.js';
 import { modrinthClient } from '../../api/client.js';
 import { ModpackProfileManager } from '../modpack/profileManager.js';
 import { BaselineManager } from '../modpack/baselineManager.js';
@@ -36,11 +37,19 @@ async function installMrpackToContainer(
 ): Promise<InstalledLocalResult> {
   const effectiveLauncher = options?.launcher ?? detectLauncherFromPath(instanceDir).launcher;
   const isDirectVersionFolder =
-    path.basename(path.dirname(instanceDir)).toLowerCase() === 'versions' &&
-    !isLoadModerModpackContainerName(path.basename(instanceDir));
+    path.basename(path.dirname(instanceDir)).toLowerCase() === 'versions';
+  let isTLMods = false;
+  if (isDirectVersionFolder) {
+    try {
+      const diag = await ModpackProfileManager.detectContainerType(instanceDir);
+      isTLMods = diag.type === 'tlmods';
+    } catch {
+      isTLMods = !isLoadModerModpackContainerName(path.basename(instanceDir));
+    }
+  }
   const caps = getLauncherCapabilities(effectiveLauncher, {
     rootDir: instanceDir,
-    isTLMods: isDirectVersionFolder,
+    isTLMods,
   });
   if (!caps.supportsModpack) {
     return {
@@ -114,26 +123,7 @@ async function installMrpackToContainer(
 
   const packGraph = new DependencyGraph(container.containerDir, packGameVersion, container.matchedLoader);
   await packGraph.load();
-  for (const file of index.files) {
-    if (options?.modsOnly && !file.path.startsWith('mods/') && !file.path.endsWith('.jar')) continue;
-    const basename = path.basename(file.path);
-    const baseSlug = basename.replace(/\.(jar|zip|mrpack)$/i, '').toLowerCase();
-    if (file.path.startsWith('shaderpacks/') || file.path.includes('/shaderpacks/')) {
-      packGraph.registerAsset('shader', baseSlug, { filename: basename, sha512: file.hashes.sha512 });
-    } else if (file.path.startsWith('resourcepacks/') || file.path.includes('/resourcepacks/')) {
-      packGraph.registerAsset('resourcepack', baseSlug, { filename: basename, sha512: file.hashes.sha512 });
-    } else if (file.path.endsWith('.jar') || file.path.startsWith('mods/')) {
-      packGraph.registerMod(baseSlug, {
-        projectId: baseSlug,
-        versionId: index.versionId,
-        versionNumber: index.versionId,
-        filename: basename,
-        sha512: file.hashes.sha512,
-        isRoot: true,
-        dependencies: [],
-      });
-    }
-  }
+  registerMrpackFilesToGraph(packGraph, index, { modsOnly: options?.modsOnly });
   await packGraph.save();
 
   await ModpackProfileManager.saveActiveToProfile(container.containerDir);

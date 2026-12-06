@@ -23,6 +23,7 @@ import {
   ChevronLeft,
   ChevronRight,
   BookOpen,
+  Tag,
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext.js';
 import { RestorePointsPanel } from '../components/RestorePointsPanel.js';
@@ -31,6 +32,7 @@ import { EditVersionLoaderModal } from '../components/EditVersionLoaderModal.js'
 import { ConfigurePathsModal } from '../components/ConfigurePathsModal.js';
 import { DeleteInstanceModal } from '../components/DeleteInstanceModal.js';
 import { SwitchModeModal } from '../components/SwitchModeModal.js';
+import { EditContainerTypeModal } from '../components/EditContainerTypeModal.js';
 import { OperationLoadingOverlay } from '../components/OperationLoadingOverlay.js';
 
 interface InstanceItem {
@@ -118,6 +120,14 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
     isOpen: false,
     title: '',
   });
+
+  const [editingContainerType, setEditingContainerType] = useState<{
+    isOpen: boolean;
+    containerName: string;
+    containerDir: string;
+    initialType: 'loadmoder' | 'tlmods';
+    diagnosisReason?: string;
+  } | null>(null);
 
   useEffect(() => {
     setModpackPage(1);
@@ -699,6 +709,23 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
                                   LoadModer
                                 </span>
                               )}
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditingContainerType({
+                                    isOpen: true,
+                                    containerName: c.containerName,
+                                    containerDir: c.containerDir,
+                                    initialType: c.isTLMods ? 'tlmods' : 'loadmoder',
+                                    diagnosisReason: c.containerTypeReason,
+                                  });
+                                }}
+                                className="p-0.5 rounded text-nordic-muted hover:text-nordic-text hover:bg-obsidian-surface transition-colors cursor-pointer"
+                                title={t.instances.editContainerType || 'Ubah Tipe Wadah'}
+                              >
+                                <Tag className="w-3 h-3" />
+                              </button>
                             </div>
 
                             {isSelected ? (
@@ -1176,6 +1203,24 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
           loadInstances();
         }}
       />
+
+      {editingContainerType && (
+        <EditContainerTypeModal
+          isOpen={editingContainerType.isOpen}
+          onClose={() => setEditingContainerType(null)}
+          containerName={editingContainerType.containerName}
+          containerDir={editingContainerType.containerDir}
+          initialType={editingContainerType.initialType}
+          diagnosisReason={editingContainerType.diagnosisReason}
+          onSuccess={async () => {
+            setNotification({
+              text: t.instances.containerTypeSaved || 'Tipe profil wadah berhasil diperbarui.',
+              type: 'success',
+            });
+            await loadInstances();
+          }}
+        />
+      )}
 
       <OperationLoadingOverlay
         {...operationBusy}

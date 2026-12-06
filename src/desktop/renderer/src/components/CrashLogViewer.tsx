@@ -164,7 +164,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
         <div className="flex items-center space-x-2">
           <button
             onClick={() => handleOpenFolder('crash-reports')}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#131B16] hover:bg-[#1A241F] border border-[#1E2822] text-zinc-300 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-obsidian-surface hover:bg-obsidian-hover border border-obsidian-border text-nordic-muted hover:text-nordic-text rounded-lg text-xs font-medium transition-colors cursor-pointer"
             title={t.logs?.crashFolderTooltip || 'Buka folder crash-reports di File Explorer'}
           >
             <FolderOpen className="w-3.5 h-3.5 text-nordic-muted" />
@@ -173,7 +173,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
 
           <button
             onClick={loadAnalysis}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#131B16] hover:bg-[#1A241F] border border-[#1E2822] text-zinc-200 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-obsidian-surface hover:bg-obsidian-hover border border-obsidian-border text-nordic-text rounded-lg text-xs font-medium transition-colors cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>{t.logs.refreshLogs}</span>
@@ -195,18 +195,18 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
 
       {/* When NO crash detected */}
       {!hasIssues ? (
-        <div className="p-8 bg-[#0D1310] border border-[#1E2822] rounded-xl flex flex-col items-center justify-center text-center space-y-2">
+        <div className="p-8 bg-obsidian-card border border-obsidian-border rounded-xl flex flex-col items-center justify-center text-center space-y-2">
           <div className="w-12 h-12 rounded-full bg-emerald-950/40 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-2 shadow-lg">
             <CheckCircle2 className="w-6 h-6" />
           </div>
-          <h4 className="text-sm font-bold text-zinc-100">{t.logs.noCrashFound}</h4>
-          <p className="text-xs text-zinc-400 max-w-md leading-relaxed">
+          <h4 className="text-sm font-bold text-nordic-text">{t.logs.noCrashFound}</h4>
+          <p className="text-xs text-nordic-muted max-w-md leading-relaxed">
             {t.logs?.noCrashDesc || 'Tidak ditemukan indikasi crash fatal pada berkas crash-reports maupun latest.log. Semua sistem berjalan normal.'}
           </p>
         </div>
       ) : (
         /* Actionable Crash Analysis Card */
-        <div className="p-5 rounded-xl border border-red-500/40 bg-[#0D1310] shadow-2xl space-y-4">
+        <div className="p-5 rounded-xl border border-red-500/40 bg-obsidian-card shadow-2xl space-y-4">
           <div className="flex items-start justify-between gap-3 border-b border-obsidian-border pb-3">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-red-950/60 border border-red-500/40 flex items-center justify-center text-red-400 shrink-0">
@@ -216,9 +216,9 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
                 <h4 className="text-sm font-bold text-red-400">
                   {(t.logs?.crashDetected || 'Crash Terdeteksi')} ({report.category ? report.category.replace('_', ' ').toUpperCase() : 'FATAL EXCEPTION'})
                 </h4>
-                <p className="text-[11px] text-zinc-400">
+                <p className="text-[11px] text-nordic-muted">
                   {(t.logs?.analyzedFromFile || 'Dianalisis dari berkas')}{' '}
-                  <span className="font-mono text-zinc-200">{report.sourceFile || 'latest.log'}</span>
+                  <span className="font-mono text-nordic-text">{report.sourceFile || 'latest.log'}</span>
                 </p>
               </div>
             </div>
@@ -238,7 +238,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
           {/* Root Cause & Summary */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div className="p-3 bg-obsidian-card border border-obsidian-border rounded-lg space-y-1">
-              <span className="text-[10px] font-mono uppercase text-zinc-500 block font-semibold">
+              <span className="text-[10px] font-mono uppercase text-nordic-faint block font-semibold">
                 {t.logs?.primaryCulprit || 'Penyebab Utama (Culprit)'}
               </span>
               <span className="font-mono font-bold text-red-300 text-xs break-all">
@@ -247,10 +247,10 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
             </div>
 
             <div className="p-3 bg-obsidian-card border border-obsidian-border rounded-lg space-y-1">
-              <span className="text-[10px] font-mono uppercase text-zinc-500 block font-semibold">
+              <span className="text-[10px] font-mono uppercase text-nordic-faint block font-semibold">
                 {t.logs?.issueCategory || 'Kategori Masalah'}
               </span>
-              <span className="text-zinc-200 font-semibold text-xs capitalize">
+              <span className="text-nordic-text font-semibold text-xs capitalize">
                 {report.category ? report.category.replace(/_/g, ' ') : 'General Exception'}
               </span>
             </div>
@@ -261,7 +261,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
             <span className="text-[11px] font-bold text-red-300 block">
               {t.logs?.whatHappened || 'Apa yang Terjadi:'}
             </span>
-            <p className="text-zinc-300 leading-relaxed text-xs">
+            <p className="text-nordic-muted leading-relaxed text-xs">
               {report.summary}
             </p>
           </div>
@@ -272,7 +272,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
               <Wrench className="w-4 h-4" />
               <span>{t.logs?.recommendedFixAction || 'Saran Tindakan Perbaikan:'}</span>
             </div>
-            <p className="text-zinc-200 text-xs leading-relaxed">
+            <p className="text-nordic-text text-xs leading-relaxed">
               {report.solution || 'Lakukan pengujian dengan menonaktifkan mod yang baru dipasang atau gunakan tab Diagnostik Bisect.'}
             </p>
 
@@ -305,7 +305,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
               {report.category === 'corrupted_file' && (
                 <button
                   onClick={() => handleOpenFolder('config')}
-                  className="flex items-center space-x-1 px-3 py-1.5 rounded bg-obsidian-card border border-obsidian-border text-xs text-zinc-200 hover:border-emerald-400/40 transition-colors cursor-pointer"
+                  className="flex items-center space-x-1 px-3 py-1.5 rounded bg-obsidian-card border border-obsidian-border text-xs text-nordic-text hover:border-emerald-400/40 transition-colors cursor-pointer"
                 >
                   <FolderOpen className="w-3.5 h-3.5 text-emerald-400" />
                   <span>{t.logs?.openConfigFolder || 'Buka Folder Config'}</span>
@@ -314,7 +314,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
 
               <button
                 onClick={() => handleOpenFolder('logs')}
-                className="flex items-center space-x-1 px-3 py-1.5 rounded bg-obsidian-card border border-obsidian-border text-xs text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                className="flex items-center space-x-1 px-3 py-1.5 rounded bg-obsidian-card border border-obsidian-border text-xs text-nordic-muted hover:text-nordic-text transition-colors cursor-pointer"
               >
                 <FolderOpen className="w-3.5 h-3.5 text-nordic-muted" />
                 <span>{t.logs?.openLogsFolder || 'Buka Folder Logs'}</span>
@@ -326,38 +326,38 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
 
       {/* Raw Log Excerpt Viewer */}
       {rawLog && (
-        <div className="bg-[#0D1310] border border-[#1E2822] rounded-xl overflow-hidden">
+        <div className="bg-obsidian-card border border-obsidian-border rounded-xl overflow-hidden">
           <button
             onClick={() => setShowRawLog(!showRawLog)}
-            className="w-full flex items-center justify-between px-4 py-2.5 bg-[#131B16] hover:bg-[#18221B] transition-colors text-left cursor-pointer"
+            className="w-full flex items-center justify-between px-4 py-2.5 bg-obsidian-surface hover:bg-obsidian-hover transition-colors text-left cursor-pointer"
           >
-            <div className="flex items-center gap-2 text-xs font-semibold text-zinc-200">
+            <div className="flex items-center gap-2 text-xs font-semibold text-nordic-text">
               <FileText className="w-3.5 h-3.5 text-emerald-400" />
               <span>{showRawLog ? t.logs.hideRawLog : t.logs.viewRawLog}</span>
             </div>
             {showRawLog ? (
-              <ChevronDown className="w-4 h-4 text-zinc-400" />
+              <ChevronDown className="w-4 h-4 text-nordic-muted" />
             ) : (
-              <ChevronRight className="w-4 h-4 text-zinc-400" />
+              <ChevronRight className="w-4 h-4 text-nordic-muted" />
             )}
           </button>
 
           {showRawLog && (
-            <div className="p-3 border-t border-[#1E2822]">
+            <div className="p-3 border-t border-obsidian-border">
               <div className="flex justify-between items-center mb-2">
-                <span className="text-[11px] text-zinc-500 font-mono">
+                <span className="text-[11px] text-nordic-faint font-mono">
                   {t.logs?.rawLogTraceHeader || 'Potongan Log / Stack Trace Terakhir'}
                 </span>
                 <button
                   onClick={handleCopyLog}
-                  className="flex items-center gap-1 px-2.5 py-1 bg-[#131B16] hover:bg-[#1A241F] border border-[#1E2822] text-zinc-300 rounded text-[11px] transition-colors cursor-pointer"
+                  className="flex items-center gap-1 px-2.5 py-1 bg-obsidian-surface hover:bg-obsidian-hover border border-obsidian-border text-nordic-muted hover:text-nordic-text rounded text-[11px] transition-colors cursor-pointer"
                 >
                   {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                   <span>{copied ? t.logs.copied : t.logs.copyLog}</span>
                 </button>
               </div>
 
-              <pre className="max-h-72 overflow-y-auto p-3 bg-black/60 rounded-lg text-[11px] font-mono text-zinc-300 leading-relaxed border border-[#18221B] whitespace-pre-wrap">
+              <pre className="max-h-72 overflow-y-auto p-3 bg-obsidian-bg/80 rounded-lg text-[11px] font-mono text-nordic-muted leading-relaxed border border-obsidian-border whitespace-pre-wrap">
                 {rawLog}
               </pre>
             </div>

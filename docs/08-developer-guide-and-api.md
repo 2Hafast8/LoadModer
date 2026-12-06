@@ -34,6 +34,8 @@ LoadModer/
 │   │   │   ├── config.ts      # Konfigurasi persistent (~/.loadmoder/config.json)
 │   │   │   ├── detector.ts    # Pemindai launcher (Prism, Vanilla, TLauncher, dll.)
 │   │   │   ├── driveScanner.ts# Scanner drive lokal & input path manual
+│   │   │   ├── installedIndex.ts # Indeks aset terinstal (lockfile, metadata .jar, SHA-1)
+│   │   │   ├── jarMetadata.ts # Ekstraktor metadata internal .jar (Fabric/Quilt/Forge)
 │   │   │   └── localInstaller.ts # Drag-and-drop archive parser & classifier
 │   │   ├── minecraft/
 │   │   │   └── versions.ts    # Dynamic Minecraft versions API (>= 1.16)
@@ -41,7 +43,9 @@ LoadModer/
 │   │   │   ├── baselineManager.ts # Baseline snapshot & pemulihan permanen
 │   │   │   ├── exporter.ts    # Kompilasi modpack ke .mrpack / .zip
 │   │   │   ├── legacy/        # Engine dual-path Legacy Launcher
+│   │   │   ├── mrpackMetadata.ts # Ekstraktor ID CDN & registrasi lockfile .mrpack
 │   │   │   ├── profileManager.ts # Brankas profil modpack & isolasi wadah
+│   │   │   ├── tlauncher/     # Strategi TLauncher & deteksi tipe wadah 5-tier
 │   │   │   └── unpacker.ts    # Ekstraktor streaming .mrpack & env filter
 │   │   ├── profile/
 │   │   │   └── snapshotManager.ts # Isolasi mod per profil & versi game
@@ -65,9 +69,9 @@ LoadModer/
 │   │   └── theme.ts           # Palet Nordic Clean, ASCII banner, kontras
 │   ├── types/                 # Skema Zod & tipe data TypeScript
 │   ├── utils/                 # Utilitas filesystem, streaming hash, & format
-│   ├── constants.ts           # Metadata aplikasi, versi (2.8.0), dan konstanta
+│   ├── constants.ts           # Metadata aplikasi, versi (2.12.0), dan konstanta
 │   └── index.ts               # Titik masuk utama CLI (Entry Point)
-├── tests/                     # 39 berkas pengujian Vitest (276 tests)
+├── tests/                     # 44 berkas pengujian Vitest (317 tests)
 ├── electron-builder.json      # Konfigurasi packaging Windows .exe (NSIS & Portable)
 ├── tsup.config.ts             # Bundler esbuild untuk CLI
 ├── tsup.desktop.config.ts     # Bundler esbuild untuk Desktop main & preload
@@ -110,7 +114,7 @@ npx tsx src/index.ts search "sodium" -v 1.21.1 -l fabric
 # 1. Validasi tipe TypeScript
 npx tsc --noEmit
 
-# 2. Menjalankan seluruh 244 unit tests
+# 2. Menjalankan seluruh 317 unit & integration tests
 npm test
 
 # 3. Menjalankan pengujian dalam mode interaktif
@@ -145,8 +149,8 @@ npm run dist:exe
 ```
 
 Output kompilasi:
-* **`LoadModer-Setup-2.8.0.exe`**: NSIS installer wizard dengan pembuatan desktop shortcut dan uninstaller bersih.
-* **`LoadModer-2.8.0-Portable.exe`**: Executable mandiri yang dapat langsung dijalankan dari USB flashdisk atau folder mana pun.
+* **`LoadModer-Setup-2.12.0.exe`**: NSIS installer wizard dengan pembuatan desktop shortcut dan uninstaller bersih.
+* **`LoadModer-2.12.0-Portable.exe`**: Executable mandiri yang dapat langsung dijalankan dari USB flashdisk atau folder mana pun.
 
 Distribusi ini juga terintegrasi dengan **GitHub Actions CI/CD** (`.github/workflows/release.yml`), yang secara otomatis mengompilasi dan mengunggah aset binary ke halaman GitHub Releases ketika tag rilis `v*` dipush.
 

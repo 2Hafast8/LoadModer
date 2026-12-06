@@ -37,6 +37,7 @@ export interface DesktopAPI {
     openFolder: (targetPath?: string) => Promise<{ success: boolean; error?: string }>;
     switchMode: (mode: 'default' | 'modpack', containerName?: string) => Promise<{ success: boolean; active?: any; error?: string }>;
     getContainers: () => Promise<any[]>;
+    setContainerType: (containerDir: string, type: 'loadmoder' | 'tlmods') => Promise<{ success: boolean; error?: string }>;
     switchVersionAndLoader: (loader: string, gameVersion: string) => Promise<{ success: boolean; savedCount?: number; restoredCount?: number; error?: string }>;
     updateConfig: (instanceId: string, updates: { name?: string; loader?: string; gameVersion?: string }) => Promise<{ success: boolean; error?: string }>;
     delete: (id: string) => Promise<{ success: boolean; error?: string }>;
@@ -106,6 +107,7 @@ export interface DesktopAPI {
       slugs: string[];
       filenames: string[];
       versionMap: Record<string, string>;
+      versionIdMap?: Record<string, string>;
     }>;
     installDroppedFiles: (filePaths: string[]) => Promise<{
       success: boolean;
@@ -281,6 +283,8 @@ const api: DesktopAPI = {
     switchMode: (mode: 'default' | 'modpack', containerName?: string) =>
       ipcRenderer.invoke('instances:switchMode', mode, containerName),
     getContainers: () => ipcRenderer.invoke('instances:getContainers'),
+    setContainerType: (containerDir: string, type: 'loadmoder' | 'tlmods') =>
+      ipcRenderer.invoke('instances:setContainerType', containerDir, type),
     switchVersionAndLoader: (loader: string, gameVersion: string) =>
       ipcRenderer.invoke('instances:switchVersionAndLoader', loader, gameVersion),
     updateConfig: (instanceId: string, updates: { name?: string; loader?: string; gameVersion?: string }) =>

@@ -69,14 +69,24 @@ export async function installCommand(targets: string[], opts: InstallOptions) {
   for (const target of targets) {
     if (target.endsWith(".mrpack") || opts.type === "modpack") {
       let isTLMods = false;
+      let cDir = "";
       if (activeInst?.mode === "modpack" && activeInst?.activeContainer) {
-        isTLMods = !isLoadModerModpackContainerName(activeInst.activeContainer);
+        const parentDir = activeInst.modpacksDir || (activeInst.rootDir ? path.join(activeInst.rootDir, "versions") : "");
+        cDir = parentDir ? path.join(parentDir, activeInst.activeContainer) : "";
       } else if (
         activeInst?.rootDir &&
-        path.basename(path.dirname(activeInst.rootDir)).toLowerCase() === "versions" &&
-        !isLoadModerModpackContainerName(path.basename(activeInst.rootDir))
+        path.basename(path.dirname(activeInst.rootDir)).toLowerCase() === "versions"
       ) {
-        isTLMods = true;
+        cDir = activeInst.rootDir;
+      }
+
+      if (cDir) {
+        try {
+          const diag = await ModpackProfileManager.detectContainerType(cDir);
+          isTLMods = diag.type === "tlmods";
+        } catch {
+          isTLMods = !isLoadModerModpackContainerName(path.basename(cDir));
+        }
       }
       const caps = getLauncherCapabilities(activeInst?.launcher, {
         rootDir: activeInst?.rootDir,

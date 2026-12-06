@@ -13,6 +13,7 @@ import { UpdateModal, type AppUpdateInfo } from './components/UpdateModal.js';
 import { OnboardingModal } from './components/OnboardingModal.js';
 import { TourOverlay, type TourStep } from './components/TourOverlay.js';
 import { useLanguage } from './i18n/LanguageContext.js';
+import { useTheme } from './theme/ThemeContext.js';
 import type { TranslationSchema } from './i18n/translations.js';
 
 const getTourSteps = (t: TranslationSchema): Record<NavTab, TourStep[]> => ({
@@ -127,6 +128,7 @@ const getTourSteps = (t: TranslationSchema): Record<NavTab, TourStep[]> => ({
 
 export const App: React.FC = () => {
   const { t } = useLanguage();
+  const { theme } = useTheme();
   const [currentTab, setCurrentTab] = useState<NavTab>('mods');
   const [activeInstanceName, setActiveInstanceName] = useState<string | undefined>(undefined);
   const [isDragging, setIsDragging] = useState(false);

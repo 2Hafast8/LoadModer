@@ -185,7 +185,8 @@ export const ExploreView: React.FC = () => {
     slugs: string[];
     filenames: string[];
     versionMap: Record<string, string>;
-  }>({ projectIds: [], slugs: [], filenames: [], versionMap: {} });
+    versionIdMap?: Record<string, string>;
+  }>({ projectIds: [], slugs: [], filenames: [], versionMap: {}, versionIdMap: {} });
 
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [projectDetail, setProjectDetail] = useState<any | null>(null);
@@ -255,6 +256,7 @@ export const ExploreView: React.FC = () => {
       fetchActiveInstance();
     });
     const unsubInst = window.api.instances.onChanged?.(() => {
+      setInstalledMap({});
       fetchInstalledIndex();
       fetchActiveInstance(true);
     });
@@ -287,9 +289,18 @@ export const ExploreView: React.FC = () => {
     if (slug && (installedIndex.slugs.includes(slug) || installedMap[slug])) return true;
 
     if (slug) {
+      const normSlug = slug.replace(/[_\s]+/g, '-');
       return installedIndex.filenames.some((f) => {
-        const cleanF = f.toLowerCase();
-        return cleanF.startsWith(slug + '-') || cleanF.startsWith(slug + '.') || cleanF.includes(slug);
+        const stem = f
+          .toLowerCase()
+          .replace(/\.disabled$/i, '')
+          .replace(/\.(jar|zip)$/i, '')
+          .replace(/[_\s]+/g, '-');
+        return (
+          stem === normSlug ||
+          stem.startsWith(`${normSlug}-`) ||
+          stem.startsWith(`${normSlug}+`)
+        );
       });
     }
     return false;
@@ -825,10 +836,17 @@ export const ExploreView: React.FC = () => {
                           const vName = v.version_number || v.name;
                           const pId = (projectDetail?.id || projectDetail?.project_id || '').toLowerCase();
                           const pSlug = (projectDetail?.slug || '').toLowerCase();
+                          const vIdMap = installedIndex.versionIdMap ?? {};
                           const isThisVerInstalled =
+                            (v.id && (vIdMap[pId] === v.id || vIdMap[pSlug] === v.id)) ||
                             (installedIndex.versionMap[pId] && installedIndex.versionMap[pId] === vName) ||
                             (installedIndex.versionMap[pSlug] && installedIndex.versionMap[pSlug] === vName) ||
-                            (v.files?.[0]?.filename && installedIndex.filenames.includes(v.files[0].filename));
+                            (Array.isArray(v.files) &&
+                              v.files.some((vf: any) =>
+                                installedIndex.filenames.some(
+                                  (fn) => fn.toLowerCase().replace(/\.disabled$/i, '') === vf.filename?.toLowerCase(),
+                                ),
+                              ));
                           const isAnyVerInstalled = checkIsInstalled(projectDetail);
 
                           const isLoaderMatch =

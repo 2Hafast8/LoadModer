@@ -86,6 +86,8 @@ Setiap launcher menyimpan informasi versi Minecraft, mod loader, dan konfigurasi
   * Brankas profil modpack: `.minecraft/versions/<container_name>/.loadmoder/profiles/`
 * **Preservasi File Mesin Launcher (`isPreservedEngineItem`)**:
   * Saat pembersihan wadah dilakukan, seluruh file engine launcher dipertahankan secara utuh (`TLauncherAdditional.json`, `<cName>.jar`, `<cName>.json`, direktori `.fabric`, `.loadmoder`, dan `logs`).
+* **Klasifikasi Tipe Wadah 5-Tier & Override Manual (`detectContainerProfileType`)**:
+  * Membedakan wadah **LoadModer (Multi-Profile)** dan **TL-Mods (Single-Profile)** secara bertingkat dari `.loadmoder/container.json` (*user override*), jumlah & tipe direktori profil di `.loadmoder/profiles/`, metadata `TLauncherAdditional.json`, artefak LoadModer (`loadmoder.lock.json`, `baseline/`, `downloads/*.mrpack`), hingga heuristik nama `mypack` dan fallback folder `mods/`.
 
 ### F. Legacy Launcher (TL Legacy) & Arsitektur Dual-Path (`versions/` vs `home/`)
 * **Pola Dual-Path**:

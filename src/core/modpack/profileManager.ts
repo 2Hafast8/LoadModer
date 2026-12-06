@@ -9,6 +9,9 @@ import {
   discoverTLauncherContainers,
   resolveTLauncherContainerForLoader,
   isTLModsModpackFolder,
+  detectContainerProfileType,
+  setContainerProfileType,
+  type ContainerTypeDiagnosis,
 } from "./tlauncher/tlauncherStrategy.js";
 import {isLegacyPreservedItem} from "./legacy/preservedItems.js";
 import {discoverLegacyContainers, resolveLegacyContainerForLoader} from "./legacy/legacyStrategy.js";
@@ -21,6 +24,9 @@ export {
   discoverTLauncherContainers,
   resolveTLauncherContainerForLoader,
   isTLModsModpackFolder,
+  detectContainerProfileType,
+  setContainerProfileType,
+  type ContainerTypeDiagnosis,
   isLegacyPreservedItem,
   discoverLegacyContainers,
   resolveLegacyContainerForLoader,
@@ -77,9 +83,17 @@ export interface ClientContainerInfo {
   activeProfileName: string | null;
   isLoadModerContainer?: boolean;
   isTLMods?: boolean;
+  containerTypeReason?: string;
 }
 
 export class ModpackProfileManager {
+  static async detectContainerType(containerDir: string): Promise<ContainerTypeDiagnosis> {
+    return detectContainerProfileType(containerDir);
+  }
+
+  static async setContainerType(containerDir: string, type: "loadmoder" | "tlmods"): Promise<void> {
+    return setContainerProfileType(containerDir, type);
+  }
   static getStorageDir(containerDir: string): string {
     return path.join(containerDir, ".loadmoder");
   }
@@ -362,11 +376,12 @@ export class ModpackProfileManager {
    * dan seluruh file modpack-nya tersimpan rapi tanpa terkecuali.
    */
   static async ensureTLModsProfile(containerDir: string): Promise<ModpackProfileSummary | null> {
-    const cName = path.basename(containerDir);
-    if (isLoadModerModpackContainerName(cName)) {
+    const diag = await detectContainerProfileType(containerDir);
+    if (diag.type !== "tlmods") {
       return null;
     }
 
+    const cName = path.basename(containerDir);
     const tlJsonPath = path.join(containerDir, "TLauncherAdditional.json");
     let tlJson: any = null;
     try {

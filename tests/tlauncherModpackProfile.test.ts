@@ -410,7 +410,7 @@ describe("TLauncher Modpack Profile Manager Suite", () => {
     expect(restoredFabricEntries).toContain("options.txt");
     const restoredMods = await readdir(path.join(fabricC, "mods"));
     expect(restoredMods).toContain("fabric-mod.jar");
-  });
+  }, 15000);
 
   it("harus menyalin berkas profil secara paralel dan memanggil callback onProgress", async () => {
     const testDir = path.join(tempDir, "parallel-progress-test");

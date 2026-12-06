@@ -213,7 +213,9 @@ export async function buildRemoteModDetail(
   const [project, versions, installedIndex] = await Promise.all([
     modrinthClient.getProject(slugOrId),
     modrinthClient.getProjectVersions(slugOrId),
-    preloadedIndex ? Promise.resolve(preloadedIndex) : InstalledAssetsIndex.load(currentInstance),
+    preloadedIndex
+      ? Promise.resolve(preloadedIndex)
+      : InstalledAssetsIndex.load(currentInstance, { resolveRemoteHashes: true }),
   ]);
 
   const compatibility = computeModCompatibility(versions, userLoader, userGameVersion);

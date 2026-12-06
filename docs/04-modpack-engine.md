@@ -212,6 +212,8 @@ LoadModer mendukung isolasi modpack penuh untuk launcher berbasis wadah client t
 │   │   └── zombie-apocalypse-1-1/
 │   │       ├── manifest.json                      # Metadata modpack & daftar berkas
 │   │       └── files/                             # Arsip berkas (mods/, config/, options.txt, dll.)
+│   ├── container.json                             # Override manual tipe wadah (opsional)
+│   ├── asset-hash-cache.json                      # Cache hash SHA-1 untuk deteksi versi akurat
 │   └── active-profile.json                        # Pointer profil aktif saat ini
 ├── mods/                                          # Folder kerja aktif instance (hanya ada saat modpack aktif)
 ├── config/

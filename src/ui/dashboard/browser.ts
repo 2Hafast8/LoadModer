@@ -136,7 +136,7 @@ export async function runInteractiveBrowser(
           sortIndex,
           offset,
         ),
-        InstalledAssetsIndex.load(currentInstance),
+        InstalledAssetsIndex.load(currentInstance, { resolveRemoteHashes: true }),
       ]);
       res = searchRes;
       installedIndex = indexRes;

@@ -5,6 +5,31 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [2.12.0] - 2026-12-06
+
+### Added
+- **Deteksi Mendalam Tipe Wadah TLauncher (5-Tier) & Override Manual (`src/core/modpack/tlauncher/tlauncherStrategy.ts`, `src/core/modpack/profileManager.ts`, `src/core/instance/capabilities.ts`)**:
+  - Menambahkan mesin diagnosis bertingkat `detectContainerProfileType` (`user_override`, `multi_profile`, `tlmods_metadata`, `loadmoder_artifact`, `name_heuristic`, dan `fallback`) untuk membedakan wadah **LoadModer (Multi-Profile)** dan **TL-Mods (Single-Profile)** berbasis berkas dan metadata.
+  - Menambahkan `setContainerProfileType` yang menyimpan preferensi manual pengguna secara atomik ke `.loadmoder/container.json`, lengkap dengan dukungan IPC (`instances:setContainerType`), modal `EditContainerTypeModal.tsx` di `InstancesView`, dan menu *Ubah Tipe Wadah* di TUI Dashboard (`src/ui/dashboard/modpackProfileManager.ts`).
+- **Identifikasi Mod Terinstal Offline & SHA-1 Hash Lookup (`src/core/instance/jarMetadata.ts`, `src/core/instance/installedIndex.ts`, `src/core/modpack/mrpackMetadata.ts`)**:
+  - Menambahkan ekstraktor metadata internal `.jar` (`fabric.mod.json`, `quilt.mod.json`, `META-INF/neoforge.mods.toml`, `META-INF/mods.toml`, `META-INF/MANIFEST.MF`) beserta normalisasi token slug (`_` vs `-`, CamelCase, dan prefix versi Minecraft).
+  - Menambahkan resolusi batch SHA-1 melalui `modrinthClient.getVersionsByHashes()` + `getProjects()` dengan cache lokal atomik di `.loadmoder/asset-hash-cache.json` serta dukungan `versionIdMap` untuk mencocokkan versi spesifik pada tab *Versions* di Explore.
+  - Menambahkan `registerMrpackFilesToGraph` untuk mengekstrak `projectId` dan `versionId` asli dari URL CDN Modrinth pada manifes `.mrpack`.
+- **Fondasi Sistem Tema Dinamis Berbasis CSS Variable (`src/desktop/renderer/src/theme/ThemeContext.tsx`, `tailwind.config.desktop.js`, `src/desktop/renderer/src/index.css`)**:
+  - Menambahkan `ThemeProvider` (`[data-theme="nordic"]`, persistensi `localStorage`) serta migrasi token palet warna di seluruh komponen utama Desktop GUI ke variabel CSS dinamis.
+- **Cakupan Pengujian Baru**: Menambahkan `tests/containerTypeDetection.test.ts` (10 test), `tests/themeSystem.test.ts` (4 test), serta skenario uji mode modpack, metadata `.jar`, dan resolusi hash SHA-1 di `tests/installedIndex.test.ts` (total 44 file test, 317/317 tests passed).
+
+### Fixed
+- **Deteksi Mod Versi Lama & Mode Modpack di Explore (`src/core/instance/installedIndex.ts`, `src/desktop/renderer/src/views/ExploreView.tsx`, `src/api/client.ts`)**:
+  - Memperbaiki resolusi direktori `InstalledAssetsIndex.load()` saat mode `modpack` aktif agar membaca `loadmoder.lock.json`, `shaderpacks/`, dan `resourcepacks/` dari direktori wadah (`path.dirname(instance.modsDir)`).
+  - Memperbaiki pencocokan ekstensi `.jar`/`.zip` agar *case-insensitive*, mendeteksi status `.disabled` pada shader/resourcepack maupun daftar versi Explore, dan mencegah *false positive* pencocokan slug pendek di `ExploreView.tsx`.
+  - Menambahkan opsi `maxRetries` & `timeoutMs` pada `ModrinthClient` sehingga lookup hash latar belakang gagal cepat saat offline tanpa memicu jeda retry berulang.
+
+### Changed
+- **Peningkatan SemVer**: Pembaruan nomor versi aplikasi menjadi `2.12.0` secara konsisten pada `package.json`, `package-lock.json`, `src/constants.ts`, `TopBar.tsx`, `SettingsView.tsx`, dan seluruh berkas dokumentasi.
+
+---
+
 ## [2.11.3] - 2026-10-30
 
 ### Fixed

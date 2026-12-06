@@ -2,14 +2,42 @@
 @tailwind components;
 @tailwind utilities;
 
+:root, [data-theme="nordic"] {
+  --color-obsidian-bg: 9 13 11;
+  --color-obsidian-surface: 18 24 21;
+  --color-obsidian-card: 21 29 25;
+  --color-obsidian-border: 30 40 34;
+  --color-obsidian-subtle: 24 34 27;
+  --color-obsidian-hover: 26 36 31;
+
+  --color-emerald-primary: 16 185 129;
+  --color-emerald-active: 34 197 94;
+  --color-emerald-muted: 5 150 105;
+  --color-emerald-dark: 6 78 59;
+  --color-emerald-tint: rgba(16, 185, 129, 0.12);
+  --color-emerald-200: 167 243 208;
+  --color-emerald-300: 110 231 183;
+  --color-emerald-400: 52 211 153;
+  --color-emerald-500: 16 185 129;
+  --color-emerald-600: 5 150 105;
+  --color-emerald-700: 4 120 87;
+  --color-emerald-800: 6 95 70;
+  --color-emerald-900: 6 78 59;
+  --color-emerald-950: 2 44 34;
+
+  --color-nordic-text: 243 244 246;
+  --color-nordic-muted: 130 146 137;
+  --color-nordic-faint: 78 92 85;
+}
+
 @layer base {
   * {
-    border-color: #1E2822;
+    border-color: rgb(var(--color-obsidian-border));
   }
   
   body {
-    background-color: #090D0B;
-    color: #F3F4F6;
+    background-color: rgb(var(--color-obsidian-bg));
+    color: rgb(var(--color-nordic-text));
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
@@ -23,12 +51,12 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #1E2822;
+    background: rgb(var(--color-obsidian-border));
     border-radius: 3px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: #2D3A32;
+    background: rgb(var(--color-obsidian-hover));
   }
 }
 
@@ -61,18 +89,18 @@
 
 .markdown-body h1 {
   font-size: 1.15rem;
-  border-bottom: 1px solid #1E2822;
+  border-bottom: 1px solid rgb(var(--color-obsidian-border));
   padding-bottom: 0.35rem;
 }
 
 .markdown-body h2 {
   font-size: 1rem;
-  color: #10B981;
+  color: rgb(var(--color-emerald-primary));
 }
 
 .markdown-body h3 {
   font-size: 0.875rem;
-  color: #34D399;
+  color: rgb(var(--color-emerald-active));
 }
 
 .markdown-body h4 {
@@ -97,14 +125,14 @@
 }
 
 .markdown-body a {
-  color: #10B981;
+  color: rgb(var(--color-emerald-primary));
   text-decoration: none;
   font-weight: 500;
   transition: color 0.15s ease;
 }
 
 .markdown-body a:hover {
-  color: #34D399;
+  color: rgb(var(--color-emerald-active));
   text-decoration: underline;
 }
 
@@ -125,20 +153,20 @@
 }
 
 .markdown-body blockquote {
-  border-left: 3px solid #10B981;
+  border-left: 3px solid rgb(var(--color-emerald-primary));
   padding-left: 0.75rem;
   margin: 0.75rem 0;
   color: #9CA3AF;
   font-style: italic;
-  background-color: rgba(16, 185, 129, 0.05);
+  background-color: var(--color-emerald-tint);
   border-radius: 0 0.25rem 0.25rem 0;
   padding-top: 0.25rem;
   padding-bottom: 0.25rem;
 }
 
 .markdown-body pre {
-  background-color: #0D120F;
-  border: 1px solid #1E2822;
+  background-color: rgb(var(--color-obsidian-surface));
+  border: 1px solid rgb(var(--color-obsidian-border));
   border-radius: 0.375rem;
   padding: 0.75rem;
   margin: 0.75rem 0;
@@ -151,9 +179,9 @@
 .markdown-body code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.7rem;
-  background-color: #131A15;
-  border: 1px solid #1E2822;
-  color: #34D399;
+  background-color: rgb(var(--color-obsidian-card));
+  border: 1px solid rgb(var(--color-obsidian-border));
+  color: rgb(var(--color-emerald-active));
   padding: 0.1rem 0.3rem;
   border-radius: 0.25rem;
 }
@@ -169,7 +197,7 @@
   max-width: 100%;
   height: auto;
   border-radius: 0.375rem;
-  border: 1px solid #1E2822;
+  border: 1px solid rgb(var(--color-obsidian-border));
   margin: 0.5rem auto;
   display: inline-block;
   vertical-align: middle;
@@ -195,19 +223,19 @@
 
 .markdown-body th,
 .markdown-body td {
-  border: 1px solid #1E2822;
+  border: 1px solid rgb(var(--color-obsidian-border));
   padding: 0.4rem 0.6rem;
   text-align: left;
 }
 
 .markdown-body th {
-  background-color: #131A15;
-  color: #F3F4F6;
+  background-color: rgb(var(--color-obsidian-card));
+  color: rgb(var(--color-nordic-text));
   font-weight: 600;
 }
 
 .markdown-body hr {
   border: none;
-  border-top: 1px solid #1E2822;
+  border-top: 1px solid rgb(var(--color-obsidian-border));
   margin: 1.25rem 0;
 }

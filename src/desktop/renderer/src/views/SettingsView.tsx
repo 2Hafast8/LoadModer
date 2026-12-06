@@ -20,6 +20,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext.js';
+import { useTheme } from '../theme/ThemeContext.js';
 import { MarkdownViewer } from '../components/MarkdownViewer.js';
 import { formatBytes } from '../../../../utils/format.js';
 import type { AppUpdateInfo } from '../components/UpdateModal.js';
@@ -38,6 +39,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onStartTour,
 }) => {
   const { language, setLanguage, t } = useLanguage();
+  const { theme, setTheme } = useTheme();
   const [downloading, setDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<{
     percent: number;
@@ -113,7 +115,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     window.open('https://github.com/2Hafast8/LoadModer', '_blank');
   };
 
-  const currentVer = updateInfo?.currentVersion || '2.11.3';
+  const currentVer = updateInfo?.currentVersion || '2.12.0';
   const hasUpdate = Boolean(updateInfo?.updateAvailable);
 
   return (
@@ -384,14 +386,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             <div className="space-y-3 text-xs pt-1">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded bg-obsidian-surface border border-obsidian-border gap-2">
-                <div className="min-w-0 flex-1 pr-2">
-                  <div className="font-semibold text-nordic-text">{t.settings?.visualThemeLabel || 'Visual Theme'}</div>
-                  <div className="text-[11px] text-nordic-muted leading-relaxed break-words">{t.settings?.visualThemeDesc || 'Nordic Clean Deep Obsidian Palette (#0A0F0D)'}</div>
+              <div>
+                <div className="text-xs font-semibold text-nordic-text mb-2">
+                  {t.settings?.visualThemeLabel || 'Visual Theme'}
                 </div>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-950/40 text-emerald-400 border border-emerald-500/30 shrink-0 self-start sm:self-auto">
-                  {t.settings?.themeDefaultBadge || 'Default Nordic'}
-                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    onClick={() => {
+                      setTheme('nordic');
+                      showNotice(
+                        (t.settings?.themeChangedNotice || 'Visual theme changed to {theme}.').replace(
+                          '{theme}',
+                          'Nordic Clean'
+                        )
+                      );
+                    }}
+                    className="p-3 rounded-lg border text-left transition-colors cursor-pointer flex items-center justify-between border-emerald-primary/70 bg-emerald-dark/20 text-emerald-active"
+                  >
+                    <div className="min-w-0 flex-1 pr-2">
+                      <div className="flex items-center space-x-2">
+                        <span className="w-3 h-3 rounded-full bg-[#090D0B] border border-emerald-500/50 inline-block shrink-0" />
+                        <span className="text-xs font-bold text-nordic-text truncate">
+                          {t.settings?.themeNordicLabel || 'Nordic Clean (Default)'}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-nordic-muted mt-1 leading-snug">
+                        {t.settings?.themeNordicDesc ||
+                          'Deep obsidian dark palette (#090D0B) with vibrant emerald accents'}
+                      </div>
+                    </div>
+                    <CheckCircle2 className="w-4 h-4 text-emerald-primary shrink-0 ml-2" />
+                  </button>
+                </div>
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded bg-obsidian-surface border border-obsidian-border gap-2.5">

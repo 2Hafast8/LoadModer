@@ -171,15 +171,15 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
         />
       ) : (
         /* Fallback dark overlay if no target is active */
-        <div className="absolute inset-0 bg-[#0A0F0D]/85 transition-opacity duration-200" />
+        <div className="absolute inset-0 bg-obsidian-bg/85 transition-opacity duration-200" />
       )}
 
       {/* Floating Tooltip Card */}
       <div
         style={tooltipStyle}
-        className="w-[336px] bg-[#0E1511] border border-emerald-500/50 rounded-xl shadow-2xl p-4 text-xs space-y-3 animate-fade-in"
+        className="w-[336px] bg-obsidian-card border border-emerald-500/50 rounded-xl shadow-2xl p-4 text-xs space-y-3 animate-fade-in"
       >
-        <div className="flex items-center justify-between border-b border-[#1E2822] pb-2">
+        <div className="flex items-center justify-between border-b border-obsidian-border pb-2">
           <div className="flex items-center space-x-1.5 text-emerald-400 font-bold">
             <Sparkles className="w-3.5 h-3.5" />
             <span className="text-[11px] font-mono uppercase">
@@ -190,7 +190,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
           </div>
           <button
             onClick={handleSkip}
-            className="p-1 rounded text-zinc-400 hover:text-zinc-100 hover:bg-[#1E2822] transition-colors cursor-pointer"
+            className="p-1 rounded text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover transition-colors cursor-pointer"
             title={t.tour?.skipTooltip || 'Tutup & Lewati Tur'}
           >
             <X className="w-3.5 h-3.5" />
@@ -198,19 +198,19 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
         </div>
 
         <div className="space-y-1.5">
-          <h4 className="font-bold text-zinc-100 text-xs leading-snug">
+          <h4 className="font-bold text-nordic-text text-xs leading-snug">
             {currentStep?.title}
           </h4>
-          <p className="text-[11px] text-zinc-400 leading-relaxed">
+          <p className="text-[11px] text-nordic-muted leading-relaxed">
             {currentStep?.description}
           </p>
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center justify-between pt-1 border-t border-[#1E2822]">
+        <div className="flex items-center justify-between pt-1 border-t border-obsidian-border">
           <button
             onClick={handleSkip}
-            className="text-[10px] text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+            className="text-[10px] text-nordic-muted hover:text-nordic-text transition-colors cursor-pointer"
           >
             {t.tour?.skip || 'Lewati'}
           </button>
@@ -219,7 +219,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
             {currentStepIndex > 0 && (
               <button
                 onClick={handlePrev}
-                className="flex items-center space-x-1 px-2.5 py-1 rounded bg-[#131B16] border border-[#1E2822] text-zinc-200 hover:text-emerald-400 text-[11px] font-semibold transition-colors cursor-pointer"
+                className="flex items-center space-x-1 px-2.5 py-1 rounded bg-obsidian-surface border border-obsidian-border text-nordic-text hover:text-emerald-400 text-[11px] font-semibold transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-3 h-3" />
                 <span>{t.tour?.prev || 'Sebelumnya'}</span>
@@ -228,7 +228,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
 
             <button
               onClick={handleNext}
-              className="flex items-center space-x-1 px-3 py-1 rounded bg-emerald-500 text-black hover:bg-emerald-400 text-[11px] font-bold transition-colors cursor-pointer shadow-lg shadow-emerald-950/40"
+              className="flex items-center space-x-1 px-3 py-1 rounded bg-emerald-500 text-obsidian-bg hover:bg-emerald-400 text-[11px] font-bold transition-colors cursor-pointer shadow-lg shadow-emerald-950/40"
             >
               <span>{isLastStep ? (t.tour?.finish || 'Selesai') : (t.tour?.next || 'Lanjut')}</span>
               {isLastStep ? <Check className="w-3 h-3" /> : <ArrowRight className="w-3 h-3" />}

@@ -42,7 +42,7 @@ export async function searchCommand(query: string, opts: SearchOptions) {
       limit,
       sort
     ),
-    InstalledAssetsIndex.load(activeInst),
+    InstalledAssetsIndex.load(activeInst, { resolveRemoteHashes: true }),
   ]);
   s?.stop(chalk.hex(theme.success)(`Ditemukan ${response.total_hits} hasil (menampilkan ${response.hits.length}):`));
 

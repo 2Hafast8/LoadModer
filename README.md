@@ -22,7 +22,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/loadmoder?color=blue&logo=npm)](https://www.npmjs.com/package/loadmoder)
 [![Releases](https://img.shields.io/github/v/release/2Hafast8/LoadModer?color=a855f7&label=Windows%20App&logo=windows)](https://github.com/2Hafast8/LoadModer/releases)
 [![CI](https://github.com/2Hafast8/LoadModer/actions/workflows/ci.yml/badge.svg)](https://github.com/2Hafast8/LoadModer/actions/workflows/ci.yml)
-[![Vitest](https://img.shields.io/badge/tests-297%20passed-34d399.svg?logo=vitest)](https://vitest.dev/)
+[![Vitest](https://img.shields.io/badge/tests-317%20passed-34d399.svg?logo=vitest)](https://vitest.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-3178c6.svg?logo=typescript)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/badge/license-MIT-34d399.svg)](https://github.com/2Hafast8/LoadModer/blob/main/LICENSE)
 [![Website](https://img.shields.io/badge/website-loadmoder.crft.my.id-0284c7)](https://loadmoder.crft.my.id)
@@ -74,7 +74,7 @@ Dijalankan via perintah `lm` atau `lm home`. Menyajikan kontrol keyboard ergonom
  | |   / _ \ / _` | / _` | |\/| |/ _ \ / _` |/ _ \ '__|
  | |__| (_) | (_| || (_| | |  | | (_) | (_| |  __/ |   
  |_____\___/ \__,_| \__,_|_|  |_|\___/ \__,_|\___|_|   
-  v2.11.3  •  Minecraft Mod & Modpack Manager  •  Nordic Clean TUI
+  v2.12.0  •  Minecraft Mod & Modpack Manager  •  Nordic Clean TUI
 
 ┌────────────────────────────────────────────────────────────────────────┐
 │  Instance Aktif : Prism Launcher (Fabric 1.21.1) • Modrinth API v2     │
@@ -183,8 +183,8 @@ Perbandingan alur kerja pengelolaan mod dan modpack antara metode manual, launch
 ### Opsi 1: Aplikasi Desktop Windows Mandiri (`.exe`)
 Untuk pengguna yang menginginkan antarmuka grafis tanpa perlu memasang Node.js:
 1. Unduh installer resmi dari halaman **[GitHub Releases](https://github.com/2Hafast8/LoadModer/releases)**:
-   * **`LoadModer-Setup-2.11.3.exe`**: Setup installer lengkap dengan desktop shortcut dan auto-updater.
-   * **`LoadModer-2.11.3-Portable.exe`**: Versi portabel, langsung jalan tanpa instalasi.
+   * **`LoadModer-Setup-2.12.0.exe`**: Setup installer lengkap dengan desktop shortcut dan auto-updater.
+   * **`LoadModer-2.12.0-Portable.exe`**: Versi portabel, langsung jalan tanpa instalasi.
 2. Jalankan aplikasi, pilih instance Minecraft yang terdeteksi, dan mulai kelola mod Anda.
 
 ### Opsi 2: Instalasi Global via NPM (CLI & TUI)
@@ -354,8 +354,8 @@ npm run build
 ```
 
 **Metrik Pengujian Terverifikasi:**
-* **42 Test Files** lulus 100%
-* **297 Tests** lulus 100%
+* **44 Test Files** lulus 100%
+* **317 Tests** lulus 100%
 * **Cakupan Pengujian**: Dependency Resolver DAG, Orphan Pruner, Drive Scanner Multi-Partition, Multi-Launcher Signatures, Legacy Dual-Path Isolation, TLauncher Profile Vault, Crash Log Analyzer, Bisect Binary Engine, Local Drag-and-Drop Archive Inspector, Process Guard Windows, dan Desktop IPC Security Gateway.
 
 ---

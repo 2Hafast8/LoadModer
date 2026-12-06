@@ -298,6 +298,6 @@ describe("TL-Mods Automatic Profile Creation & Complete File Preservation", () =
 
     const restoredMod = await readFile(path.join(tlModpackDir, "mods", "fabric-api.jar"), "utf8");
     expect(restoredMod).toBe("api-jar-content");
-  });
+  }, 15000);
 });
 

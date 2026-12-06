@@ -317,6 +317,12 @@ async function runContainerProfileOperations(
         badge: formatBadge("Ekspor", "success"),
       },
       {
+        name: "🏷️   Ubah Tipe Wadah (LoadModer vs TL-Mods)",
+        value: "change_type",
+        hint: `Ubah status wadah antara Multi-Profile LoadModer atau Single-Profile TL-Mods`,
+        badge: formatBadge(container.isTLMods ? "TL-Mods" : "LoadModer", container.isTLMods ? "warning" : "success"),
+      },
+      {
         name: "🗑️   Hapus Profil Modpack Tersimpan",
         value: "delete",
         hint: "Hapus arsip modpack dari penyimpanan brankas",
@@ -610,6 +616,43 @@ async function runContainerProfileOperations(
           s.stop(pc.red(`Gagal mengekspor: ${err.message}`));
         }
 
+        await ask("Tekan Enter untuk melanjutkan...");
+        break;
+      }
+
+      case "change_type": {
+        const diag = await ModpackProfileManager.detectContainerType(containerDir);
+        p.log.info(`Diagnosis saat ini: ${diag.reason} (${diag.source})`);
+
+        const newType = await p.select({
+          message: `Pilih tipe wadah untuk "${container.containerName}":`,
+          options: [
+            {
+              value: "loadmoder",
+              label: "Wadah LoadModer (Multi-Profile)",
+              hint: "Mendukung banyak profil modpack & instalasi modpack Modrinth",
+            },
+            {
+              value: "tlmods",
+              label: "Profil TL-Mods (Single-Profile)",
+              hint: "Modpack khusus bawaan TLauncher, unduh modpack baru dikunci",
+            },
+          ],
+          initialValue: container.isTLMods ? "tlmods" : "loadmoder",
+        });
+
+        if (p.isCancel(newType)) break;
+
+        const s = p.spinner();
+        s.start("Menyimpan preferensi tipe wadah...");
+        try {
+          await ModpackProfileManager.setContainerType(containerDir, newType as "loadmoder" | "tlmods");
+          container.isTLMods = newType === "tlmods";
+          container.isLoadModerContainer = newType === "loadmoder";
+          s.stop(pc.green(`Tipe wadah berhasil diubah menjadi: ${newType === "tlmods" ? "TL-Mods" : "LoadModer"}!`));
+        } catch (err: any) {
+          s.stop(pc.red(`Gagal mengubah tipe wadah: ${err.message}`));
+        }
         await ask("Tekan Enter untuk melanjutkan...");
         break;
       }
