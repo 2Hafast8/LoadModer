@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${version}",
+  "name": "LoadModer Companion",
+  "description": "Fullscreen-safe LoadModer in-game overlay and context-guarded live reload bridge.",
+  "authors": ["LoadModer Contributors"],
+  "contact": {
+    "homepage": "https://github.com/hapis123/LoadModer",
+    "sources": "https://github.com/hapis123/LoadModer/tree/mc-mod"
+  },
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.loadmoder.companion.LoadModerCompanionMod"
+    ],
+    "preLaunch": [
+      "dev.loadmoder.companion.hotswap.PreLaunchHook"
+    ]
+  },
+  "mixins": [
+    "loadmoder-companion.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": ">=1.20.1",
+    "java": ">=${java_release}"
+  }
+}

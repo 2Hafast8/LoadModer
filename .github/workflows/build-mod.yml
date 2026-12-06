@@ -1,0 +1,38 @@
+name: Build LoadModer Companion Mod
+
+on:
+  push:
+    branches: [mc-mod]
+  pull_request:
+    branches: [mc-mod]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout mc-mod
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Setup Gradle 9.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.1.0'
+
+      - name: Run unit tests across Stonecutter targets
+        run: gradle chiseledTest --stacktrace
+
+      - name: Build jars across Minecraft 1.20.1 - 26.3
+        run: gradle chiseledBuild --stacktrace
+
+      - name: Upload built mod artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: loadmoder-companion-jars
+          path: versions/*/build/libs/*.jar
