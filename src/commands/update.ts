@@ -1,9 +1,10 @@
 import path from 'node:path';
-import { readdir, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { modrinthClient } from '../api/client.js';
 import { instanceConfig } from '../core/instance/config.js';
 import { DependencyGraph } from '../core/dependency/graph.js';
 import { resolveAndInstallDependencies } from '../core/dependency/resolver.js';
+import { scanModFiles, resolveModPathSafe } from '../core/instance/modScanner.js';
 import { p, pc, exitIfCancel, showBanner } from '../ui/prompts.js';
 import { hashFile } from '../utils/crypto.js';
 import { formatBytes } from '../utils/format.js';
@@ -19,6 +20,7 @@ interface UpdateOptions {
   yes?: boolean;
   targetFile?: string;
   skipBanner?: boolean;
+  subfolders?: boolean;
 }
 
 export async function updateCommand(opts: UpdateOptions) {
@@ -52,8 +54,10 @@ export async function updateCommand(opts: UpdateOptions) {
   await graph.load();
   await graph.reconcileWithDisk(modsDir);
 
-  const entries = await readdir(modsDir);
-  const activeJars = entries.filter((f) => f.endsWith('.jar') && (!opts.targetFile || f === opts.targetFile));
+  const scanned = await scanModFiles(modsDir, { includeSubfolders: Boolean(opts.subfolders) });
+  const activeJars = scanned.filter(
+    (f) => f.enabled && (!opts.targetFile || f.relativePath === opts.targetFile || f.fileName === opts.targetFile)
+  );
 
   if (activeJars.length === 0) {
     s.stop(pc.yellow('Tidak ada mod aktif (.jar) yang terpasang di folder ini.'));
@@ -64,9 +68,8 @@ export async function updateCommand(opts: UpdateOptions) {
   const fileHashes = await Promise.all(
     activeJars.map((jar) =>
       limit(async () => {
-        const filePath = path.join(modsDir, jar);
-        const sha1 = await hashFile(filePath, 'sha1');
-        return { filename: jar, sha1, filePath };
+        const sha1 = await hashFile(jar.fullPath, 'sha1');
+        return { filename: jar.relativePath, subfolder: jar.subfolder, sha1, filePath: jar.fullPath };
       })
     )
   );
@@ -82,7 +85,7 @@ export async function updateCommand(opts: UpdateOptions) {
     .getVersionsByHashes(fileHashes.map((f) => f.sha1))
     .catch(() => ({} as Record<string, ModVersion>));
 
-  const updates: { current: string; currentPath: string; nextVersion: ModVersion; nextFile: ModVersionFile }[] = [];
+  const updates: { current: string; subfolder: string; currentPath: string; nextVersion: ModVersion; nextFile: ModVersionFile }[] = [];
 
   for (const item of fileHashes) {
     const nextVer = latestMap[item.sha1];
@@ -91,6 +94,7 @@ export async function updateCommand(opts: UpdateOptions) {
       const nextFile = nextVer.files.find((f) => f.primary) ?? nextVer.files[0];
       updates.push({
         current: item.filename,
+        subfolder: item.subfolder,
         currentPath: item.filePath,
         nextVersion: nextVer,
         nextFile,
@@ -130,11 +134,8 @@ export async function updateCommand(opts: UpdateOptions) {
     }
 
     const safeFilename = path.basename(up.nextFile.filename);
-    const rootModsDir = path.resolve(modsDir);
-    const newDest = path.resolve(modsDir, safeFilename);
-    if (!newDest.startsWith(rootModsDir + path.sep) && newDest !== rootModsDir) {
-      throw new Error(`Nama berkas tidak aman (path traversal): ${up.nextFile.filename}`);
-    }
+    const nextRelative = up.subfolder ? `${up.subfolder}/${safeFilename}` : safeFilename;
+    const newDest = resolveModPathSafe(modsDir, nextRelative);
 
     await modrinthClient.download(up.nextFile.url, newDest, {
       sha512: up.nextFile.hashes.sha512,
@@ -147,7 +148,7 @@ export async function updateCommand(opts: UpdateOptions) {
     }
 
     const existingLockEntry = Object.entries(graph.data.mods).find(
-      ([, m]) => m.filename === up.current || m.projectId === up.nextVersion.project_id
+      ([, m]) => m.filename === up.current || m.filename === path.basename(up.current) || m.projectId === up.nextVersion.project_id
     );
 
     const slug = existingLockEntry ? existingLockEntry[0] : up.nextVersion.project_id;

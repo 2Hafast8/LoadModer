@@ -6,6 +6,7 @@ import { modrinthClient } from "../../api/client.js";
 import { hashFile } from "../../utils/crypto.js";
 import { DependencyGraph } from "../dependency/graph.js";
 import { buildJarSlugCandidates, extractJarMetadata, type JarMetadata } from "./jarMetadata.js";
+import { scanModFiles } from "./modScanner.js";
 import type { SavedInstanceConfig } from "../../types/instance.js";
 
 export interface InstalledModStatus {
@@ -67,11 +68,12 @@ export class InstalledAssetsIndex {
       ? path.dirname(instance.modsDir)
       : (instance.rootDir ?? path.dirname(instance.modsDir));
 
-    let diskFiles: string[] = [];
-    try {
-      diskFiles = await readdir(instance.modsDir);
-    } catch {}
-    const diskFileSet = new Set(diskFiles.map((f) => f.toLowerCase()));
+    const scannedDiskMods = await scanModFiles(instance.modsDir, { includeSubfolders: true });
+    const diskFileSet = new Set<string>();
+    for (const m of scannedDiskMods) {
+      diskFileSet.add(m.fileName.toLowerCase());
+      diskFileSet.add(m.relativePath.toLowerCase());
+    }
 
     const resolvedDiskModFiles = new Set<string>();
     const resolvedDiskPackFiles = new Set<string>();
@@ -208,12 +210,11 @@ export class InstalledAssetsIndex {
       packTargets.push({ ...target, files: zipCandidates });
     }
 
-    const diskJarFiles = diskFiles.filter(isJarFile);
     const cacheFilePath = path.join(primaryInstanceDir, ".loadmoder", "asset-hash-cache.json");
     let hashCache: AssetHashCache = {};
     let cacheDirty = false;
 
-    if (options?.resolveRemoteHashes || diskJarFiles.length > 0) {
+    if (options?.resolveRemoteHashes || scannedDiskMods.length > 0) {
       try {
         const rawCache = await readFile(cacheFilePath, "utf8");
         const parsed = JSON.parse(rawCache);
@@ -227,6 +228,7 @@ export class InstalledAssetsIndex {
       cacheKey: string;
       filePath: string;
       filename: string;
+      relativePath: string;
       isDisabled: boolean;
       assetType: "mod" | "shader" | "resourcepack";
       size: number;
@@ -238,11 +240,12 @@ export class InstalledAssetsIndex {
 
     const limit = pLimit(8);
     const scannedMods: ScannedAssetFile[] = await Promise.all(
-      diskJarFiles.map((file) =>
+      scannedDiskMods.map((modEntry) =>
         limit(async () => {
-          const filePath = path.join(instance.modsDir, file);
-          const cleanLower = stripDisabledExt(file.toLowerCase());
-          const cacheKey = `mod:${cleanLower}`;
+          const filePath = modEntry.fullPath;
+          const cleanLower = stripDisabledExt(modEntry.fileName.toLowerCase());
+          const cleanRelLower = stripDisabledExt(modEntry.relativePath.toLowerCase());
+          const cacheKey = `mod:${cleanRelLower}`;
           let size = 0;
           let mtimeMs = 0;
           try {
@@ -268,8 +271,9 @@ export class InstalledAssetsIndex {
           return {
             cacheKey,
             filePath,
-            filename: file,
-            isDisabled: file.toLowerCase().endsWith(".disabled"),
+            filename: modEntry.fileName,
+            relativePath: modEntry.relativePath,
+            isDisabled: !modEntry.enabled,
             assetType: "mod" as const,
             size,
             mtimeMs,
@@ -307,6 +311,7 @@ export class InstalledAssetsIndex {
                 cacheKey,
                 filePath,
                 filename: file,
+                relativePath: file,
                 isDisabled: file.toLowerCase().endsWith(".disabled"),
                 assetType: target.assetType,
                 size,

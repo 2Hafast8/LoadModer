@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Settings,
   Sparkles,
@@ -53,6 +53,47 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [showNotes, setShowNotes] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
+  useEffect(() => {
+    const unsubscribe = window.api.updater?.onProgress?.((progress: any) => {
+      setDownloadProgress(progress);
+    });
+    return () => {
+      unsubscribe?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setDownloadedFilePath(null);
+    if (!updateInfo?.updateAvailable) return;
+
+    const assetsToCheck = [updateInfo.setupAsset, updateInfo.portableAsset].filter(
+      (a): a is NonNullable<typeof a> => Boolean(a?.name)
+    );
+    if (assetsToCheck.length === 0) return;
+
+    (async () => {
+      for (const asset of assetsToCheck) {
+        try {
+          const cached = await window.api.updater?.checkCached?.(
+            asset.name,
+            asset.sha256,
+            asset.size,
+            asset.sha512
+          );
+          if (!cancelled && cached?.exists && cached.filePath) {
+            setDownloadedFilePath(cached.filePath);
+            return;
+          }
+        } catch {}
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [updateInfo?.updateAvailable, updateInfo?.latestVersion, updateInfo?.setupAsset?.name, updateInfo?.portableAsset?.name]);
+
   const showNotice = (msg: string) => {
     setActionNotice(msg);
     setTimeout(() => setActionNotice(null), 3000);
@@ -60,19 +101,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   const handleDownload = async (target: 'setup' | 'portable') => {
     if (downloading || isInstalling) return;
+    const targetAsset = target === 'portable' ? updateInfo?.portableAsset : updateInfo?.setupAsset;
+    if (!targetAsset) {
+      setErrorMessage('Asset binary not found for target release.');
+      return;
+    }
+
     setDownloading(true);
     setErrorMessage(null);
     setDownloadedFilePath(null);
+    setDownloadProgress({
+      percent: 0,
+      speed: '0 B/s',
+      downloadedBytes: 0,
+      totalBytes: targetAsset.size,
+    });
 
     try {
-      const res = await window.api.updater.downloadUpdate(target, (progress: any) => {
-        setDownloadProgress({
-          percent: progress.percent,
-          speed: progress.speed,
-          downloadedBytes: progress.downloadedBytes,
-          totalBytes: progress.totalBytes,
-        });
-      });
+      const res = await window.api.updater.download(
+        targetAsset.downloadUrl,
+        targetAsset.name,
+        targetAsset.sha256,
+        targetAsset.size,
+        targetAsset.sha512
+      );
 
       if (res.success && res.filePath) {
         setDownloadedFilePath(res.filePath);
@@ -80,7 +132,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         setErrorMessage(res.error || t.updater?.downloadFailed || 'Failed to download update.');
       }
     } catch (err: any) {
-      setErrorMessage(err.message || 'Network error occurred.');
+      setErrorMessage(err?.message || 'Network error occurred.');
     } finally {
       setDownloading(false);
     }
@@ -92,19 +144,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setErrorMessage(null);
 
     try {
-      const res = await window.api.updater.applyUpdate(downloadedFilePath);
+      const res = await window.api.updater.install(downloadedFilePath);
       if (!res.success) {
         setIsInstalling(false);
         setErrorMessage(res.error || 'Failed to apply update.');
       }
     } catch (err: any) {
       setIsInstalling(false);
-      setErrorMessage(err.message || 'System error occurred.');
+      setErrorMessage(err?.message || 'System error occurred.');
     }
   };
 
   const handleOpenFolder = (filePath: string) => {
-    window.api.instances.openFolder(filePath);
+    const folder = filePath.substring(0, Math.max(filePath.lastIndexOf('\\'), filePath.lastIndexOf('/')));
+    window.api.instances.openFolder(folder || filePath);
   };
 
   const handleOpenGitHubIssues = () => {
@@ -115,7 +168,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     window.open('https://github.com/2Hafast8/LoadModer', '_blank');
   };
 
-  const currentVer = updateInfo?.currentVersion || '2.12.0';
+  const currentVer = updateInfo?.currentVersion || '2.12.1';
   const hasUpdate = Boolean(updateInfo?.updateAvailable);
 
   return (

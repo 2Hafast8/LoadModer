@@ -5,6 +5,29 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [2.12.1] - 2026-12-06
+
+### Added
+- **Dukungan & Opsi Mod di Subfolder `mods/` — Issue `Funim760` (`src/core/instance/modScanner.ts`, `src/desktop/renderer/src/views/ModsView.tsx`, `src/desktop/main/ipcHandlers.ts`)**:
+  - Menambahkan pemindai mod rekursif `scanModFiles` dan validasi path aman anti *path traversal* `resolveModPathSafe` (melewati direktori tersembunyi seperti `.loadmoder`).
+  - Menambahkan tombol toggle **Subfolder** (*persisted* di `localStorage`) serta badge subfolder pada daftar mod di `ModsView.tsx`.
+  - Mendukung cek update, update satuan, *Update All*, toggle aktif/nonaktif, dan hapus *in-place* di dalam subfolder asalnya tanpa memindahkan berkas ke root `mods/`.
+  - Memperbarui `InstalledAssetsIndex.load()`, `DependencyGraph.reconcileWithDisk()`, `toggleModFile()`, serta menambahkan flag `-r, --subfolders` pada perintah CLI `lm list`, `lm update`, dan `lm remove`.
+- **Deteksi Installer Versi Terbaru yang Sudah Terunduh (`src/core/updater/downloader.ts`, `src/desktop/main/updaterService.ts`, `src/desktop/main/ipcHandlers.ts`)**:
+  - Menambahkan `findCachedReleaseAsset()` dan IPC `updater:checkCached` yang memvalidasi ukuran minimum (`MIN_EXE_BYTES`), `expectedSize`, header PE `"MZ"`, serta checksum SHA-256 / SHA-512 fisik di disk sebelum mengunduh ulang.
+  - `SettingsView` dan `UpdateModal` kini otomatis mendeteksi paket rilis terbaru yang sudah ada di folder temp sehingga langsung menampilkan tombol *Install & Restart* tanpa mengunduh ulang.
+- **Pengujian**: Menambahkan `tests/modScanner.test.ts` (5 test) dan skenario cache installer di `tests/updaterDownloader.test.ts` (total 45 file test, 324/324 tests passed).
+
+### Fixed
+- **Perbaikan Error `window.api.updater.downloadUpdate is not a function` di Update Hub (`src/desktop/renderer/src/views/SettingsView.tsx`, `src/desktop/preload/index.ts`)**:
+  - Menyelaraskan `SettingsView.tsx` untuk memanggil `window.api.updater.download(...)`, berlangganan `onProgress(...)`, memanggil `install(...)`, dan membuka folder induk berkas installer pada *Open Folder* (bukan mengeksekusi `.exe`).
+  - Melengkapi signature tipe `DesktopAPI['updater']` di `preload/index.ts`.
+
+### Changed
+- **Peningkatan SemVer**: Pembaruan nomor versi aplikasi menjadi `2.12.1` secara konsisten pada `package.json`, `package-lock.json`, `src/constants.ts`, `TopBar.tsx`, `SettingsView.tsx`, dan seluruh dokumentasi.
+
+---
+
 ## [2.12.0] - 2026-12-06
 
 ### Added

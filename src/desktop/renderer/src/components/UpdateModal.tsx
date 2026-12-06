@@ -84,14 +84,38 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       return;
     }
 
+    let cancelled = false;
     const unsubscribe = window.api.updater?.onProgress?.((progress: UpdateDownloadProgress) => {
       setDownloadProgress(progress);
     });
 
+    if (updateInfo?.updateAvailable) {
+      const assetsToCheck = [updateInfo.setupAsset, updateInfo.portableAsset].filter(
+        (a): a is NonNullable<typeof a> => Boolean(a?.name)
+      );
+      (async () => {
+        for (const asset of assetsToCheck) {
+          try {
+            const cached = await window.api.updater?.checkCached?.(
+              asset.name,
+              asset.sha256,
+              asset.size,
+              asset.sha512
+            );
+            if (!cancelled && cached?.exists && cached.filePath) {
+              setDownloadedFilePath(cached.filePath);
+              return;
+            }
+          } catch {}
+        }
+      })();
+    }
+
     return () => {
+      cancelled = true;
       unsubscribe?.();
     };
-  }, [isOpen]);
+  }, [isOpen, updateInfo?.updateAvailable, updateInfo?.latestVersion, updateInfo?.setupAsset?.name, updateInfo?.portableAsset?.name]);
 
   if (!isOpen || !updateInfo) return null;
 

@@ -1,6 +1,7 @@
 import path from "node:path";
 import {readFile, readdir} from "node:fs/promises";
 import writeFileAtomic from "write-file-atomic";
+import {scanModFiles} from "../instance/modScanner.js";
 import {
   LockfileDataSchema,
   type LockfileData,
@@ -188,8 +189,12 @@ export class DependencyGraph {
   ): Promise<{unregistered: string[]; orphanedSlugs: string[]}> {
     const baseInstanceDir = instanceDir ?? this.instanceDir;
     try {
-      const files = await readdir(modsDir);
-      const activeFilenames = new Set(files);
+      const scannedMods = await scanModFiles(modsDir, {includeSubfolders: true});
+      const activeFilenames = new Set<string>();
+      for (const m of scannedMods) {
+        activeFilenames.add(m.relativePath);
+        activeFilenames.add(m.fileName);
+      }
 
       const unregistered: string[] = [];
       const allOrphaned: string[] = [];

@@ -3,6 +3,7 @@ import { readdir, rm } from 'node:fs/promises';
 import { instanceConfig } from '../core/instance/config.js';
 import { DependencyGraph } from '../core/dependency/graph.js';
 import { profileSnapshotManager } from '../core/profile/snapshotManager.js';
+import { scanModFiles } from '../core/instance/modScanner.js';
 import { p, pc, exitIfCancel, showBanner } from '../ui/prompts.js';
 
 interface RemoveOptions {
@@ -11,6 +12,7 @@ interface RemoveOptions {
   prune?: boolean;
   yes?: boolean;
   skipBanner?: boolean;
+  subfolders?: boolean;
 }
 
 export async function removeCommand(targets: string[], opts: RemoveOptions) {
@@ -82,10 +84,8 @@ export async function removeCommand(targets: string[], opts: RemoveOptions) {
     return;
   }
 
-  let filesInFolder: string[] = [];
-  try {
-    filesInFolder = await readdir(modsDir);
-  } catch {
+  const scannedMods = await scanModFiles(modsDir, { includeSubfolders: Boolean(opts.subfolders) });
+  if (scannedMods.length === 0) {
     p.log.warn('Folder mods belum ada atau kosong.');
     return;
   }
@@ -94,8 +94,8 @@ export async function removeCommand(targets: string[], opts: RemoveOptions) {
     p.log.step(`Mencari mod "${target}"...`);
     const q = target.toLowerCase();
 
-    const matchedFiles = filesInFolder.filter(
-      (f) => f.toLowerCase().includes(q) && (f.endsWith('.jar') || f.endsWith('.jar.disabled'))
+    const matchedFiles = scannedMods.filter(
+      (f) => f.relativePath.toLowerCase().includes(q)
     );
 
     if (matchedFiles.length === 0) {
@@ -106,20 +106,23 @@ export async function removeCommand(targets: string[], opts: RemoveOptions) {
     for (const match of matchedFiles) {
       if (!opts.yes) {
         const confirm = await p.confirm({
-          message: `Hapus file "${match}" dari folder mods?`,
+          message: `Hapus file "${match.relativePath}" dari folder mods?`,
           initialValue: true,
         });
         exitIfCancel(confirm);
         if (!confirm) continue;
       }
 
-      await rm(path.join(modsDir, match), { force: true });
-      p.log.success(pc.green(`Berkas dihapus: ${match}`));
+      await rm(match.fullPath, { force: true });
+      p.log.success(pc.green(`Berkas dihapus: ${match.relativePath}`));
 
-      const matchClean = match.replace(/\.disabled$/, '');
+      const matchClean = match.fileName.replace(/\.disabled$/i, '');
+      const relClean = match.relativePath.replace(/\.disabled$/i, '');
       const lockEntry = Object.entries(graph.data.mods).find(
         ([slug, m]) =>
-          m.filename === match ||
+          m.filename === match.relativePath ||
+          m.filename === relClean ||
+          m.filename === match.fileName ||
           m.filename === matchClean ||
           slug.toLowerCase() === target.toLowerCase()
       );
@@ -143,18 +146,22 @@ export async function removeCommand(targets: string[], opts: RemoveOptions) {
         }
 
         if (doPrune) {
-          const freshFiles = await readdir(modsDir).catch(() => filesInFolder);
+          const freshFiles = await scanModFiles(modsDir, { includeSubfolders: Boolean(opts.subfolders) });
           for (const orphan of orphanedSlugs) {
             const orphanEntry = graph.getMod(orphan);
             const orphanFilename = orphanEntry?.filename;
             const orphanFiles = freshFiles.filter(
               (f) =>
-                (orphanFilename && (f === orphanFilename || f === `${orphanFilename}.disabled`)) ||
-                (f.toLowerCase().includes(orphan) && (f.endsWith('.jar') || f.endsWith('.disabled')))
+                (orphanFilename &&
+                  (f.relativePath === orphanFilename ||
+                    f.relativePath === `${orphanFilename}.disabled` ||
+                    f.fileName === orphanFilename ||
+                    f.fileName === `${orphanFilename}.disabled`)) ||
+                f.relativePath.toLowerCase().includes(orphan.toLowerCase())
             );
             for (const ofile of orphanFiles) {
-              await rm(path.join(modsDir, ofile), { force: true });
-              p.log.message(pc.dim(`Dependensi yatim dihapus: ${ofile}`));
+              await rm(ofile.fullPath, { force: true });
+              p.log.message(pc.dim(`Dependensi yatim dihapus: ${ofile.relativePath}`));
             }
             graph.removeMod(orphan);
           }

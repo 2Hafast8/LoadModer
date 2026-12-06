@@ -3,6 +3,7 @@ import { readdir, stat } from 'node:fs/promises';
 import { modrinthClient } from '../api/client.js';
 import { instanceConfig } from '../core/instance/config.js';
 import { DependencyGraph } from '../core/dependency/graph.js';
+import { scanModFiles } from '../core/instance/modScanner.js';
 import { createModsTable } from '../ui/tables.js';
 import chalk from 'chalk';
 import { theme } from '../ui/theme.js';
@@ -15,6 +16,7 @@ interface ListOptions {
   dir?: string;
   json?: boolean;
   type?: string;
+  subfolders?: boolean;
 }
 
 export async function listCommand(opts: ListOptions) {
@@ -48,20 +50,8 @@ export async function listCommand(opts: ListOptions) {
   const s = opts.json ? null : p.spinner();
   s?.start(`Memindai folder mods: ${modsDir}...`);
 
-  let entries: string[] = [];
-  try {
-    entries = await readdir(modsDir);
-  } catch {
-    if (opts.json) {
-      console.log('[]');
-      return;
-    }
-    s?.stop(pc.yellow('Folder mods belum ada atau masih kosong.'));
-    return;
-  }
-
-  const modFiles = entries.filter((f) => f.endsWith('.jar') || f.endsWith('.jar.disabled'));
-  if (modFiles.length === 0) {
+  const modEntries = await scanModFiles(modsDir, { includeSubfolders: Boolean(opts.subfolders) });
+  if (modEntries.length === 0) {
     if (opts.json) {
       console.log('[]');
       return;
@@ -70,13 +60,19 @@ export async function listCommand(opts: ListOptions) {
   } else {
     const limit = pLimit(8);
     const fileDetails = await Promise.all(
-      modFiles.map((filename) =>
+      modEntries.map((entry) =>
         limit(async () => {
-          const filePath = path.join(modsDir, filename);
-          const fileStat = await stat(filePath);
-          const sha1 = await hashFile(filePath, 'sha1');
-          const isDisabled = filename.endsWith('.disabled');
-          return { filename, filePath, size: fileStat.size, sha1, isDisabled };
+          const fileStat = await stat(entry.fullPath);
+          const sha1 = await hashFile(entry.fullPath, 'sha1');
+          return {
+            filename: entry.relativePath,
+            basename: entry.fileName,
+            subfolder: entry.subfolder,
+            filePath: entry.fullPath,
+            size: fileStat.size,
+            sha1,
+            isDisabled: !entry.enabled,
+          };
         })
       )
     );
@@ -87,15 +83,19 @@ export async function listCommand(opts: ListOptions) {
     }
 
     const knownMap = await modrinthClient.getVersionsByHashes(fileDetails.map((f) => f.sha1));
-    s?.stop(pc.green(`Ditemukan ${modFiles.length} berkas mod:`));
+    s?.stop(pc.green(`Ditemukan ${modEntries.length} berkas mod:`));
 
     const table = createModsTable();
 
     for (const item of fileDetails) {
       const known = knownMap[item.sha1];
-      const lockEntry = Object.values(graph.data.mods).find((m) => m.filename === item.filename);
+      const lockEntry = Object.values(graph.data.mods).find(
+        (m) => m.filename === item.filename || m.filename === item.basename
+      );
 
-      const title = known ? chalk.hex(theme.text).bold(known.name) : chalk.hex(theme.text)(item.filename);
+      const title = known
+        ? chalk.hex(theme.text).bold(item.subfolder ? `${known.name} (${item.subfolder})` : known.name)
+        : chalk.hex(theme.text)(item.filename);
       const version = known ? chalk.hex(theme.primary)(known.version_number) : chalk.hex(theme.muted)('-');
       const status = item.isDisabled ? chalk.hex(theme.error)('○ Nonaktif') : chalk.hex(theme.success)('● Aktif');
       const type = lockEntry
@@ -106,7 +106,7 @@ export async function listCommand(opts: ListOptions) {
     }
 
     console.log(table.toString());
-    p.log.info(chalk.hex(theme.muted)(`Total: ${modFiles.length} mod (${modFiles.filter((m) => !m.endsWith('.disabled')).length} aktif)`));
+    p.log.info(chalk.hex(theme.muted)(`Total: ${modEntries.length} mod (${modEntries.filter((m) => m.enabled).length} aktif)`));
   }
 
   if (contentType === 'all') {

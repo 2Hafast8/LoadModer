@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { promises as fs } from "node:fs";
-import { downloadReleaseAsset, MIN_EXE_BYTES } from "../src/core/updater/downloader.js";
+import { downloadReleaseAsset, findCachedReleaseAsset, MIN_EXE_BYTES } from "../src/core/updater/downloader.js";
 
 function createMockStream(chunks: Buffer[]): ReadableStream<Uint8Array> {
   return new ReadableStream({
@@ -265,6 +265,78 @@ describe("Updater Downloader Multi-Layer Integrity Hardening", () => {
 
     // Cleanup
     await fs.unlink(result.filePath!).catch(() => {});
+  });
+
+  it("should reuse verified cached installer on disk without re-downloading", async () => {
+    const chunk = Buffer.from("MZ" + "CACHED_INSTALLER_PAYLOAD".repeat(50));
+    const expectedSha256 = crypto.createHash("sha256").update(chunk).digest("hex");
+    const fileName = "LoadModer-Setup-cached.exe";
+    const targetPath = path.join(tempDir, fileName);
+
+    await fs.writeFile(targetPath, chunk);
+
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const cached = await findCachedReleaseAsset(fileName, {
+      minBytes: 0,
+      expectedSize: chunk.length,
+      expectedSha256,
+    });
+    expect(cached.exists).toBe(true);
+    expect(cached.filePath).toBe(targetPath);
+
+    const result = await downloadReleaseAsset("https://fake.url/cached.exe", fileName, {
+      minBytes: 0,
+      expectedSize: chunk.length,
+      expectedSha256,
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.cached).toBe(true);
+    expect(result.filePath).toBe(targetPath);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    await fs.unlink(targetPath).catch(() => {});
+  });
+
+  it("should reject cached file when SHA-256 checksum mismatches and re-download fresh", async () => {
+    const staleChunk = Buffer.from("MZ" + "OLD_VERSION_BYTES".repeat(30));
+    const freshChunk = Buffer.from("MZ" + "NEW_VERSION_BYTES".repeat(30));
+    const freshSha256 = crypto.createHash("sha256").update(freshChunk).digest("hex");
+    const fileName = "LoadModer-Setup-refresh.exe";
+    const targetPath = path.join(tempDir, fileName);
+
+    await fs.writeFile(targetPath, staleChunk);
+
+    const cachedCheck = await findCachedReleaseAsset(fileName, {
+      minBytes: 0,
+      expectedSha256: freshSha256,
+    });
+    expect(cachedCheck.exists).toBe(false);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        statusText: "OK",
+        headers: new Headers({ "content-length": freshChunk.length.toString() }),
+        body: createMockStream([freshChunk]),
+      })
+    );
+
+    const result = await downloadReleaseAsset("https://fake.url/refresh.exe", fileName, {
+      minBytes: 0,
+      expectedSize: freshChunk.length,
+      expectedSha256: freshSha256,
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.cached).toBeUndefined();
+    expect(result.sha256).toBe(freshSha256);
+
+    await fs.unlink(targetPath).catch(() => {});
   });
 });
 

@@ -7,6 +7,7 @@ import { instanceConfig } from '../../core/instance/config.js';
 import { instanceDetector, detectLauncherFromPath, detectLauncherFromFolder } from '../../core/instance/detector.js';
 import { getLauncherCapabilities, isLoadModerModpackContainerName, type InstanceContext } from '../../core/instance/capabilities.js';
 import { toggleModFile } from '../../core/instance/modToggle.js';
+import { scanModFiles, resolveModPathSafe } from '../../core/instance/modScanner.js';
 import { BisectRunner } from '../../core/troubleshoot/bisect.js';
 import { logAnalyzer } from '../../core/troubleshoot/logAnalyzer.js';
 import { modpackExporter } from '../../core/modpack/exporter.js';
@@ -745,7 +746,7 @@ async function computeInstanceStatus(active: any) {
     }
   });
 
-  ipcMain.handle('mods:list', async (_event, customDir?: string) => {
+  ipcMain.handle('mods:list', async (_event, customDir?: string, includeSubfolders: boolean = false) => {
     try {
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
@@ -755,35 +756,27 @@ async function computeInstanceStatus(active: any) {
         return { items: [], activeCount: 0, totalCount: 0, storageUsage: '0 B' };
       }
 
-      let entries: string[] = [];
-      try {
-        entries = await readdir(modsDir);
-      } catch {
-        return { items: [], activeCount: 0, totalCount: 0, storageUsage: '0 B' };
-      }
-
-      const modFiles = entries.filter((f) => f.endsWith('.jar') || f.endsWith('.jar.disabled'));
+      const modFiles = await scanModFiles(modsDir, { includeSubfolders });
       let totalBytes = 0;
       let activeCount = 0;
 
       const items = await Promise.all(
-        modFiles.map(async (fileName) => {
-          const filePath = path.join(modsDir, fileName);
+        modFiles.map(async (entry) => {
           let size = 0;
           try {
-            const s = await stat(filePath);
+            const s = await stat(entry.fullPath);
             size = s.size;
             totalBytes += size;
           } catch {}
 
-          const enabled = !fileName.endsWith('.disabled');
-          if (enabled) activeCount++;
+          if (entry.enabled) activeCount++;
 
-          const cleanName = fileName.replace(/\.disabled$/, '').replace(/\.jar$/, '');
+          const cleanName = entry.fileName.replace(/\.disabled$/i, '').replace(/\.jar$/i, '');
           return {
             name: cleanName,
-            fileName,
-            enabled,
+            fileName: entry.relativePath,
+            subfolder: entry.subfolder || undefined,
+            enabled: entry.enabled,
             size,
             formattedSize: formatBytes(size),
           };
@@ -855,8 +848,8 @@ async function computeInstanceStatus(active: any) {
       const modsDir = customDir ?? active?.modsDir;
       if (!modsDir) throw new Error('Folder mods belum ditentukan');
 
-      const safeName = path.basename(fileName);
-      await toggleModFile(modsDir, safeName, enable);
+      resolveModPathSafe(modsDir, fileName);
+      await toggleModFile(modsDir, fileName, enable);
       await profileSnapshotManager.syncActiveProfile();
       return { success: true };
     } catch (err: any) {
@@ -879,7 +872,6 @@ async function computeInstanceStatus(active: any) {
         const active = instanceConfig.getActiveInstance();
         if (!active?.rootDir) throw new Error('Instance belum ditentukan');
 
-        const safeName = path.basename(fileName);
         const baseDir =
           active.mode === 'modpack' && active.modsDir
             ? path.dirname(active.modsDir)
@@ -898,7 +890,8 @@ async function computeInstanceStatus(active: any) {
               : (active.resourcepacksDir || path.join(active.rootDir, 'resourcepacks'));
         }
 
-        const targetPath = path.join(targetDir, safeName);
+        const safeName = type === 'mod' ? fileName.replace(/\\/g, '/') : path.basename(fileName);
+        const targetPath = type === 'mod' ? resolveModPathSafe(targetDir, safeName) : path.join(targetDir, safeName);
         await rm(targetPath, { force: true });
 
         if (type === 'shader' || type === 'resourcepack') {
@@ -913,14 +906,18 @@ async function computeInstanceStatus(active: any) {
         const graph = new DependencyGraph(active.rootDir);
         await graph.load();
 
-        const matchClean = safeName.replace(/\.disabled$/, '');
+        const baseOnly = path.posix.basename(safeName);
+        const matchClean = baseOnly.replace(/\.disabled$/i, '');
+        const relClean = safeName.replace(/\.disabled$/i, '');
         const lockEntry = Object.entries(graph.data.mods).find(
           ([slug, m]) =>
             m.filename === safeName ||
+            m.filename === relClean ||
+            m.filename === baseOnly ||
             m.filename === matchClean ||
-            slug.toLowerCase() === safeName.toLowerCase()
+            slug.toLowerCase() === baseOnly.toLowerCase()
         );
-        const targetSlug = lockEntry ? lockEntry[0] : safeName;
+        const targetSlug = lockEntry ? lockEntry[0] : baseOnly;
         const { orphanedSlugs } = graph.removeMod(targetSlug);
 
         const removedFiles = [safeName];
@@ -928,10 +925,10 @@ async function computeInstanceStatus(active: any) {
           for (const orphanSlug of orphanedSlugs) {
             const orphanMod = graph.data.mods[orphanSlug];
             if (orphanMod?.filename) {
-              const orphanSafe = path.basename(orphanMod.filename);
-              await rm(path.join(targetDir, orphanSafe), { force: true });
-              await rm(path.join(targetDir, `${orphanSafe}.disabled`), { force: true });
-              removedFiles.push(orphanSafe);
+              const orphanPath = resolveModPathSafe(targetDir, orphanMod.filename);
+              await rm(orphanPath, { force: true });
+              await rm(`${orphanPath}.disabled`, { force: true });
+              removedFiles.push(orphanMod.filename);
             }
             graph.removeMod(orphanSlug);
           }
@@ -1096,7 +1093,7 @@ async function computeInstanceStatus(active: any) {
     }
   });
 
-  ipcMain.handle('mods:checkUpdates', async () => {
+  ipcMain.handle('mods:checkUpdates', async (_event, includeSubfolders: boolean = false) => {
     try {
       await instanceConfig.load();
       const activeKey = instanceConfig.get().activeInstance;
@@ -1133,8 +1130,8 @@ async function computeInstanceStatus(active: any) {
         } catch {}
       }
 
-      const entries = await readdir(active.modsDir).catch(() => [] as string[]);
-      const activeJars = entries.filter((f) => f.endsWith('.jar'));
+      const scanned = await scanModFiles(active.modsDir, { includeSubfolders });
+      const activeJars = scanned.filter((f) => f.enabled);
       if (activeJars.length === 0) {
         return { updates: [], checkedCount: 0, gameVersion: gameVersion ?? 'Auto', loader: loader ?? 'Auto' };
       }
@@ -1143,9 +1140,8 @@ async function computeInstanceStatus(active: any) {
       const fileHashes = await Promise.all(
         activeJars.map((jar) =>
           limit(async () => {
-            const filePath = path.join(active.modsDir, jar);
-            const sha1 = await hashFile(filePath, 'sha1');
-            return { filename: jar, sha1, filePath };
+            const sha1 = await hashFile(jar.fullPath, 'sha1');
+            return { filename: jar.relativePath, sha1, filePath: jar.fullPath };
           })
         )
       );
@@ -1241,8 +1237,8 @@ async function computeInstanceStatus(active: any) {
         throw new Error('Instance belum lengkap');
       }
 
-      const safeCurrent = path.basename(currentFile);
-      const currentPath = path.join(active.modsDir, safeCurrent);
+      const normalizedCurrent = currentFile.replace(/\\/g, '/');
+      const currentPath = resolveModPathSafe(active.modsDir, normalizedCurrent);
       const sha1 = await hashFile(currentPath, 'sha1');
       const latestMap = await modrinthClient.getLatestByHashes(
         [sha1],
@@ -1261,11 +1257,10 @@ async function computeInstanceStatus(active: any) {
       }
 
       const safeNext = path.basename(nextFile.filename);
-      const rootModsDir = path.resolve(active.modsDir);
-      const destPath = path.resolve(active.modsDir, safeNext);
-      if (!destPath.startsWith(rootModsDir + path.sep) && destPath !== rootModsDir) {
-        throw new Error(`Nama berkas tidak aman (path traversal): ${nextFile.filename}`);
-      }
+      const currentSubfolder = path.posix.dirname(normalizedCurrent);
+      const nextRelative =
+        currentSubfolder && currentSubfolder !== '.' ? `${currentSubfolder}/${safeNext}` : safeNext;
+      const destPath = resolveModPathSafe(active.modsDir, nextRelative);
 
       const notifier = createDownloadNotifier(`update-${safeNext}`, safeNext, getMainWindow);
       try {
@@ -1280,7 +1275,7 @@ async function computeInstanceStatus(active: any) {
         throw dlErr;
       }
 
-      if (safeCurrent !== safeNext) {
+      if (path.resolve(currentPath) !== path.resolve(destPath)) {
         await rm(currentPath, { force: true }).catch(() => {});
       }
 
@@ -1288,8 +1283,12 @@ async function computeInstanceStatus(active: any) {
       await graph.load();
       await graph.reconcileWithDisk(active.modsDir);
 
+      const currentBasename = path.posix.basename(normalizedCurrent);
       const existingLockEntry = Object.entries(graph.data.mods).find(
-        ([, m]) => m.filename === safeCurrent || m.projectId === nextVer.project_id
+        ([, m]) =>
+          m.filename === normalizedCurrent ||
+          m.filename === currentBasename ||
+          m.projectId === nextVer.project_id
       );
       const slug = existingLockEntry ? existingLockEntry[0] : nextVer.project_id;
       const isRoot = existingLockEntry ? existingLockEntry[1].isRoot : true;
@@ -1297,12 +1296,13 @@ async function computeInstanceStatus(active: any) {
         .filter((d: any) => d.dependency_type === 'required' && Boolean(d.project_id))
         .map((d: any) => d.project_id);
 
-      graph.removeMod(safeCurrent);
+      graph.removeMod(normalizedCurrent);
+      graph.removeMod(currentBasename);
       graph.registerMod(slug, {
         versionId: nextVer.id,
         projectId: nextVer.project_id,
         versionNumber: nextVer.version_number,
-        filename: safeNext,
+        filename: nextRelative,
         sha512: nextFile.hashes.sha512,
         isRoot,
         dependencies: reqDeps,
@@ -1350,7 +1350,7 @@ async function computeInstanceStatus(active: any) {
     }
   });
 
-  ipcMain.handle('mods:applyAllUpdates', async () => {
+  ipcMain.handle('mods:applyAllUpdates', async (_event, includeSubfolders: boolean = false) => {
     try {
       await instanceConfig.load();
       const activeKey = instanceConfig.get().activeInstance;
@@ -1390,8 +1390,8 @@ async function computeInstanceStatus(active: any) {
       const targetGameVersion = gameVersion || '1.20.1';
       const targetLoader = loader || 'fabric';
 
-      const entries = await readdir(active.modsDir).catch(() => [] as string[]);
-      const activeJars = entries.filter((f) => f.endsWith('.jar'));
+      const scanned = await scanModFiles(active.modsDir, { includeSubfolders });
+      const activeJars = scanned.filter((f) => f.enabled);
       if (activeJars.length === 0) {
         return { success: true, updatedCount: 0 };
       }
@@ -1400,9 +1400,8 @@ async function computeInstanceStatus(active: any) {
       const fileHashes = await Promise.all(
         activeJars.map((jar) =>
           limit(async () => {
-            const filePath = path.join(active.modsDir, jar);
-            const sha1 = await hashFile(filePath, 'sha1');
-            return { filename: jar, sha1, filePath };
+            const sha1 = await hashFile(jar.fullPath, 'sha1');
+            return { filename: jar.relativePath, subfolder: jar.subfolder, sha1, filePath: jar.fullPath };
           })
         )
       );
@@ -1432,6 +1431,7 @@ async function computeInstanceStatus(active: any) {
 
       const updates: Array<{
         current: string;
+        subfolder: string;
         currentPath: string;
         nextVersion: ModVersion;
         nextFile: any;
@@ -1445,6 +1445,7 @@ async function computeInstanceStatus(active: any) {
           if (nextFile) {
             updates.push({
               current: item.filename,
+              subfolder: item.subfolder,
               currentPath: item.filePath,
               nextVersion: nextVer,
               nextFile,
@@ -1463,7 +1464,6 @@ async function computeInstanceStatus(active: any) {
 
       let updatedCount = 0;
       const errors: Array<{ filename: string; error: string }> = [];
-      const rootModsDir = path.resolve(active.modsDir);
 
       for (const up of updates) {
         try {
@@ -1472,12 +1472,8 @@ async function computeInstanceStatus(active: any) {
           }
 
           const safeNext = path.basename(up.nextFile.filename);
-          const safeCurrent = path.basename(up.current);
-          const newDest = path.resolve(active.modsDir, safeNext);
-
-          if (!newDest.startsWith(rootModsDir + path.sep) && newDest !== rootModsDir) {
-            throw new Error(`Nama berkas tidak aman (path traversal): ${up.nextFile.filename}`);
-          }
+          const nextRelative = up.subfolder ? `${up.subfolder}/${safeNext}` : safeNext;
+          const newDest = resolveModPathSafe(active.modsDir, nextRelative);
 
           const notifier = createDownloadNotifier(`update-${safeNext}`, safeNext, getMainWindow);
           try {
@@ -1492,12 +1488,16 @@ async function computeInstanceStatus(active: any) {
             throw dlErr;
           }
 
-          if (up.currentPath !== newDest) {
+          if (path.resolve(up.currentPath) !== path.resolve(newDest)) {
             await rm(up.currentPath, { force: true }).catch(() => {});
           }
 
+          const currentBase = path.posix.basename(up.current);
           const existingLockEntry = Object.entries(graph.data.mods).find(
-            ([, m]) => m.filename === safeCurrent || m.projectId === up.nextVersion.project_id
+            ([, m]) =>
+              m.filename === up.current ||
+              m.filename === currentBase ||
+              m.projectId === up.nextVersion.project_id
           );
           const slug = existingLockEntry ? existingLockEntry[0] : up.nextVersion.project_id;
           const isRoot = existingLockEntry ? existingLockEntry[1].isRoot : true;
@@ -1505,12 +1505,13 @@ async function computeInstanceStatus(active: any) {
             .filter((d: any) => d.dependency_type === 'required' && Boolean(d.project_id))
             .map((d: any) => d.project_id);
 
-          graph.removeMod(safeCurrent);
+          graph.removeMod(up.current);
+          graph.removeMod(currentBase);
           graph.registerMod(slug, {
             projectId: up.nextVersion.project_id,
             versionId: up.nextVersion.id,
             versionNumber: up.nextVersion.version_number,
-            filename: safeNext,
+            filename: nextRelative,
             sha512: up.nextFile.hashes.sha512,
             isRoot,
             dependencies: reqDeps,
@@ -2696,6 +2697,10 @@ async function computeInstanceStatus(active: any) {
 
   ipcMain.handle('updater:check', async () => {
     return await desktopUpdater.check();
+  });
+
+  ipcMain.handle('updater:checkCached', async (_event, fileName: string, expectedSha256?: string, expectedSize?: number, expectedSha512?: string) => {
+    return await desktopUpdater.checkCached(fileName, expectedSha256, expectedSize, expectedSha512);
   });
 
   ipcMain.handle('updater:download', async (event, assetUrl: string, fileName: string, expectedSha256?: string, expectedSize?: number, expectedSha512?: string) => {

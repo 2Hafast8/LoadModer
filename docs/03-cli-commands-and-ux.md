@@ -11,6 +11,7 @@ Flag berikut tersedia pada perintah-perintah yang relevan di LoadModer:
 | Flag | Singkat | Deskripsi | Default |
 | :--- | :---: | :--- | :--- |
 | `--dir <path>` | `-d` | Path folder mods kustom | Folder mods instance aktif |
+| `--subfolders` | `-r` | Sertakan mod di dalam subfolder `mods/` (`list`, `update`, `remove`) | `false` |
 | `--mc-version <ver>` | `-v` | Menentukan versi Minecraft target (misal: `1.21.1`) | Versi instance aktif |
 | `--loader <loader>` | `-l` | Menentukan mod loader target (`fabric`, `forge`, `neoforge`, `quilt`) | Loader instance aktif |
 | `--type <type>` | `-t` | Tipe konten: `mod`, `modpack`, `shader`, `resourcepack` | `mod` |

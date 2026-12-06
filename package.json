@@ -1,6 +1,6 @@
 {
   "name": "loadmoder",
-  "version": "2.12.0",
+  "version": "2.12.1",
   "description": "High-performance Minecraft mod & modpack manager CLI",
   "license": "MIT",
   "author": "Hafiz Noval rianto <https://github.com/2Hafast8>",

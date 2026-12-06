@@ -16,12 +16,14 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldAlert,
+  FolderTree,
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext.js';
 
 interface ModItem {
   name: string;
   fileName: string;
+  subfolder?: string;
   enabled: boolean;
   size: number;
   formattedSize: string;
@@ -63,6 +65,14 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
 
   // New Features: Modpack Mode, Sorting & Pagination
   const [isModpackMode, setIsModpackMode] = useState(false);
+  const [includeSubfolders, setIncludeSubfolders] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('loadmoder_include_subfolders');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [sortBy, setSortBy] = useState<'name-asc' | 'name-desc' | 'size-desc' | 'size-asc'>('name-asc');
   const [pageSize, setPageSize] = useState<number>(50);
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -84,7 +94,7 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
       setIsModpackMode(instData?.active?.mode === 'modpack');
 
       if (assetType === 'mods') {
-        const data = await window.api.mods.list();
+        const data = await window.api.mods.list(undefined, includeSubfolders);
         setMods(data.items ?? []);
         setActiveCount(data.activeCount ?? 0);
         setStorageUsage(data.storageUsage ?? '0 B');
@@ -108,7 +118,21 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
     return () => {
       unsubscribe?.();
     };
-  }, [assetType]);
+  }, [assetType, includeSubfolders]);
+
+  const handleToggleSubfolders = () => {
+    setIncludeSubfolders((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('loadmoder_include_subfolders', String(next));
+      } catch {}
+      setUpdates({});
+      if (statusFilter === 'updates') {
+        setStatusFilter('all');
+      }
+      return next;
+    });
+  };
 
   // Reset page to 1 whenever filters change
   useEffect(() => {
@@ -226,7 +250,7 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
     if (isModpackMode) return;
     setCheckingUpdates(true);
     try {
-      const res = await window.api.mods.checkUpdates();
+      const res = await window.api.mods.checkUpdates(includeSubfolders);
       const list: UpdateItem[] = Array.isArray(res) ? res : (res?.updates ?? []);
       const map: Record<string, UpdateItem> = {};
       for (const item of list) {
@@ -279,7 +303,7 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
 
     setUpdatingAll(true);
     try {
-      const res = await window.api.mods.applyAllUpdates();
+      const res = await window.api.mods.applyAllUpdates(includeSubfolders);
       if (res.success) {
         showNotification(
           t.mods.updateAllSuccess.replace('{count}', String(res.updatedCount))
@@ -304,7 +328,8 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
     const list = mods.filter((m) => {
       const matchesSearch =
         m.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        m.fileName.toLowerCase().includes(searchQuery.toLowerCase());
+        m.fileName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (m.subfolder ? m.subfolder.toLowerCase().includes(searchQuery.toLowerCase()) : false);
       if (!matchesSearch) return false;
 
       if (statusFilter === 'active') return m.enabled;
@@ -439,6 +464,20 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
 
           {assetType === 'mods' && (
             <>
+              <button
+                type="button"
+                onClick={handleToggleSubfolders}
+                className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded border text-xs transition-colors cursor-pointer ${
+                  includeSubfolders
+                    ? 'bg-emerald-primary/15 border-emerald-primary/50 text-emerald-active font-semibold'
+                    : 'bg-obsidian-card border-obsidian-border text-nordic-muted hover:text-nordic-text hover:border-emerald-primary/40'
+                }`}
+                title={t.mods.includeSubfoldersTooltip}
+              >
+                <FolderTree className="w-3.5 h-3.5" />
+                <span>{t.mods.includeSubfolders}</span>
+              </button>
+
               {/* Status filter tabs */}
               <div className="flex items-center bg-obsidian-card border border-obsidian-border rounded p-0.5 text-xs">
                 <button
@@ -630,13 +669,20 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
 
                         <td className="py-2 px-3">
                           <div className="flex flex-col">
-                            <span
-                              className={`font-medium ${
-                                mod.enabled ? 'text-nordic-text' : 'text-nordic-muted line-through'
-                              }`}
-                            >
-                              {mod.name}
-                            </span>
+                            <div className="flex items-center space-x-2">
+                              <span
+                                className={`font-medium ${
+                                  mod.enabled ? 'text-nordic-text' : 'text-nordic-muted line-through'
+                                }`}
+                              >
+                                {mod.name}
+                              </span>
+                              {mod.subfolder && (
+                                <span className="px-1.5 py-0.5 rounded bg-obsidian-surface border border-obsidian-border text-[10px] font-mono text-emerald-primary shrink-0">
+                                  {mod.subfolder}
+                                </span>
+                              )}
+                            </div>
                             <span className="text-[11px] font-mono text-nordic-muted truncate max-w-md">
                               {mod.fileName}
                             </span>

@@ -28,7 +28,16 @@ export interface DownloadUpdateResult {
   filePath?: string;
   sha256?: string;
   sha512?: string;
+  cached?: boolean;
   error?: string;
+}
+
+export interface CachedReleaseAssetResult {
+  exists: boolean;
+  filePath?: string;
+  sha256?: string;
+  sha512?: string;
+  size?: number;
 }
 
 /**
@@ -66,6 +75,70 @@ export async function calculateFileHashes(filePath: string): Promise<{
   };
 }
 
+function matchesExpectedSha512(onDisk: { sha512Hex: string; sha512Base64: string }, expectedSha512: string): boolean {
+  const cleanExpected = expectedSha512.trim();
+  const isBase64 = cleanExpected.endsWith("=") || cleanExpected.length === 88;
+  return isBase64
+    ? onDisk.sha512Base64 === cleanExpected
+    : onDisk.sha512Hex === cleanExpected.toLowerCase();
+}
+
+/**
+ * Checks if a previously downloaded release asset already exists on disk and passes integrity checks.
+ */
+export async function findCachedReleaseAsset(
+  fileName: string,
+  options?: Pick<DownloadUpdateOptions, "expectedSha256" | "expectedSha512" | "expectedSize" | "minBytes">
+): Promise<CachedReleaseAssetResult> {
+  const safeName = path.basename(fileName);
+  const tempDir = path.join(os.tmpdir(), "loadmoder-update");
+  const targetPath = path.join(tempDir, safeName);
+
+  try {
+    const stat = await fs.stat(targetPath);
+    if (!stat.isFile()) return { exists: false };
+
+    const isExe = safeName.toLowerCase().endsWith(".exe");
+    const minBytes = options?.minBytes ?? (isExe ? MIN_EXE_BYTES : 0);
+    if (minBytes > 0 && stat.size < minBytes) return { exists: false };
+
+    if (options?.expectedSize && options.expectedSize > 0 && stat.size !== options.expectedSize) {
+      return { exists: false };
+    }
+
+    if (isExe) {
+      const handle = await fs.open(targetPath, "r");
+      try {
+        const headerBuf = Buffer.alloc(2);
+        await handle.read(headerBuf, 0, 2, 0);
+        if (headerBuf.toString("ascii") !== "MZ") {
+          return { exists: false };
+        }
+      } finally {
+        await handle.close().catch(() => {});
+      }
+    }
+
+    const onDisk = await calculateFileHashes(targetPath);
+    if (options?.expectedSha256 && onDisk.sha256 !== options.expectedSha256.trim().toLowerCase()) {
+      return { exists: false };
+    }
+    if (options?.expectedSha512 && !matchesExpectedSha512(onDisk, options.expectedSha512)) {
+      return { exists: false };
+    }
+
+    return {
+      exists: true,
+      filePath: targetPath,
+      sha256: onDisk.sha256,
+      sha512: onDisk.sha512Hex,
+      size: onDisk.size,
+    };
+  } catch {
+    return { exists: false };
+  }
+}
+
 /**
  * Internal single-attempt download worker using Transform stream and pipeline.
  */
@@ -74,10 +147,28 @@ async function downloadReleaseAssetOnce(
   fileName: string,
   options?: DownloadUpdateOptions
 ): Promise<DownloadUpdateResult> {
+  const safeName = path.basename(fileName);
+  const cached = await findCachedReleaseAsset(safeName, options);
+  if (cached.exists && cached.filePath) {
+    options?.onProgress?.({
+      percent: 100,
+      speed: "0 B/s",
+      downloadedBytes: cached.size ?? 0,
+      totalBytes: cached.size ?? 0,
+    });
+    return {
+      success: true,
+      filePath: cached.filePath,
+      sha256: cached.sha256,
+      sha512: cached.sha512,
+      cached: true,
+    };
+  }
+
   const tempDir = path.join(os.tmpdir(), "loadmoder-update");
   await fs.mkdir(tempDir, { recursive: true });
 
-  const targetPath = path.join(tempDir, fileName);
+  const targetPath = path.join(tempDir, safeName);
   const partPath = `${targetPath}.part`;
 
   // Pre-cleanup stale or partial files before starting fresh download
@@ -211,11 +302,7 @@ async function downloadReleaseAssetOnce(
     if (options?.expectedSha512) {
       const cleanExpected = options.expectedSha512.trim();
       const isBase64 = cleanExpected.endsWith("=") || cleanExpected.length === 88;
-      const matches = isBase64
-        ? onDisk.sha512Base64 === cleanExpected
-        : onDisk.sha512Hex === cleanExpected.toLowerCase();
-
-      if (!matches) {
+      if (!matchesExpectedSha512(onDisk, cleanExpected)) {
         await fs.unlink(partPath).catch(() => {});
         throw new Error(
           `Integritas berkas gagal (SHA-512 mismatch).\nDiharapkan: ${cleanExpected}\nDihitung: ${isBase64 ? onDisk.sha512Base64 : onDisk.sha512Hex}`

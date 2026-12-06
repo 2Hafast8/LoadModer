@@ -104,6 +104,8 @@ export const translations = {
       modpackUpdateDisabled: 'Individual mod updates are disabled in Modpack Mode to preserve pack integrity.',
       confirmDeleteModalTitle: 'Delete File',
       confirmDeleteModalDesc: 'Are you sure you want to permanently delete "{file}" from this instance?',
+      includeSubfolders: 'Subfolders',
+      includeSubfoldersTooltip: 'Show and update mods placed inside subfolders of mods/',
     },
     explore: {
       searchPlaceholder: 'Search mods, modpacks, shaders, resource packs...',
@@ -796,6 +798,8 @@ export const translations = {
       modpackUpdateDisabled: 'Pembaruan mod individual dinonaktifkan dalam Mode Modpack demi menjaga kestabilan paket.',
       confirmDeleteModalTitle: 'Hapus Berkas',
       confirmDeleteModalDesc: 'Apakah Anda yakin ingin menghapus "{file}" secara permanen dari instance ini?',
+      includeSubfolders: 'Subfolder',
+      includeSubfoldersTooltip: 'Tampilkan dan perbarui juga mod di dalam subfolder mods/',
     },
     explore: {
       searchPlaceholder: 'Cari mod, modpack, shader, resource pack...',

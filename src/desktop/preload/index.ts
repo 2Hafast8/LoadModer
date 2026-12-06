@@ -53,10 +53,11 @@ export interface DesktopAPI {
     restore: () => Promise<{ success: boolean; restoredCount?: number; error?: string }>;
   };
   mods: {
-    list: (customDir?: string) => Promise<{
+    list: (customDir?: string, includeSubfolders?: boolean) => Promise<{
       items: Array<{
         name: string;
         fileName: string;
+        subfolder?: string;
         version?: string;
         enabled: boolean;
         size: number;
@@ -84,7 +85,7 @@ export interface DesktopAPI {
       customDir?: string,
       type?: 'mod' | 'shader' | 'resourcepack'
     ) => Promise<{ success: boolean; removed?: string[]; error?: string }>;
-    checkUpdates: () => Promise<{
+    checkUpdates: (includeSubfolders?: boolean) => Promise<{
       updates: Array<{
         currentFile: string;
         nextVersion: string;
@@ -96,7 +97,7 @@ export interface DesktopAPI {
       loader?: string;
     }>;
     applyUpdate: (currentFile: string) => Promise<{ success: boolean; error?: string }>;
-    applyAllUpdates: () => Promise<{
+    applyAllUpdates: (includeSubfolders?: boolean) => Promise<{
       success: boolean;
       updatedCount: number;
       errors?: Array<{ filename: string; error: string }>;
@@ -242,12 +243,19 @@ export interface DesktopAPI {
   };
   updater: {
     check: () => Promise<any>;
+    checkCached: (
+      fileName: string,
+      expectedSha256?: string,
+      expectedSize?: number,
+      expectedSha512?: string
+    ) => Promise<{ exists: boolean; filePath?: string; sha256?: string; sha512?: string; size?: number }>;
     download: (
       assetUrl: string,
       fileName: string,
       expectedSha256?: string,
-      expectedSize?: number
-    ) => Promise<{ success: boolean; filePath?: string; sha256?: string; error?: string }>;
+      expectedSize?: number,
+      expectedSha512?: string
+    ) => Promise<{ success: boolean; filePath?: string; sha256?: string; sha512?: string; cached?: boolean; error?: string }>;
     install: (filePath: string, silent?: boolean) => Promise<{ success: boolean; error?: string }>;
     onProgress: (callback: (payload: UpdateProgressPayload) => void) => () => void;
   };
@@ -309,15 +317,16 @@ const api: DesktopAPI = {
     restore: () => ipcRenderer.invoke('baseline:restore'),
   },
   mods: {
-    list: (customDir?: string) => ipcRenderer.invoke('mods:list', customDir),
+    list: (customDir?: string, includeSubfolders?: boolean) =>
+      ipcRenderer.invoke('mods:list', customDir, includeSubfolders),
     listPacks: (type: 'shaderpacks' | 'resourcepacks') => ipcRenderer.invoke('mods:listPacks', type),
     toggle: (fileName: string, enable: boolean, customDir?: string) =>
       ipcRenderer.invoke('mods:toggle', fileName, enable, customDir),
     remove: (fileName: string, prune?: boolean, customDir?: string, type?: 'mod' | 'shader' | 'resourcepack') =>
       ipcRenderer.invoke('mods:remove', fileName, prune, customDir, type),
-    checkUpdates: () => ipcRenderer.invoke('mods:checkUpdates'),
+    checkUpdates: (includeSubfolders?: boolean) => ipcRenderer.invoke('mods:checkUpdates', includeSubfolders),
     applyUpdate: (currentFile: string) => ipcRenderer.invoke('mods:applyUpdate', currentFile),
-    applyAllUpdates: () => ipcRenderer.invoke('mods:applyAllUpdates'),
+    applyAllUpdates: (includeSubfolders?: boolean) => ipcRenderer.invoke('mods:applyAllUpdates', includeSubfolders),
     getInstalledIndex: () => ipcRenderer.invoke('mods:getInstalledIndex'),
     installDroppedFiles: (filePaths: string[]) =>
       ipcRenderer.invoke('mods:installDroppedFiles', filePaths),
@@ -384,6 +393,8 @@ const api: DesktopAPI = {
   },
   updater: {
     check: () => ipcRenderer.invoke('updater:check'),
+    checkCached: (fileName: string, expectedSha256?: string, expectedSize?: number, expectedSha512?: string) =>
+      ipcRenderer.invoke('updater:checkCached', fileName, expectedSha256, expectedSize, expectedSha512),
     download: (assetUrl: string, fileName: string, expectedSha256?: string, expectedSize?: number, expectedSha512?: string) =>
       ipcRenderer.invoke('updater:download', assetUrl, fileName, expectedSha256, expectedSize, expectedSha512),
     install: (filePath: string, silent?: boolean) =>

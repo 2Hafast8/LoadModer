@@ -4,7 +4,9 @@ import { existsSync, promises as fs } from "node:fs";
 import { checkForAppUpdate, type AppUpdateInfo } from "../../core/updater/githubRelease.js";
 import {
   downloadReleaseAsset,
+  findCachedReleaseAsset,
   MIN_EXE_BYTES,
+  type CachedReleaseAssetResult,
   type UpdateDownloadProgress,
   type DownloadUpdateResult,
 } from "../../core/updater/downloader.js";
@@ -15,6 +17,22 @@ export class DesktopUpdaterService {
    */
   async check(): Promise<AppUpdateInfo> {
     return checkForAppUpdate();
+  }
+
+  /**
+   * Checks if a verified update asset already exists on disk for the latest release.
+   */
+  async checkCached(
+    fileName: string,
+    expectedSha256?: string,
+    expectedSize?: number,
+    expectedSha512?: string
+  ): Promise<CachedReleaseAssetResult> {
+    return findCachedReleaseAsset(fileName, {
+      expectedSha256,
+      expectedSha512,
+      expectedSize,
+    });
   }
 
   /**

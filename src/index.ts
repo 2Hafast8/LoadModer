@@ -86,6 +86,7 @@ program
   .description("Menampilkan daftar aset yang terpasang pada instance aktif")
   .option("-t, --type <type>", "Tipe aset: all | mod | shader | resourcepack", "all")
   .option("-d, --dir <path>", "Folder mods kustom")
+  .option("-r, --subfolders", "Sertakan mod di dalam subfolder mods/")
   .option("--json", "Keluarkan output dalam format JSON murni")
   .action(
     handleAction(async (opts) => {
@@ -100,6 +101,7 @@ program
   .option("-v, --mc-version <version>", "Versi Minecraft")
   .option("-l, --loader <loader>", "Mod loader")
   .option("-d, --dir <path>", "Folder mods kustom")
+  .option("-r, --subfolders", "Periksa & perbarui mod di dalam subfolder mods/")
   .option("--prerelease", "Sertakan versi beta/alpha")
   .option("-y, --yes", "Otomatis lakukan pembaruan tanpa konfirmasi")
   .action(
@@ -116,6 +118,7 @@ program
   .argument("<targets...>", "Nama mod atau slug yang ingin dihapus")
   .option("-t, --type <type>", "Tipe aset: mod | shader | resourcepack", "mod")
   .option("-d, --dir <path>", "Folder mods kustom")
+  .option("-r, --subfolders", "Cari dan hapus mod juga di dalam subfolder mods/")
   .option("--prune", "Otomatis bersihkan dependensi yatim yang tidak lagi terpakai")
   .option("-y, --yes", "Otomatis setujui konfirmasi penghapusan")
   .action(
