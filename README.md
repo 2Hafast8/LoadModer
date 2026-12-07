@@ -1,175 +1,186 @@
 <div align="center">
 
-```text
-  ██╗      ██████╗  █████╗ ██████╗ ███╗   ███╗ ██████╗ ██████╗ ███████╗██████╗
-  ██║     ██╔═══██╗██╔══██╗██╔══██╗████╗ ████║██╔═══██╗██╔══██╗██╔════╝██╔══██╗
-  ██║     ██║   ██║███████║██║  ██║██╔████╔██║██║   ██║██║  ██║█████╗  ██████╔╝
-  ██║     ██║   ██║██╔══██║██║  ██║██║╚██╔╝██║██║   ██║██║  ██║██╔══╝  ██╔══██╗
-  ███████╗╚██████╔╝██║  ██║██████╔╝██║ ╚═╝ ██║╚██████╔╝██████╔╝███████╗██║  ██║
-  ╚══════╝ ╚═════╝ ╚═╝  ╚═╝╚═════╝ ╚═╝     ╚═╝ ╚═════╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝
-```
+<img src="docs/assets/banner.png" alt="LoadModer Banner" width="100%" />
 
-**Fast Package Manager, Desktop Client & Fullscreen In-Game Overlay for Minecraft Mods, Modpacks, Shaders & Resource Packs**
+<br/>
+<br/>
 
-[![Releases](https://img.shields.io/github/v/release/2Hafast8/LoadModer?color=a855f7&label=Windows%20App&logo=windows)](https://github.com/2Hafast8/LoadModer/releases)
-[![CI](https://github.com/2Hafast8/LoadModer/actions/workflows/ci.yml/badge.svg)](https://github.com/2Hafast8/LoadModer/actions/workflows/ci.yml)
-[![Vitest](https://img.shields.io/badge/tests-361%20passed-34d399.svg?logo=vitest)](https://vitest.dev/)
-[![Node.js](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg?logo=node.js)](https://nodejs.org/)
+<a href="https://loadmoder.crft.my.id">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.png">
+    <img src="docs/assets/logo.png" alt="LoadModer Logo" width="240" />
+  </picture>
+</a>
+
+# LoadModer (`dev` — Developer & Systems Architecture)
+
+**Technical Reference for Contributors, Maintainers & Subsystem Engineers**  
+*Branch `dev` • For end-user installation & guides, switch to branch [`main`](https://github.com/2Hafast8/LoadModer/tree/main)*
+
+[![CI](https://github.com/2Hafast8/LoadModer/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/2Hafast8/LoadModer/actions/workflows/ci.yml)
+[![Vitest](https://img.shields.io/badge/tests-361%20passed%20(49%20files)-34d399.svg?logo=vitest)](tests/)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg?logo=node.js)](package.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6.svg?logo=typescript)](tsconfig.json)
 [![License](https://img.shields.io/badge/license-GPLv3%2B-34d399.svg)](LICENSE)
-[![Creator](https://img.shields.io/badge/creator-Hafast2008-10b981.svg)](https://github.com/2Hafast8)
-
-[English Overview](#what-is-loadmoder) • [In-Game Overlay](#-in-game-overlay--companion-mod) • [Instalasi](#-instalasi--unduhan) • [Perintah CLI](#-referensi-perintah-cli) • [Lisensi & Atribusi](#-lisensi-kredit-hafast2008--aturan-fork)
 
 </div>
 
 ---
 
-## What is LoadModer?
+## 1. Strategi Branch & Multi-Worktree
 
-**LoadModer** is a standalone **Desktop Application (Electron + React)**, **Fullscreen In-Game Overlay (`Shift+Tab`)**, and **Terminal CLI/TUI (`lm`)** built to discover, install, organize, update, hot-swap, and troubleshoot Minecraft **mods**, **modpacks (`.mrpack`)**, **shaders**, and **resource packs** via the official Modrinth API v2.
+Repositori LoadModer menggunakan 4 branch terisolasi dengan peran yang jelas:
 
-Designed with **atomic writes**, **streaming SHA-512 verification**, and **native WebSocket Companion bridge**, LoadModer works alongside Official Minecraft Launcher, Prism Launcher, MultiMC, Modrinth App, CurseForge, TLauncher, and Legacy Launcher.
+| Branch | Peran | CI/CD Trigger | Catatan |
+| :--- | :--- | :--- | :--- |
+| **`dev`** *(aktif)* | Integrasi fitur, bugfix, pengujian, dan dokumentasi developer | `ci.yml` (Node 20.x & 22.x, Ubuntu & Windows) | `README.md` berisi rincian sistem internal untuk developer |
+| **`main`** | Rilis stabil untuk pengguna akhir | `ci.yml` + `release.yml` (pada tag `v*`) | `README.md` berisi panduan pengguna, showcase & link unduhan |
+| **`mc-mod`** | Sumber Java **LoadModer Companion Mod** (Stonecutter 8 target) | `build-mod.yml` (pada push `mc-mod` & tag `mod-v*`) | Dikelola via `git worktree` terpisah; hasil 8 JAR disalin ke `assets/companion-mods/` |
+| **`gh-pages`** | Orphan branch landing page resmi (`loadmoder.crft.my.id`) | GitHub Pages build & deploy | Terisolasi penuh dari kode sumber aplikasi |
 
----
-
-## ✨ Highlight Utama di v2.13.0
-
-### 🎮 In-Game Overlay & Companion Mod (`Shift+Tab`)
-Kelola mod langsung di dalam Minecraft—bahkan saat mode **Fullscreen**—tanpa Alt+Tab:
-* **Electron Off-Screen Rendering (OSR):** Render panel overlay beresolusi tinggi ke buffer RGBA dan streaming langsung lewat `ws://127.0.0.1` ke Companion Mod tanpa window pop-up yang mengganggu fullscreen game.
-* **Frosted Dark Glass, Full Overlay Tour & Panduan Lengkap:** Multi-panel floating workspace (*Mods*, *Explore*, *Live Session*, *Diagnostics*, *Help*, *Settings*) dengan layout snap presets (`50/50`, `2x2`, `Freeform`), drag/resize 8 arah, skala tampilan `85%–115%`, **First-Run Welcome Modal + 10-Step Interactive Spotlight Full Tour** saat pertama kali membuka Overlay, serta panduan lengkap 5 langkah & 6 sistem Overlay di tab Help.
-* **Pinned In-Game HUD (2-Way Sync):** Sematkan telemetri FPS, koordinat XYZ, Biome, penggunaan RAM JVM, jam dunia, dan ping server ke sudut layar mana saja—sinkron dua arah antara In-Game Companion GUI dan Overlay Desktop (`auto-hide` saat `F1`/`F3`).
-* **8 Target Loader & Versi Minecraft (Stonecutter):** Mendukung **Fabric**, **Forge**, dan **NeoForge** pada **Minecraft 1.20.1, 1.21.1, 1.21.4, dan 26.3** dengan deteksi kompatibilitas Sodium, Iris, Embeddium, Oculus, serta layar pengaturan in-game 4-tab lengkap dengan logo dan kredit.
-
-### ⚡ True Hot-Swap (3B) & Auto-Relaunch Queue (3A)
-* **Homescreen Hot-Swap (3B + JBR DCEVM):** Saat Minecraft berada di Title Screen, Companion Mod & PreLaunch HotSwap Agent mendukung pemasangan/aktif-nonaktif mod langsung dengan guard keselamatan `GameContextGuard`. Dukungan opsional JetBrains Runtime (JBR) DCEVM tersedia langsung di Pengaturan Desktop.
-* **In-World Safe Queue & 1-Click Auto-Relaunch (3A):** Saat sedang berada di dalam World/Server, perubahan mod otomatis masuk antrean aman dan dapat diterapkan melalui satu klik **Relaunch MC** dengan pembatasan argumen JVM yang ketat.
-
-### 🖥️ Desktop App, System Tray & Dwibahasa (EN / ID)
-* **System Tray & Background Mode:** Aplikasi dapat berjalan minim di System Tray Windows agar hotkey overlay `Shift+Tab` selalu siap saat Anda membuka Minecraft.
-* **Subfolder Mods Management:** Pindai, aktifkan/nonaktifkan, hapus, dan perbarui mod yang disimpan rapi dalam subfolder (`mods/<kategori>/`) tanpa merusak struktur folder.
-* **Bilingual Instant Switch (EN / ID):** Seluruh antarmuka Desktop, Overlay, Tooltip, dan System Tray mendukung Bahasa Indonesia dan English secara penuh (`language-change` sinkron real-time).
-
-### 🔍 Paket Manager & Diagnostik Inti
-* **Smart Dependency Resolver (DAG):** Menyelesaikan dependensi mod otomatis, mendeteksi konflik versi, serta membersihkan orphan library yang tidak lagi terpakai.
-* **Streaming `.mrpack` & Local Drop Engine:** Ekstrak modpack Modrinth, seret-lepas berkas `.jar`/`.mrpack`/`.zip` ke Desktop, dan cek SHA-512 secara streaming sebelum menulis ke disk.
-* **Crash Analyzer & Binary Bisect (`lm bisect`):** Pindai `latest.log` atau `crash-reports` secara instan dan isolasi mod penyebab crash dalam $\mathcal{O}(\log N)$ langkah.
-* **Version Isolation & Snapshots (`lm profile`):** Buat backup snapshot cepat sebelum mencoba mod atau versi Minecraft baru.
+> **Catatan Sinkronisasi `dev` ↔ `main`:** `README.md` pada `dev` (Developer) dan `main` (Pengguna) sengaja berbeda. Saat memindahkan commit kode dari `dev` ke `main`, pertahankan `README.md` masing-masing branch agar panduan pengguna di `main` tidak tertimpa.
 
 ---
 
-## ⚖️ Perbandingan dengan Launcher Lain
+## 2. Peta Arsitektur & Batasan Modul
 
-| Fitur Utama | LoadModer v2.13.0 | Prism / MultiMC | Modrinth App |
-| :--- | :---: | :---: | :---: |
-| **Desktop App + TUI/CLI Cepat (`lm`)** | ✅ Keduanya | ❌ Hanya GUI | ❌ Hanya GUI |
-| **Fullscreen In-Game Overlay (`Shift+Tab`)** | ✅ Ya (OSR Bridge) | ❌ Tidak | ❌ Tidak |
-| **Pinned In-Game HUD + Live Shader/Pack Reload** | ✅ Ya (2-Way Sync) | ❌ Tidak | ❌ Tidak |
-| **Homescreen Hot-Swap + In-World Relaunch Queue** | ✅ Ya (3B + 3A) | ❌ Tidak | ❌ Tidak |
-| **Kelola Mod di Dalam Subfolder (`mods/*/`)** | ✅ Ya | ❌ Terbatas | ❌ Datar |
-| **Crash Log Analyzer & Automated Binary Bisect** | ✅ Ya ($\mathcal{O}(\log N)$) | ❌ Manual | ❌ Manual |
-| **Dukungan Multi-Launcher (Official, Prism, TLauncher, dll.)** | ✅ Auto-Scan | ❌ Eksklusif | ❌ Eksklusif |
-| **100% Open Source Copyleft (`GPL-3.0+`)** | ✅ Ya | ✅ Ya (GPLv3) | ✅ Ya |
-
----
-
-## 📦 Instalasi & Unduhan
-
-### 1. Desktop App Windows (Direkomendasikan)
-Unduh rilis resmi dari **[GitHub Releases](https://github.com/2Hafast8/LoadModer/releases)**:
-* **`LoadModer-Setup-2.13.0.exe`** — Setup installer Windows dengan desktop shortcut, System Tray support, bundled Companion Mod JARs (8 target), dan auto-updater.
-* **`LoadModer-2.13.0-Portable.exe`** — Versi portabel mandiri yang langsung berjalan tanpa instalasi.
-
-### 2. CLI / TUI via npm
-Membutuhkan **Node.js >= 20.0.0**:
-```bash
-npm install -g loadmoder
-lm
-```
-
-### 3. Build dari Source Code
-```bash
-git clone https://github.com/2Hafast8/LoadModer.git
-cd LoadModer
-npm install
-
-# Jalankan Desktop App dalam mode dev
-npm run desktop
-
-# Build CLI, Desktop & Windows Installer (.exe)
-npm run build:all
-npm run desktop:dist
-```
-
----
-
-## 💻 Referensi Perintah CLI
-
-| Perintah | Deskripsi & Flag Penting |
-| :--- | :--- |
-| `lm` / `lm home` | Membuka Dashboard TUI interaktif (Nordic Clean UI) |
-| `lm init` | Pindai otomatis launcher & atur instance aktif (`--scan`, `--path <dir>`) |
-| `lm search <query>` | Cari mod, modpack, shader, atau resourcepack (`-t`, `-v`, `-l`, `-s`, `--json`) |
-| `lm add <slug...>` | Pasang mod beserta dependensi otomatis & validasi SHA-512 |
-| `lm remove <slug>` | Hapus mod beserta deteksi & pembersihan orphan dependencies (`-y`) |
-| `lm list` | Tampilkan mod terpasang, status aktif/nonaktif, dan ukuran (`-r` subfolder, `--json`) |
-| `lm update [slug]` | Cek dan perbarui seluruh mod ke versi terbaru yang kompatibel (`-y`, `-r`) |
-| `lm enable` / `lm disable <mod>` | Aktifkan/nonaktifkan mod secara aman via ekstensi `.jar.disabled` |
-| `lm export [output]` | Ekspor instance aktif ke paket `.mrpack` atau `.zip` (`--with-overrides`, `-f`) |
-| `lm profile` | Kelola profil & isolasi snapshot (`save`, `switch`, `list`, `delete`) |
-| `lm diagnose` | Analisis crash log / `latest.log` secara otomatis (`--file <path>`) |
-| `lm bisect` | Pelacakan biner otomatis untuk mencari mod penyebab crash (`start`, `good`, `bad`, `reset`) |
-| `lm status` / `lm config` | Tampilkan ringkasan instance aktif atau kelola pengaturan (`--json`) |
-
----
-
-## 🏗️ Arsitektur & Standar Mutu
+Seluruh kode TypeScript mengikuti aturan ketat di [`AGENTS.md`](AGENTS.md):
+1. **Domain Decoupling:** Modul di `src/core/` **dilarang keras** mengimpor pustaka UI terminal (`@clack/prompts`, `@inquirer/prompts`, `figlet`, `boxen`) maupun Electron/React. Seluruh logika domain harus murni dan dapat diuji secara deterministik.
+2. **Atomic Disk Writes:** Semua penulisan state lokal (`~/.loadmoder/config.json`, `loadmoder.lock.json`, `overlay-bridge.json`, snapshots) wajib menggunakan `write-file-atomic`.
+3. **Integrity Before Writes:** Berkas jarak jauh diunduh ke path sementara `.part` dan diverifikasi checksum SHA-512 secara streaming sebelum dipindahkan ke target akhir.
+4. **Zero External Database:** Seluruh state disimpan sebagai JSON lokal; tidak ada driver database eksternal.
 
 ```text
-LoadModer Workspace
+LoadModer/
 ├── src/
-│   ├── api/                 # Modrinth API v2 client, rate-limit backoff & TTL cache
-│   ├── commands/            # Handler perintah CLI Commander.js
-│   ├── core/                # Domain engine murni (terpisah dari UI & atomik)
+│   ├── api/                 # Modrinth API v2 client, rate-limit backoff (300 req/m), TTL cache
+│   ├── commands/            # Commander.js CLI handlers (presentation layer)
+│   ├── core/                # Pure domain engines (100% decoupled from UI)
+│   │   ├── dependency/      # DAG resolver, graph reconciliation, lockfile, orphan pruner
+│   │   ├── instance/        # Drive/launcher signature scanner, modScanner (subfolders), modToggle, localInstaller
+│   │   ├── minecraft/       # Dynamic version fetcher, semver comparator, cache
+│   │   ├── modpack/         # Streaming .mrpack unpacker (Zod + unzipper), exporter (archiver)
+│   │   ├── profile/         # Version snapshots, modpack vault (.loadmoder/profiles), golden baseline
+│   │   ├── troubleshoot/    # Crash log regex analyzer, binary search bisect engine O(log N)
+│   │   ├── updater/         # GitHub Release checker, 5-layer integrity downloader & cache verifier
+│   │   └── watcher/         # Native node:fs watch + debounce 300ms
 │   ├── desktop/
-│   │   ├── main/            # Electron Main, IPC, Auto-Updater & Companion Mod Service
-│   │   ├── overlay/         # OSR Offscreen Window, WebSocket Bridge, JBR & Relaunch Manager
-│   │   ├── preload/         # Security contextBridge gateway
-│   │   └── renderer/        # React 19 UI (Desktop Views, Tray UI, Frosted Glass Overlay)
-│   ├── types/               # Skema Zod & kontrak TypeScript
-│   ├── ui/                  # Komponen terminal TUI (Nordic Clean)
-│   └── utils/               # Streaming SHA-1/512 hashing & utilities
-├── assets/companion-mods/   # 8 pre-built Companion Mod JARs (Fabric/Forge/NeoForge)
-├── docs/                    # Dokumentasi arsitektur C4, spesifikasi UX & panduan developer
+│   │   ├── main/            # Electron Main, IPC handlers, desktopSettings, updaterService, companionModService, System Tray
+│   │   ├── overlay/         # OSR offscreenWindow, RFC 6455 bridgeServer, RGBA protocol, jbrRuntimeManager, relaunchManager, service
+│   │   ├── preload/         # contextBridge type-safe IPC gateway
+│   │   └── renderer/        # React 19 + Vite + Tailwind CSS v3
+│   │       ├── components/  # TopBar, TrayMenuApp, TourOverlay, CustomSelect (portal), Modals, DownloadCenter
+│   │       ├── i18n/        # LanguageContext & EN/ID dictionary (translations.ts)
+│   │       ├── overlay/     # OverlayApp, OverlayWindowFrame, OverlayOnboardingModal, layoutEngine
+│   │       └── views/       # ModsView, ExploreView, InstancesView, BisectView, HelpView, SettingsView
+│   ├── types/               # Skema Zod & kontrak TypeScript (single source of truth)
+│   ├── ui/                  # Terminal TUI (Nordic Clean theme, WCAG 2.2 AA contrast)
+│   ├── utils/               # Streaming SHA-1/SHA-512 crypto, formatters, process guard
+│   └── constants.ts         # APP_NAME, APP_VERSION (2.13.0), API constants
+├── assets/companion-mods/   # 8 pre-built Companion Mod JARs (dibundel via electron-builder extraResources)
+├── docs/                    # Dokumentasi teknis 01–09, C4 Architecture, Agent Skills catalog
+├── scripts/                 # extract-release-notes.js (ekstraksi CHANGELOG.md untuk GitHub Release)
 └── tests/                   # 49 file pengujian Vitest (361 unit & integration tests)
 ```
 
-Verifikasi kualitas lokal sebelum berkontribusi atau merilis:
+---
+
+## 3. Rincian Sistem Internal LoadModer
+
+### A. Fullscreen In-Game Overlay OSR & Protokol WebSocket (`src/desktop/overlay/`)
+Dirancang untuk bekerja di **Exclusive Fullscreen**, **Borderless**, dan **Windowed** tanpa injeksi DLL OS/C++:
+- **Off-Screen Rendering (`offscreenWindow.ts`):**
+  - Electron membuat `BrowserWindow` off-screen (`offscreen: true`, transparan) dengan konversi `BGRA → RGBA` dan ekstraksi dirty rectangle (`extractDirtyRgba`).
+  - Saat overlay ditutup, `stopPainting()` dipanggil otomatis sehingga beban render turun ke **0%**.
+  - Meneruskan event input (`mouseMove`, `mouseDown`, `mouseUp`, `mouseWheel`, `keyDown`, `keyUp`, `char`) beserta **CDP Focus Emulation** (`Emulation.setFocusEmulationEnabled`) agar kotak pencarian & input teks bekerja deterministik di dalam OSR.
+- **RFC 6455 WebSocket Bridge (`bridgeServer.ts`, `protocol.ts`):**
+  - Server WebSocket loopback murni (`127.0.0.1`, port dinamis, **zero external WS library**) menulis metadata koneksi + token sesi 32+ byte secara atomik ke `~/.loadmoder/overlay-bridge.json`.
+  - **Frame Biner RGBA:** Header tetap (`OVERLAY_FRAME_HEADER_BYTES`) berisi dimensi layar, koordinat `dirtyX/Y/W/H`, dan payload RGBA mentah.
+  - **Kanal Kontrol JSON:** Menangani `auth`, `overlay:visibility`, `overlay:resize`, `overlay:input`, `overlay:telemetry`, `overlay:config` (keybind 2-arah & `pauseOnOpen`), `hud:config` (Pinned HUD 2-arah), `assets:reload`, `hotswap:*`, dan `minecraft:relaunch`.
+- **Workspace & Layout Engine (`layoutEngine.ts`, `OverlayApp.tsx`, `OverlayWindowFrame.tsx`):**
+  - Persistensi tata letak ternormalisasi (`loadmoder_overlay_windows_v2`) agar jendela tetap proporsional lintas resolusi dan skala (`85% / 100% / 115%`).
+  - Mendukung 5 preset Snap Layout (`single`, `split-even`, `split-focus`, `three-pane`, `quad-grid`) dengan slot custom, `Custom Full` (>4 panel), dan `Freeform` 8-arah resize.
+  - Dropdown `Snap Layouts` dan `CustomSelect` dirender melalui React `createPortal(..., document.body)` agar tidak pernah terpotong oleh `overflow` maupun `backdrop-blur` container.
+  - Menggunakan CSS `@container panel` (`panel-cq`) untuk responsivitas komponen di panel sempit, serta **First-Run `OverlayOnboardingModal` + 10-Step `TourOverlay`**.
+
+### B. True Hot-Swap (3B / JBR DCEVM) & Auto-Relaunch Queue (3A)
+- **Context Guard (`GameContextGuard` + `bridgeServer.ts`):**
+  - **Shader & Resource Pack:** Selalu menjalankan live reload (`assets:reload` → `client.reloadResources()` + refresh pipeline Iris/Oculus) di Homescreen maupun In-World.
+  - **Homescreen (`client.world == null`):** Aksi mod langsung dikirim via `hotswap:apply` (3B).
+  - **In-World (`client.world != null`):** Aksi JAR mod otomatis diantrekan di `stagedQueue` (`hotswap:staged`) dan otomatis di-flush saat kembali ke Homescreen, mencegah kerusakan world save.
+- **JBR Runtime Manager (`jbrRuntimeManager.ts`):** Mengelola unduhan dan aktivasi opsional **JetBrains Runtime 21/25 (DCEVM)** (`-XX:+AllowEnhancedClassRedefinition`) agar mod Mixin struktural berat (JEI, MaLiLib, Litematica) dapat dimuat tanpa restart.
+- **Auto-Relaunch & Locked File Queue (`relaunchManager.ts`, `ipcHandlers.ts`):** Menumpuk operasi hapus/nonaktif file yang terkunci handle Windows (`pendingLockedOps`), menutup Minecraft secara bersih, menerapkan perubahan disk, lalu meluncurkan ulang proses game dengan validasi argumen JVM yang ketat.
+
+### C. Companion Mod Multi-Loader (`mc-mod` — Stonecutter `0.10.1`)
+- **8 Target Build Matrix:**
+  - Fabric: `1.20.1`, `1.21.1`, `1.21.4`, `26.3`
+  - Forge: `1.20.1`
+  - NeoForge: `1.21.1`, `1.21.4`, `26.3`
+- **Toolchain:** Gradle `9.x` + JDK 25 dengan target bytecode per-versi (`Java 17` untuk `1.20.1`, `Java 21` untuk `1.21.x`, `Java 25` untuk `26.3`).
+- **Komponen Inti Java:** `OverlayBridgeClient`, `OverlayRenderer` (*Direct Sub-Rect GPU Upload* vs *Safe Full Upload*), `GraphicsCompatDetector` (Sodium, Iris, Embeddium, Rubidium, Oculus, OptiFine, VulkanMod), `LoadModerConfigScreen` (4 tab + logo + kredit), `HotSwapAgent` / `HotSwapBytecodeRewriter` / `RuntimeModHotSwapper`, dan `RuntimeRelauncher`.
+
+### D. Core Package Manager, Subfolder Scanner & Auto-Updater (`src/core/`)
+- **DAG Dependency Engine:** Resolusi rekursif dari Modrinth API v2, deteksi konflik loader/versi, rekonsiliasi disk `loadmoder.lock.json`, dan pembersihan orphan library.
+- **Subfolder Mods (`modScanner.ts`):** Pemindaian rekursif `mods/**` dengan sanitasi anti *path traversal* (`resolveModPathSafe`), mempertahankan mod tetap berada di subfolder asalnya saat toggle/update/remove.
+- **Multi-Launcher & Profile Vault:** Deteksi lintas partisi drive (`Official`, `Prism`, `MultiMC`, `Modrinth App`, `CurseForge`, `TLauncher`, `Legacy Launcher`, `SKLauncher`), wadah modpack terisolasi (`.loadmoder/profiles/`), serta *One-Time Golden Baseline Snapshot*.
+- **5-Layer Auto-Updater (`src/core/updater/`):** Verifikasi `Content-Length`, ukuran asset GitHub Release, ambang ukuran minimum, checksum SHA-256/512, header PE `"MZ"`, dan `findCachedReleaseAsset()` untuk menghindari unduhan ganda.
+
+---
+
+## 4. Pengembangan Lokal, Script & Pengujian
+
+### Prasyarat
+- **Node.js `>= 20.0.0`** (ESM native; diuji rutin pada Node `20.x` dan `22.x` di Ubuntu & Windows)
+- **JDK 25** *(hanya jika membangun ulang Companion Mod di worktree `mc-mod`)*
+
+### Daftar Perintah Utama
 ```bash
+# 1. Pasang dependensi persis sesuai lockfile
+npm ci
+
+# 2. Jalankan CLI/TUI dalam mode pengembangan
+npm run dev -- --help
+npm run dev
+
+# 3. Build & jalankan Desktop GUI + Overlay dalam mode pengembangan
+npm run desktop
+
+# 4. Protokol verifikasi wajib sebelum commit/PR/push (0 toleransi gagal)
 npx tsc --noEmit
 npm test
 npm run build:all
+npm pack --dry-run
+
+# 5. Kompilasi Windows NSIS Setup & Portable .exe (termasuk extraResources Companion Mod)
+npm run desktop:dist
 ```
 
-> **Catatan Pengujian:** Pastikan jendela Minecraft sedang tertutup saat menjalankan `npm test` karena guard keamanan `assertMinecraftNotRunning` secara sengaja memblokir simulasi modifikasi berkas ketika proses game aktif.
+### Build Companion Mod (Worktree `mc-mod`)
+```bash
+# Jalankan unit test & build seluruh 8 target Stonecutter
+./gradlew chiseledTest chiseledBuild
+```
+
+### Catatan Suite Pengujian (`49 files / 361 tests`)
+- **Tutup Minecraft sebelum `npm test`:** Guard `assertMinecraftNotRunning` (`tests/processGuard.test.ts` dkk.) secara sengaja menolak operasi mutasi saat `java.exe`/`javaw.exe` Minecraft aktif.
+- **Kompatibilitas Node 20.x:** `tests/overlayBridge.test.ts` memakai klien RFC 6455 zero-dependency (`TestWebSocketClient`) sehingga 100% kompatibel dengan Node 20.x maupun Node 22+.
+- **Paritas Dwibahasa (`tests/desktopI18n.test.ts`):** Secara otomatis memvalidasi kesamaan kunci dan placeholder `{...}` antara `translations.en` dan `translations.id` (termasuk `overlay`, `overlayTour`, `helpOverlay`, `tray`, `relaunchQueue`).
 
 ---
 
-## 🛡️ Lisensi, Atribusi (`Hafast2008`) & Ketentuan Fork (GNU GPL v3.0+)
+## 5. Packaging & CI/CD Workflows
 
-Proyek **LoadModer** dan **LoadModer Companion** didistribusikan secara **100% Open Source** di bawah lisensi **[GNU General Public License v3.0 or later (`GPL-3.0-or-later`)](LICENSE)** beserta **Pasal 7 Ketentuan Atribusi Tambahan** (*Section 7 Additional Terms*). Detail hukum lengkap tersedia di [`LICENSE`](LICENSE) dan [`NOTICE`](NOTICE).
-
-### Ketentuan Fork & Distribusi Sesuai Peraturan GNU GPL v3.0 yang Berlaku:
-1. **Kebebasan Fork & Kewajiban Copyleft (Pasal 4, 5, 6):** Siapa pun bebas melakukan *fork*, memodifikasi, dan mendistribusikan ulang proyek ini tanpa izin awal—dengan syarat setiap *fork*, modifikasi, *re-build* JAR, atau installer yang didistribusikan **wajib tetap berlisensi `GPL-3.0-or-later`** dan menyediakan seluruh *Corresponding Source Code*-nya ke publik (dilarang mengubah menjadi *closed-source*).
-2. **Atribusi Pencipta Asli Wajib Dipertahankan (`Hafast2008`) (Pasal 7(b)):** Pemberitahuan hak cipta dan kredit pencipta asli **`Hafast2008` (Hafiz Noval Rianto / `@2Hafast8`)** serta tautan repositori asal (`https://github.com/2Hafast8/LoadModer`) **wajib tetap tercantum** pada `LICENSE`, `NOTICE`, dokumentasi, dan layar About/Credits aplikasi maupun mod.
-3. **Penandaan Perubahan & Larangan Menyesatkan Identitas (Pasal 5(a), 7(c), 7(e)):** Setiap *fork* atau modifikasi **wajib mencantumkan keterangan bahwa berkas telah diubah beserta tanggalnya**, serta membedakan identitasnya agar tidak disalahartikan sebagai rilis resmi `Hafast2008`.
-4. **Etika Komunitas (Sukarela):** Sesuai Pasal 7 & 10 GPLv3, tidak ada pembatasan tambahan di luar lisensi GPLv3; namun pengembang *fork* sangat dianjurkan membagikan tautan repositori publiknya di [GitHub Discussions](https://github.com/2Hafast8/LoadModer/discussions) atau [Issues](https://github.com/2Hafast8/LoadModer/issues).
+| Workflow / Config | Fungsi |
+| :--- | :--- |
+| [`electron-builder.json`](electron-builder.json) | Membungkus `dist/`, `dist-desktop/`, `LICENSE`, `NOTICE`, serta `extraResources` (`assets/companion-mods` → `resources/companion-mods`) ke NSIS & Portable `.exe`. |
+| [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Matrix CI (`ubuntu-latest` & `windows-latest` × `Node 20.x` & `22.x`): `tsc --noEmit`, `build:all`, `npm test`, CLI smoke test. |
+| [`.github/workflows/release.yml`](.github/workflows/release.yml) | Dipicu tag `v*`: verifikasi penuh, kompilasi `.exe`, pembangkitan `SHA256SUMS.txt`, ekstraksi catatan rilis dari `CHANGELOG.md` via [`scripts/extract-release-notes.js`](scripts/extract-release-notes.js), dan publikasi GitHub Release. |
+| `mc-mod:.github/workflows/build-mod.yml` | Dipicu push `mc-mod` & tag `mod-v*`: `chiseledTest` + `chiseledBuild` 8 target JAR, `companion-manifest.json`, dan `SHA256SUMS.txt`. |
 
 ---
 
-<div align="center">
+## 6. Dokumentasi Lanjutan, Lisensi & Aturan Kontribusi
 
-Dikembangkan oleh **[Hafast2008 (Hafiz Noval Rianto)](https://github.com/2Hafast8)**  
-Website Resmi: **[loadmoder.crft.my.id](https://loadmoder.crft.my.id/)** • [Laporkan Bug / Daftarkan Fork](https://github.com/2Hafast8/LoadModer/issues)
-
-</div>
+* **Dokumentasi Arsitektur:** [`docs/README.md`](docs/README.md) • [`docs/c4-architecture.md`](docs/c4-architecture.md) • [`docs/08-developer-guide-and-api.md`](docs/08-developer-guide-and-api.md) • [`AGENTS.md`](AGENTS.md) • [`CONTRIBUTING.md`](CONTRIBUTING.md) • [`SECURITY.md`](SECURITY.md)
+* **Lisensi (`GPL-3.0-or-later`):** Seluruh kode berada di bawah **[GNU General Public License v3.0 or later](LICENSE)** beserta **Pasal 7 Ketentuan Atribusi Tambahan** untuk pencipta asli **`Hafast2008` (Hafiz Noval Rianto / `@2Hafast8`)**. Lihat [`LICENSE`](LICENSE) dan [`NOTICE`](NOTICE) untuk ketentuan copyleft dan aturan fork resmi standar GNU GPL v3.0.
