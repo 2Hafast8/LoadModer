@@ -72,7 +72,7 @@ LoadModer/
 │   │   └── theme.ts           # Palet Nordic Clean, ASCII banner, kontras
 │   ├── types/                 # Skema Zod & tipe data TypeScript
 │   ├── utils/                 # Utilitas filesystem, streaming hash, & format
-│   ├── constants.ts           # Metadata aplikasi, versi (2.13.0), dan konstanta
+│   ├── constants.ts           # Metadata aplikasi, versi (2.13.1), dan konstanta
 │   └── index.ts               # Titik masuk utama CLI (Entry Point)
 ├── assets/companion-mods/     # 8 Pre-built LoadModer Companion JAR (Fabric/Forge/NeoForge)
 ├── tests/                     # 49 berkas pengujian Vitest (361 tests)
@@ -153,8 +153,8 @@ npm run desktop:dist
 ```
 
 Output kompilasi:
-* **`LoadModer-Setup-2.13.0.exe`**: NSIS installer wizard dengan desktop shortcut, System Tray, bundled Companion Mod JARs, dan uninstaller bersih.
-* **`LoadModer-2.13.0-Portable.exe`**: Executable mandiri yang dapat langsung dijalankan dari USB flashdisk atau folder mana pun.
+* **`LoadModer-Setup-2.13.1.exe`**: NSIS installer wizard dengan desktop shortcut, System Tray, bundled Companion Mod JARs, dan uninstaller bersih.
+* **`LoadModer-2.13.1-Portable.exe`**: Executable mandiri yang dapat langsung dijalankan dari USB flashdisk atau folder mana pun.
 
 Distribusi ini juga terintegrasi dengan **GitHub Actions CI/CD** (`.github/workflows/release.yml`), yang secara otomatis mengompilasi dan mengunggah aset binary ke halaman GitHub Releases ketika tag rilis `v*` dipush.
 

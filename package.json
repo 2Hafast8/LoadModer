@@ -1,6 +1,6 @@
 {
   "name": "loadmoder",
-  "version": "2.13.0",
+  "version": "2.13.1",
   "description": "High-performance Minecraft mod, modpack & fullscreen In-Game Overlay manager (CLI + Desktop)",
   "license": "GPL-3.0-or-later",
   "author": "Hafiz Noval Rianto (Hafast2008) <https://github.com/2Hafast8>",

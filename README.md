@@ -77,7 +77,7 @@ LoadModer/
 │   ├── types/               # Skema Zod & kontrak TypeScript (single source of truth)
 │   ├── ui/                  # Terminal TUI (Nordic Clean theme, WCAG 2.2 AA contrast)
 │   ├── utils/               # Streaming SHA-1/SHA-512 crypto, formatters, process guard
-│   └── constants.ts         # APP_NAME, APP_VERSION (2.13.0), API constants
+│   └── constants.ts         # APP_NAME, APP_VERSION (2.13.1), API constants
 ├── assets/companion-mods/   # 8 pre-built Companion Mod JARs (dibundel via electron-builder extraResources)
 ├── docs/                    # Dokumentasi teknis 01–09, C4 Architecture, Agent Skills catalog
 ├── scripts/                 # extract-release-notes.js (ekstraksi CHANGELOG.md untuk GitHub Release)

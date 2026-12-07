@@ -449,7 +449,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     .filter(Boolean)
     .join('+');
 
-  const currentVer = effectiveUpdateInfo?.currentVersion || '2.13.0';
+  const currentVer = effectiveUpdateInfo?.currentVersion || '2.13.1';
   const hasUpdate = Boolean(effectiveUpdateInfo?.updateAvailable);
 
   return (
