@@ -129,6 +129,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
       ? createPortal(
           <div
             ref={menuRef}
+            data-custom-select-menu="true"
             style={menuStyle}
             className={`overflow-y-auto rounded-lg bg-obsidian-surface border border-obsidian-border shadow-2xl py-1 ${menuClassName}`}
           >

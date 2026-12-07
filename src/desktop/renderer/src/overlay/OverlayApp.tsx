@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Boxes,
   Compass,
@@ -369,6 +370,12 @@ export const OverlayApp: React.FC = () => {
   const { theme } = useTheme();
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const snapMenuRef = useRef<HTMLDivElement | null>(null);
+  const snapPopoverRef = useRef<HTMLDivElement | null>(null);
+  const [snapPopoverStyle, setSnapPopoverStyle] = useState<{ top: number; left: number; width: number }>({
+    top: 52,
+    left: 12,
+    width: 400,
+  });
   const zCounterRef = useRef(10);
   const toastIdRef = useRef(1);
   const toastTimersRef = useRef<Map<number, number>>(new Map());
@@ -590,23 +597,46 @@ export const OverlayApp: React.FC = () => {
     } catch {}
   }, [snapSlotConfig]);
 
+  const updateSnapPopoverPosition = useCallback(() => {
+    const trigger = snapMenuRef.current;
+    if (!trigger) return;
+    const rect = trigger.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const margin = 12;
+    const width = Math.min(400, Math.max(260, vw - margin * 2));
+    const desiredLeft = rect.right - width;
+    const clampedLeft = Math.max(margin, Math.min(desiredLeft, vw - width - margin));
+    const top = Math.max(48, Math.round(rect.bottom + 8));
+    setSnapPopoverStyle({ top, left: Math.round(clampedLeft), width });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!snapOpen) return;
+    updateSnapPopoverPosition();
+  }, [snapOpen, updateSnapPopoverPosition]);
+
   useEffect(() => {
     if (!snapOpen) return;
     const handleOutside = (ev: MouseEvent) => {
-      if (snapMenuRef.current && !snapMenuRef.current.contains(ev.target as Node)) {
-        setSnapOpen(false);
-      }
+      const target = ev.target as HTMLElement | null;
+      if (!target) return;
+      if (snapMenuRef.current?.contains(target)) return;
+      if (snapPopoverRef.current?.contains(target)) return;
+      if (target.closest?.('[data-custom-select-menu="true"]')) return;
+      setSnapOpen(false);
     };
     const handleKey = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') setSnapOpen(false);
     };
     window.addEventListener('mousedown', handleOutside);
     window.addEventListener('keydown', handleKey);
+    window.addEventListener('resize', updateSnapPopoverPosition);
     return () => {
       window.removeEventListener('mousedown', handleOutside);
       window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('resize', updateSnapPopoverPosition);
     };
-  }, [snapOpen]);
+  }, [snapOpen, updateSnapPopoverPosition]);
 
   const refreshState = useCallback(async () => {
     try {
@@ -1819,7 +1849,7 @@ export const OverlayApp: React.FC = () => {
       className="w-screen h-screen bg-black/35 text-nordic-text flex flex-col overflow-hidden"
     >
       {/* Top Tactical HUD Bar — always on top of isolated panel workspace */}
-      <header className="h-11 bg-obsidian-surface/40 border-b border-obsidian-border/80 backdrop-blur-md flex items-center justify-between px-3 gap-2 shrink-0 relative z-[5000] select-none overflow-hidden">
+      <header className="h-11 bg-obsidian-surface/40 border-b border-obsidian-border/80 backdrop-blur-md flex items-center justify-between px-3 gap-2 shrink-0 relative z-[5000] select-none">
         <div className="flex items-center gap-2 min-w-0 overflow-hidden">
           <img
             src="./favicon-32x32.png"
@@ -1920,13 +1950,24 @@ export const OverlayApp: React.FC = () => {
               <ChevronDown className={`w-3 h-3 transition-transform ${snapOpen ? 'rotate-180' : ''}`} />
             </button>
 
-            {snapOpen && (
-              <>
-                <div
-                  onMouseDown={() => setSnapOpen(false)}
-                  className="fixed inset-0 top-11 bg-black/50 backdrop-blur-[1px] z-[4900]"
-                />
-                <div className="absolute right-0 top-full mt-2 w-[400px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-64px)] overflow-y-auto rounded-xl bg-[#070B09] border-2 border-emerald-primary/65 shadow-[0_24px_64px_rgba(0,0,0,0.95)] ring-1 ring-white/10 p-3.5 space-y-3 z-[5100]">
+            {snapOpen &&
+              typeof document !== 'undefined' &&
+              createPortal(
+                <div data-theme={theme}>
+                  <div
+                    onMouseDown={() => setSnapOpen(false)}
+                    className="fixed inset-0 top-11 bg-black/50 backdrop-blur-[1px] z-[5050]"
+                  />
+                  <div
+                    ref={snapPopoverRef}
+                    style={{
+                      position: 'fixed',
+                      top: `${snapPopoverStyle.top}px`,
+                      left: `${snapPopoverStyle.left}px`,
+                      width: `${snapPopoverStyle.width}px`,
+                    }}
+                    className="max-h-[calc(100vh-64px)] overflow-y-auto rounded-xl bg-[#070B09] border-2 border-emerald-primary/65 shadow-[0_24px_64px_rgba(0,0,0,0.95)] ring-1 ring-white/10 p-3.5 space-y-3 z-[5100] text-nordic-text select-none"
+                  >
                   <div className="flex items-center justify-between border-b border-emerald-primary/25 pb-2.5">
                     <div>
                       <div className="text-xs font-bold text-white">{t.overlay.snapHeaderTitle}</div>
@@ -2092,9 +2133,10 @@ export const OverlayApp: React.FC = () => {
                       {t.overlay.snapFreeformInfoBody}
                     </div>
                   )}
-                </div>
-              </>
-            )}
+                  </div>
+                </div>,
+                document.body
+              )}
           </div>
 
           <button
