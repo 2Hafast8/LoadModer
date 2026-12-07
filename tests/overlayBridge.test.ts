@@ -1,6 +1,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import path from 'node:path';
 import os from 'node:os';
+import http from 'node:http';
+import crypto from 'node:crypto';
+import type net from 'node:net';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import {
   OVERLAY_FRAME_HEADER_BYTES,
@@ -16,54 +19,239 @@ import {
 } from '../src/desktop/overlay/protocol.js';
 import { OverlayBridgeServer } from '../src/desktop/overlay/bridgeServer.js';
 
-function waitForMessage(ws: WebSocket): Promise<string | ArrayBuffer> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Timed out waiting for WebSocket message')), 4000);
-    const onMessage = (ev: MessageEvent) => {
-      clearTimeout(timer);
-      ws.removeEventListener('message', onMessage);
-      ws.removeEventListener('error', onError);
-      if (ev.data instanceof Blob) {
-        ev.data.arrayBuffer().then(resolve, reject);
-      } else {
-        resolve(ev.data);
+const WS_MAGIC_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+
+/**
+ * Minimal zero-dependency RFC 6455 WebSocket client for Node 20+ test parity
+ * (Node 20 does not enable globalThis.WebSocket without an experimental flag).
+ */
+class TestWebSocketClient {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+
+  readyState: number = TestWebSocketClient.CONNECTING;
+  binaryType: 'arraybuffer' | 'blob' = 'arraybuffer';
+
+  private socket: net.Socket | null = null;
+  private rxBuf: Buffer = Buffer.alloc(0);
+  private messageQueue: Array<string | ArrayBuffer> = [];
+  private messageWaiters: Array<{
+    resolve: (data: string | ArrayBuffer) => void;
+    reject: (err: Error) => void;
+    timer: ReturnType<typeof setTimeout>;
+  }> = [];
+  private openPromise: Promise<void>;
+
+  constructor(urlStr: string) {
+    const parsed = new URL(urlStr);
+    const key = crypto.randomBytes(16).toString('base64');
+    const expectedAccept = crypto
+      .createHash('sha1')
+      .update(key + WS_MAGIC_GUID)
+      .digest('base64');
+
+    this.openPromise = new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error('Timed out waiting for WebSocket open'));
+      }, 4000);
+
+      const req = http.request({
+        hostname: parsed.hostname,
+        port: Number(parsed.port || 80),
+        path: `${parsed.pathname}${parsed.search}`,
+        method: 'GET',
+        headers: {
+          Connection: 'Upgrade',
+          Upgrade: 'websocket',
+          'Sec-WebSocket-Version': '13',
+          'Sec-WebSocket-Key': key,
+        },
+      });
+
+      req.on('upgrade', (res, socket, head) => {
+        clearTimeout(timer);
+        if (res.headers['sec-websocket-accept'] !== expectedAccept) {
+          socket.destroy();
+          this.readyState = TestWebSocketClient.CLOSED;
+          reject(new Error('Invalid Sec-WebSocket-Accept header'));
+          return;
+        }
+        this.socket = socket;
+        this.readyState = TestWebSocketClient.OPEN;
+
+        socket.on('data', (chunk: Buffer) => this.handleData(chunk));
+        socket.on('close', () => {
+          this.readyState = TestWebSocketClient.CLOSED;
+        });
+        socket.on('error', () => {
+          this.readyState = TestWebSocketClient.CLOSED;
+          this.rejectAllWaiters(new Error('WebSocket error'));
+        });
+
+        if (head && head.length > 0) {
+          this.handleData(head);
+        }
+        resolve();
+      });
+
+      req.on('response', (res) => {
+        clearTimeout(timer);
+        this.readyState = TestWebSocketClient.CLOSED;
+        reject(new Error(`Unexpected HTTP status ${res.statusCode}`));
+      });
+
+      req.on('error', (err) => {
+        clearTimeout(timer);
+        this.readyState = TestWebSocketClient.CLOSED;
+        this.rejectAllWaiters(err);
+        reject(err);
+      });
+
+      req.end();
+    });
+  }
+
+  waitForOpen(): Promise<void> {
+    return this.openPromise;
+  }
+
+  waitForMessage(): Promise<string | ArrayBuffer> {
+    if (this.messageQueue.length > 0) {
+      return Promise.resolve(this.messageQueue.shift()!);
+    }
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.messageWaiters = this.messageWaiters.filter((w) => w.timer !== timer);
+        reject(new Error('Timed out waiting for WebSocket message'));
+      }, 4000);
+      this.messageWaiters.push({ resolve, reject, timer });
+    });
+  }
+
+  send(text: string): void {
+    if (!this.socket || this.readyState !== TestWebSocketClient.OPEN) {
+      throw new Error('WebSocket is not open');
+    }
+    this.writeMaskedFrame(0x1, Buffer.from(text, 'utf8'));
+  }
+
+  close(): void {
+    if (this.readyState === TestWebSocketClient.CLOSED) return;
+    if (this.socket && this.readyState === TestWebSocketClient.OPEN) {
+      try {
+        this.writeMaskedFrame(0x8, Buffer.alloc(0));
+      } catch {}
+    }
+    this.readyState = TestWebSocketClient.CLOSED;
+    this.socket?.destroy();
+    this.socket = null;
+  }
+
+  private writeMaskedFrame(opcode: number, payload: Buffer): void {
+    const len = payload.length;
+    let header: Buffer;
+    if (len < 126) {
+      header = Buffer.alloc(2);
+      header[0] = 0x80 | (opcode & 0x0f);
+      header[1] = 0x80 | len;
+    } else if (len < 65536) {
+      header = Buffer.alloc(4);
+      header[0] = 0x80 | (opcode & 0x0f);
+      header[1] = 0x80 | 126;
+      header.writeUInt16BE(len, 2);
+    } else {
+      header = Buffer.alloc(10);
+      header[0] = 0x80 | (opcode & 0x0f);
+      header[1] = 0x80 | 127;
+      header.writeBigUInt64BE(BigInt(len), 2);
+    }
+
+    const mask = crypto.randomBytes(4);
+    const masked = Buffer.allocUnsafe(len);
+    for (let i = 0; i < len; i++) {
+      masked[i] = payload[i] ^ mask[i & 3];
+    }
+    this.socket?.write(Buffer.concat([header, mask, masked]));
+  }
+
+  private handleData(chunk: Buffer): void {
+    this.rxBuf = this.rxBuf.length === 0 ? chunk : Buffer.concat([this.rxBuf, chunk]);
+
+    while (this.rxBuf.length >= 2) {
+      const opcode = this.rxBuf[0] & 0x0f;
+      const masked = (this.rxBuf[1] & 0x80) !== 0;
+      let len = this.rxBuf[1] & 0x7f;
+      let offset = 2;
+
+      if (len === 126) {
+        if (this.rxBuf.length < offset + 2) break;
+        len = this.rxBuf.readUInt16BE(offset);
+        offset += 2;
+      } else if (len === 127) {
+        if (this.rxBuf.length < offset + 8) break;
+        len = Number(this.rxBuf.readBigUInt64BE(offset));
+        offset += 8;
       }
-    };
-    const onError = () => {
-      clearTimeout(timer);
-      ws.removeEventListener('message', onMessage);
-      ws.removeEventListener('error', onError);
-      reject(new Error('WebSocket error'));
-    };
-    ws.addEventListener('message', onMessage);
-    ws.addEventListener('error', onError);
-  });
+
+      let maskKey: Buffer | null = null;
+      if (masked) {
+        if (this.rxBuf.length < offset + 4) break;
+        maskKey = this.rxBuf.subarray(offset, offset + 4);
+        offset += 4;
+      }
+
+      if (this.rxBuf.length < offset + len) break;
+
+      const payload = Buffer.from(this.rxBuf.subarray(offset, offset + len));
+      this.rxBuf = this.rxBuf.subarray(offset + len);
+
+      if (maskKey) {
+        for (let i = 0; i < payload.length; i++) {
+          payload[i] ^= maskKey[i & 3];
+        }
+      }
+
+      if (opcode === 0x1) {
+        this.deliverMessage(payload.toString('utf8'));
+      } else if (opcode === 0x2) {
+        const ab = payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength);
+        this.deliverMessage(ab);
+      } else if (opcode === 0x8) {
+        this.close();
+        break;
+      } else if (opcode === 0x9) {
+        this.writeMaskedFrame(0xa, payload);
+      }
+    }
+  }
+
+  private deliverMessage(data: string | ArrayBuffer): void {
+    const waiter = this.messageWaiters.shift();
+    if (waiter) {
+      clearTimeout(waiter.timer);
+      waiter.resolve(data);
+    } else {
+      this.messageQueue.push(data);
+    }
+  }
+
+  private rejectAllWaiters(err: Error): void {
+    while (this.messageWaiters.length > 0) {
+      const waiter = this.messageWaiters.shift()!;
+      clearTimeout(waiter.timer);
+      waiter.reject(err);
+    }
+  }
 }
 
-function waitForOpen(ws: WebSocket): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (ws.readyState === WebSocket.OPEN) {
-      resolve();
-      return;
-    }
-    const timer = setTimeout(() => reject(new Error('Timed out waiting for WebSocket open')), 4000);
-    ws.addEventListener(
-      'open',
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true }
-    );
-    ws.addEventListener(
-      'error',
-      () => {
-        clearTimeout(timer);
-        reject(new Error('WebSocket failed to open'));
-      },
-      { once: true }
-    );
-  });
+function waitForMessage(ws: TestWebSocketClient): Promise<string | ArrayBuffer> {
+  return ws.waitForMessage();
+}
+
+function waitForOpen(ws: TestWebSocketClient): Promise<void> {
+  return ws.waitForOpen();
 }
 
 describe('Overlay RGBA Binary Protocol', () => {
@@ -174,11 +362,11 @@ describe('Overlay RGBA Binary Protocol', () => {
 describe('OverlayBridgeServer', () => {
   const servers: OverlayBridgeServer[] = [];
   const tempDirs: string[] = [];
-  const sockets: WebSocket[] = [];
+  const sockets: TestWebSocketClient[] = [];
 
   afterEach(async () => {
     for (const ws of sockets) {
-      if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+      if (ws.readyState === TestWebSocketClient.OPEN || ws.readyState === TestWebSocketClient.CONNECTING) {
         ws.close();
       }
     }
@@ -228,7 +416,7 @@ describe('OverlayBridgeServer', () => {
   it('rejects clients with invalid token and accepts valid session token', async () => {
     const { server, info } = await createTestBridge();
 
-    const badWs = new WebSocket(`ws://${info.host}:${info.port}`);
+    const badWs = new TestWebSocketClient(`ws://${info.host}:${info.port}`);
     sockets.push(badWs);
     await waitForOpen(badWs);
     const badRespPromise = waitForMessage(badWs);
@@ -237,7 +425,7 @@ describe('OverlayBridgeServer', () => {
     expect(badResp.type).toBe('auth:error');
     expect(server.connectedClientCount).toBe(0);
 
-    const goodWs = new WebSocket(`ws://${info.host}:${info.port}`);
+    const goodWs = new TestWebSocketClient(`ws://${info.host}:${info.port}`);
     sockets.push(goodWs);
     await waitForOpen(goodWs);
     const authOkPromise = waitForMessage(goodWs);
@@ -259,7 +447,7 @@ describe('OverlayBridgeServer', () => {
   it('streams binary RGBA frames and forwards visibility, resize, and input events', async () => {
     const { server, info } = await createTestBridge();
 
-    const ws = new WebSocket(`ws://${info.host}:${info.port}/?token=${info.token}`);
+    const ws = new TestWebSocketClient(`ws://${info.host}:${info.port}/?token=${info.token}`);
     ws.binaryType = 'arraybuffer';
     sockets.push(ws);
 
@@ -342,7 +530,7 @@ describe('OverlayBridgeServer', () => {
   it('enforces Context Guard: live reload always, mod actions staged in-world and flushed on homescreen', async () => {
     const { server, info } = await createTestBridge();
 
-    const ws = new WebSocket(`ws://${info.host}:${info.port}/?token=${info.token}`);
+    const ws = new TestWebSocketClient(`ws://${info.host}:${info.port}/?token=${info.token}`);
     sockets.push(ws);
     const authPromise = waitForMessage(ws);
     await waitForOpen(ws);
@@ -398,7 +586,7 @@ describe('OverlayBridgeServer', () => {
   it('syncs pauseOnOpen config, overlay:close command, targetPaths, and hotswap results', async () => {
     const { server, info } = await createTestBridge();
 
-    const ws = new WebSocket(`ws://${info.host}:${info.port}/?token=${info.token}`);
+    const ws = new TestWebSocketClient(`ws://${info.host}:${info.port}/?token=${info.token}`);
     sockets.push(ws);
     const authPromise = waitForMessage(ws);
     await waitForOpen(ws);
