@@ -5,6 +5,23 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [2.13.1] - 2026-12-07
+
+### Fixed
+- **Perbaikan Dropdown Template Layout (`Snap Layouts`) Tidak Muncul (`src/desktop/renderer/src/overlay/OverlayApp.tsx`, `src/desktop/renderer/src/components/CustomSelect.tsx`)**:
+  - Menghapus `overflow-hidden` dari `<header>` overlay dan memindahkan backdrop beserta popover **Snap Layouts** ke `createPortal(..., document.body)` dengan penempatan dinamis ter-clamp terhadap viewport agar tidak pernah terpotong oleh header 44px maupun `backdrop-blur`.
+  - Menambahkan atribut `data-custom-select-menu="true"` pada portal `CustomSelect` dan mengecualikannya dari detektor *outside-click* Snap Layouts sehingga pemilihan panel tiap slot (`Slot 1`, `Slot 2`, dst.) berfungsi stabil tanpa menutup popover.
+- **Kompatibilitas Pengujian WebSocket pada Node.js 20.x (`tests/overlayBridge.test.ts`)**:
+  - Mengganti ketergantungan global `WebSocket` (Node 22+) dengan klien RFC 6455 zero-dependency (`TestWebSocketClient`) berbasis `node:http` & `node:crypto` sehingga seluruh 361 pengujian lulus 100% pada Node `20.x` dan `22.x` di Windows maupun Linux.
+
+### Changed
+- **Pemisahan Dokumentasi `README.md` (`main` Pengguna vs `dev` Developer)**:
+  - Memulihkan struktur asli `README.md` di branch `main` (banner, logo dark/light, preview Desktop & TUI) dengan penyesuaian terarah untuk `v2.13.1`, In-Game Overlay, `361` tes, dan lisensi GNU GPL v3.0+ (`Hafast2008`).
+  - Menyusun `README.md` khusus Developer & Arsitektur Sistem di branch `dev` untuk panduan kontributor dan pemetaan seluruh subsistem internal LoadModer.
+- **Peningkatan SemVer (`2.13.1`)**: Menyelaraskan versi ke `2.13.1` pada `package.json`, `package-lock.json`, `src/constants.ts`, UI fallback, seluruh `docs/*.md`, dan landing page `gh-pages`.
+
+---
+
 ## [2.13.0] - 2026-12-07
 
 ### Added
