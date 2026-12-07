@@ -1,11 +1,16 @@
-name: Build LoadModer Companion Mod
+name: Build & Publish LoadModer Companion Mod
 
 on:
   push:
     branches: [mc-mod]
+    tags:
+      - 'mod-v*'
   pull_request:
     branches: [mc-mod]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-and-test:
@@ -14,25 +19,131 @@ jobs:
       - name: Checkout mc-mod
         uses: actions/checkout@v4
 
-      - name: Setup JDK 25
+      - name: Setup JDK 21 (for NeoForge/Forge 1.20.1-1.21.4 ModDevGradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup JDK 25 (primary toolchain)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
 
-      - name: Setup Gradle 9.1
+      - name: Setup Gradle 9.9.3
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.1.0'
+          gradle-version: '9.9.3'
 
-      - name: Run unit tests across Stonecutter targets
+      - name: Run unit tests across all 8 multi-loader targets
         run: gradle chiseledTest --stacktrace
 
-      - name: Build jars across Minecraft 1.20.1 - 26.3
+      - name: Build JARs across Fabric, NeoForge & Forge (MC 1.20.1 - 26.3)
         run: gradle chiseledBuild --stacktrace
 
-      - name: Upload built mod artifacts
+      - name: Package per-target ZIP bundles and generate companion-manifest.json
+        env:
+          REPO_SLUG: ${{ github.repository }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import re
+          import shutil
+          import zipfile
+          from datetime import datetime, timezone
+
+          out_dir = pathlib.Path("dist-companion")
+          out_dir.mkdir(parents=True, exist_ok=True)
+
+          repo = os.environ["REPO_SLUG"]
+          tag = os.environ["RELEASE_TAG"]
+          pattern = re.compile(
+              r"^loadmoder-companion-([0-9]+\.[0-9]+\.[0-9]+)-(fabric|neoforge|forge)\+mc([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.jar$"
+          )
+
+          artifacts = []
+          for jar_path in sorted(pathlib.Path("versions").glob("*/build/libs/loadmoder-companion-*.jar")):
+              name = jar_path.name
+              if "-sources" in name or "-dev" in name:
+                  continue
+              m = pattern.match(name)
+              if not m:
+                  continue
+
+              mod_ver, loader, mc_ver = m.group(1), m.group(2), m.group(3)
+              dest_jar = out_dir / name
+              shutil.copy2(jar_path, dest_jar)
+
+              sha256 = hashlib.sha256(dest_jar.read_bytes()).hexdigest()
+              zip_name = f"LoadModer-Companion-{loader}-mc{mc_ver}.zip"
+              zip_path = out_dir / zip_name
+
+              loader_label = "Fabric / Quilt" if loader == "fabric" else ("NeoForge" if loader == "neoforge" else "Forge")
+              guide = "\r\n".join([
+                  f"LoadModer Companion Mod — Paket In-Game Overlay (v{mod_ver})",
+                  f"Target: {loader_label} • MC {mc_ver}",
+                  "",
+                  "CARA PEMASANGAN MANUAL:",
+                  f'1. Ekstrak berkas "{name}" dari dalam arsip .zip ini.',
+                  '2. Salin berkas .jar tersebut ke folder "mods/" instance Minecraft Anda.',
+                  "3. Jalankan LoadModer Desktop (boleh diminimalkan ke System Tray).",
+                  "4. Buka Minecraft lalu tekan Shift + Tab (atau keybind kustom Anda) untuk membuka Overlay.",
+                  "",
+                  "PENGATURAN IN-GAME:",
+                  "- Fabric/Quilt: Sodium Video Settings -> LoadModer, Mod Menu, atau Options -> LoadModer...",
+                  "- NeoForge/Forge: Mods -> LoadModer Companion -> Config, atau Options -> LoadModer...",
+                  "",
+              ])
+
+              with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+                  zf.write(dest_jar, arcname=name)
+                  zf.writestr("CARA-PASANG-OVERLAY.txt", guide)
+
+              base_url = f"https://github.com/{repo}/releases/download/{tag}"
+              artifacts.append({
+                  "id": f"{loader}-{mc_ver}",
+                  "loader": loader,
+                  "mcVersion": mc_ver,
+                  "modVersion": mod_ver,
+                  "fileName": name,
+                  "zipFileName": zip_name,
+                  "sha256": sha256,
+                  "downloadUrl": f"{base_url}/{name}",
+                  "zipDownloadUrl": f"{base_url}/{zip_name}",
+              })
+
+          assert len(artifacts) == 8, f"Expected 8 multi-loader artifacts, found {len(artifacts)}"
+
+          manifest = {
+              "schemaVersion": 1,
+              "generatedAt": datetime.now(timezone.utc).isoformat(),
+              "releaseTag": tag,
+              "artifacts": artifacts,
+          }
+          (out_dir / "companion-manifest.json").write_text(
+              json.dumps(manifest, indent=2) + "\n", encoding="utf-8"
+          )
+
+          checksum_lines = [f"{a['sha256']}  {a['fileName']}" for a in artifacts]
+          (out_dir / "SHA256SUMS.txt").write_text("\n".join(checksum_lines) + "\n", encoding="utf-8")
+          print(f"Packaged {len(artifacts)} companion artifacts + manifest cleanly.")
+          PY
+
+      - name: Upload built multi-loader artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: loadmoder-companion-jars
-          path: versions/*/build/libs/*.jar
+          name: loadmoder-companion-multiloader
+          path: dist-companion/*
+
+      - name: Publish GitHub Release on mod-v* tag
+        if: startsWith(github.ref, 'refs/tags/mod-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: LoadModer Companion Mod ${{ github.ref_name }}
+          generate_release_notes: true
+          files: dist-companion/*

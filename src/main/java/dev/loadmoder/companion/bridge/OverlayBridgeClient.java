@@ -25,7 +25,25 @@ public final class OverlayBridgeClient implements WebSocket.Listener {
     public interface BridgeEventHandler {
         void onRgbaFrame(OverlayProtocol.RgbaFrame frame);
         void onAssetReloadRequested(String assetType);
-        void onHotswapApplyRequested(String actionId, String action, String target, boolean enable);
+        void onHotswapApplyRequested(
+            String actionId,
+            String action,
+            String target,
+            java.util.List<String> targetPaths,
+            String oldTargetPath,
+            boolean enable
+        );
+        void onOverlayConfigUpdated(
+            boolean pauseOnOpen,
+            dev.loadmoder.companion.config.OverlayClientConfig.OverlayKeybind keybind
+        );
+        default void onHudConfigUpdated(
+            dev.loadmoder.companion.config.OverlayClientConfig.HudPinConfig hudConfig
+        ) {}
+        void onOverlayCloseRequested();
+        void onMinecraftRelaunchRequested();
+        default void onBridgeAuthenticated() {}
+        default void onBridgeDisconnected() {}
     }
 
     private final String mcVersion;
@@ -35,6 +53,7 @@ public final class OverlayBridgeClient implements WebSocket.Listener {
     private final ScheduledExecutorService scheduler;
     private final AtomicReference<WebSocket> activeSocket = new AtomicReference<>();
     private final AtomicBoolean connecting = new AtomicBoolean(false);
+    private final AtomicBoolean authenticated = new AtomicBoolean(false);
     private final AtomicBoolean stopped = new AtomicBoolean(false);
 
     private final ByteArrayOutputStream binaryAccumulator = new ByteArrayOutputStream();
@@ -58,9 +77,25 @@ public final class OverlayBridgeClient implements WebSocket.Listener {
         scheduler.scheduleWithFixedDelay(this::ensureConnected, 0, 3, TimeUnit.SECONDS);
     }
 
+    public void triggerReconnectNow() {
+        WebSocket old = activeSocket.getAndSet(null);
+        authenticated.set(false);
+        if (old != null) {
+            try {
+                old.sendClose(WebSocket.NORMAL_CLOSURE, "reconnect");
+            } catch (Exception ignored) {
+            }
+        }
+        scheduler.execute(this::ensureConnected);
+    }
+
     public boolean isConnected() {
         WebSocket ws = activeSocket.get();
         return ws != null && !ws.isOutputClosed() && !ws.isInputClosed();
+    }
+
+    public boolean isAuthenticated() {
+        return isConnected() && authenticated.get();
     }
 
     public void sendText(String json) {
@@ -72,6 +107,7 @@ public final class OverlayBridgeClient implements WebSocket.Listener {
 
     public void shutdown() {
         stopped.set(true);
+        authenticated.set(false);
         WebSocket ws = activeSocket.getAndSet(null);
         if (ws != null) {
             try {
@@ -149,13 +185,19 @@ public final class OverlayBridgeClient implements WebSocket.Listener {
 
     @Override
     public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
-        activeSocket.compareAndSet(webSocket, null);
+        if (activeSocket.compareAndSet(webSocket, null)) {
+            authenticated.set(false);
+            handler.onBridgeDisconnected();
+        }
         return CompletableFuture.completedFuture(null);
     }
 
     @Override
     public void onError(WebSocket webSocket, Throwable error) {
-        activeSocket.compareAndSet(webSocket, null);
+        if (activeSocket.compareAndSet(webSocket, null)) {
+            authenticated.set(false);
+            handler.onBridgeDisconnected();
+        }
     }
 
     private void handleControlMessage(String rawJson) {
@@ -163,6 +205,34 @@ public final class OverlayBridgeClient implements WebSocket.Listener {
             JsonObject msg = OverlayProtocol.parseJsonObject(rawJson);
             String type = msg.has("type") ? msg.get("type").getAsString() : "";
             switch (type) {
+                case "auth:ok" -> {
+                    authenticated.set(true);
+                    if (msg.has("pauseOnOpen") || msg.has("keybind")) {
+                        boolean pause = msg.has("pauseOnOpen")
+                            ? msg.get("pauseOnOpen").getAsBoolean()
+                            : dev.loadmoder.companion.config.OverlayClientConfig.getInstance().isPauseOnOpen();
+                        handler.onOverlayConfigUpdated(pause, parseKeybind(msg));
+                    }
+                    dev.loadmoder.companion.config.OverlayClientConfig.HudPinConfig parsedHud = parseHudConfig(msg);
+                    if (parsedHud != null) {
+                        handler.onHudConfigUpdated(parsedHud);
+                    }
+                    handler.onBridgeAuthenticated();
+                }
+                case "overlay:config" -> {
+                    boolean pause = msg.has("pauseOnOpen")
+                        ? msg.get("pauseOnOpen").getAsBoolean()
+                        : dev.loadmoder.companion.config.OverlayClientConfig.getInstance().isPauseOnOpen();
+                    handler.onOverlayConfigUpdated(pause, parseKeybind(msg));
+                }
+                case "overlay:hud-config" -> {
+                    dev.loadmoder.companion.config.OverlayClientConfig.HudPinConfig parsedHud = parseHudConfig(msg);
+                    if (parsedHud != null) {
+                        handler.onHudConfigUpdated(parsedHud);
+                    }
+                }
+                case "overlay:close" -> handler.onOverlayCloseRequested();
+                case "minecraft:relaunch" -> handler.onMinecraftRelaunchRequested();
                 case "assets:reload" -> {
                     String assetType = msg.has("assetType") ? msg.get("assetType").getAsString() : "all";
                     handler.onAssetReloadRequested(assetType);
@@ -174,7 +244,18 @@ public final class OverlayBridgeClient implements WebSocket.Listener {
                         String action = actionObj.has("action") ? actionObj.get("action").getAsString() : "";
                         String target = actionObj.has("target") ? actionObj.get("target").getAsString() : "";
                         boolean enable = !actionObj.has("enable") || actionObj.get("enable").getAsBoolean();
-                        handler.onHotswapApplyRequested(id, action, target, enable);
+                        String oldTargetPath = actionObj.has("oldTargetPath") && actionObj.get("oldTargetPath").isJsonPrimitive()
+                            ? actionObj.get("oldTargetPath").getAsString()
+                            : null;
+                        java.util.List<String> targetPaths = new java.util.ArrayList<>();
+                        if (actionObj.has("targetPaths") && actionObj.get("targetPaths").isJsonArray()) {
+                            for (com.google.gson.JsonElement el : actionObj.getAsJsonArray("targetPaths")) {
+                                if (el.isJsonPrimitive()) {
+                                    targetPaths.add(el.getAsString());
+                                }
+                            }
+                        }
+                        handler.onHotswapApplyRequested(id, action, target, targetPaths, oldTargetPath, enable);
                     }
                 }
                 case "auth:error" -> {
@@ -187,5 +268,37 @@ public final class OverlayBridgeClient implements WebSocket.Listener {
         } catch (Exception ex) {
             LOGGER.warn("Failed to process overlay control message: {}", ex.getMessage());
         }
+    }
+
+    private static dev.loadmoder.companion.config.OverlayClientConfig.OverlayKeybind parseKeybind(JsonObject msg) {
+        if (!msg.has("keybind") || !msg.get("keybind").isJsonObject()) {
+            return null;
+        }
+        JsonObject kb = msg.getAsJsonObject("keybind");
+        String key = kb.has("key") ? kb.get("key").getAsString() : "Tab";
+        boolean shift = kb.has("shift") && kb.get("shift").getAsBoolean();
+        boolean ctrl = kb.has("ctrl") && kb.get("ctrl").getAsBoolean();
+        boolean alt = kb.has("alt") && kb.get("alt").getAsBoolean();
+        return new dev.loadmoder.companion.config.OverlayClientConfig.OverlayKeybind(key, shift, ctrl, alt);
+    }
+
+    private static dev.loadmoder.companion.config.OverlayClientConfig.HudPinConfig parseHudConfig(JsonObject msg) {
+        if (!msg.has("hudConfig") || !msg.get("hudConfig").isJsonObject()) {
+            return null;
+        }
+        JsonObject hc = msg.getAsJsonObject("hudConfig");
+        return new dev.loadmoder.companion.config.OverlayClientConfig.HudPinConfig(
+            hc.has("pinned") && hc.get("pinned").getAsBoolean(),
+            dev.loadmoder.companion.config.OverlayClientConfig.HudPinConfig.normalizePosition(
+                hc.has("position") ? hc.get("position").getAsString() : "top-left"
+            ),
+            !hc.has("compact") || hc.get("compact").getAsBoolean(),
+            !hc.has("showFps") || hc.get("showFps").getAsBoolean(),
+            !hc.has("showCoords") || hc.get("showCoords").getAsBoolean(),
+            !hc.has("showBiome") || hc.get("showBiome").getAsBoolean(),
+            !hc.has("showMemory") || hc.get("showMemory").getAsBoolean(),
+            !hc.has("showClock") || hc.get("showClock").getAsBoolean(),
+            !hc.has("showPing") || hc.get("showPing").getAsBoolean()
+        );
     }
 }

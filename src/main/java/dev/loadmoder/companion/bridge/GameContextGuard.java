@@ -21,7 +21,22 @@ public final class GameContextGuard {
         STAGED_FOR_HOMESCREEN
     }
 
-    public record PendingModAction(String id, String action, String target, boolean enable) {}
+    public record PendingModAction(
+        String id,
+        String action,
+        String target,
+        List<String> targetPaths,
+        String oldTargetPath,
+        boolean enable
+    ) {
+        public PendingModAction(String id, String action, String target, List<String> targetPaths, boolean enable) {
+            this(id, action, target, targetPaths, null, enable);
+        }
+
+        public PendingModAction(String id, String action, String target, boolean enable) {
+            this(id, action, target, List.of(), null, enable);
+        }
+    }
 
     private ContextMode mode = ContextMode.HOMESCREEN;
     private final List<PendingModAction> stagedQueue = new ArrayList<>();

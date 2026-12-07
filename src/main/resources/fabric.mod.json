@@ -3,13 +3,18 @@
   "id": "${mod_id}",
   "version": "${version}",
   "name": "LoadModer Companion",
-  "description": "Fullscreen-safe LoadModer in-game overlay and context-guarded live reload bridge.",
-  "authors": ["LoadModer Contributors"],
+  "description": "Fullscreen-safe LoadModer in-game overlay, pinned telemetry HUD, live shader/resource reload, and context-guarded mod hot-swap bridge.",
+  "authors": [
+    "Hafast2008 (Hafiz Noval Rianto)",
+    "LoadModer Community Contributors"
+  ],
   "contact": {
-    "homepage": "https://github.com/hapis123/LoadModer",
-    "sources": "https://github.com/hapis123/LoadModer/tree/mc-mod"
+    "homepage": "https://github.com/2Hafast8/LoadModer",
+    "sources": "https://github.com/2Hafast8/LoadModer",
+    "issues": "https://github.com/2Hafast8/LoadModer/issues"
   },
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
+  "icon": "assets/loadmoder_companion/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": [
@@ -17,13 +22,19 @@
     ],
     "preLaunch": [
       "dev.loadmoder.companion.hotswap.PreLaunchHook"
+    ],
+    "modmenu": [
+      "dev.loadmoder.companion.compat.ModMenuCompat"
+    ],
+    "sodium:config_api_user": [
+      "dev.loadmoder.companion.compat.SodiumConfigCompat"
     ]
   },
   "mixins": [
     "loadmoder-companion.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=${loader_version}",
+    "fabricloader": ">=0.16.0",
     "minecraft": ">=1.20.1",
     "java": ">=${java_release}"
   }

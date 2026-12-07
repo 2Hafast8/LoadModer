@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[2,)"
+license="GPL-3.0-or-later"
+issueTrackerURL="https://github.com/2Hafast8/LoadModer/issues"
+
+[[mods]]
+modId="loadmoder_companion"
+version="${version}"
+displayName="LoadModer Companion"
+displayURL="https://github.com/2Hafast8/LoadModer"
+logoFile="assets/loadmoder_companion/icon.png"
+credits="Hafast2008 (Hafiz Noval Rianto) & LoadModer Community Contributors"
+authors="Hafast2008 (Hafiz Noval Rianto)"
+description='''
+Fullscreen-safe LoadModer in-game overlay, pinned telemetry HUD, live shader/resource reload, Sodium/Embeddium/Iris/Oculus compatibility, and automatic relaunch bridge.
+'''
+
+[[mixins]]
+config="loadmoder-companion.mixins.json"
+
+[[dependencies.loadmoder_companion]]
+modId="minecraft"
+type="required"
+versionRange="[1.21,)"
+ordering="NONE"
+side="CLIENT"

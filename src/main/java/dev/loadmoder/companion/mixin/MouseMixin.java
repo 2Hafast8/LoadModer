@@ -1,80 +1,232 @@
 package dev.loadmoder.companion.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.loadmoder.companion.LoadModerCompanionMod;
 import dev.loadmoder.companion.bridge.OverlayProtocol;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.Mouse;
-import org.lwjgl.glfw.GLFW;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.MouseHandler;
+//? if >=26.1 {
+import net.minecraft.client.input.MouseButtonInfo;
+//?}
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(Mouse.class)
+@Mixin(MouseHandler.class)
 public abstract class MouseMixin {
+    /** 4ms (~250 Hz) coalescing prevents 1000-8000 Hz gaming mice from flooding the WebSocket queue. */
+    @Unique
+    private static final long LOADMODER_MIN_MOVE_INTERVAL_NANOS = 4_000_000L;
+
     @Shadow
     @Final
-    private MinecraftClient client;
+    private Minecraft minecraft;
 
     @Shadow
-    private double x;
+    private double xpos;
 
     @Shadow
-    private double y;
+    private double ypos;
 
-    @Inject(method = "onCursorPos", at = @At("HEAD"), cancellable = true)
-    private void loadmoder$onCursorPos(long window, double xpos, double ypos, CallbackInfo ci) {
+    @Unique
+    private long loadmoder$lastMoveSentNanos = 0L;
+
+    @Unique
+    private boolean loadmoder$hasPendingMove = false;
+
+    @Unique
+    private double loadmoder$pendingMoveX = 0.0;
+
+    @Unique
+    private double loadmoder$pendingMoveY = 0.0;
+
+    @Unique
+    private long loadmoder$lastClickTimeNanos = 0L;
+
+    @Unique
+    private int loadmoder$lastClickButton = -1;
+
+    @Unique
+    private double loadmoder$lastClickX = 0.0;
+
+    @Unique
+    private double loadmoder$lastClickY = 0.0;
+
+    @Unique
+    private int loadmoder$clickCount = 1;
+
+    //? if >=26.1 {
+    @Inject(method = "onMove", at = @At("HEAD"), cancellable = true)
+    private void loadmoder$onMove(long window, double x, double y, double dx, double dy, CallbackInfo ci) {
         LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
         if (mod == null || !mod.isOverlayVisible() || mod.getBridgeClient() == null) {
             return;
         }
-        this.x = xpos;
-        this.y = ypos;
-        int sx = toScaledX(xpos);
-        int sy = toScaledY(ypos);
-        mod.getBridgeClient().sendText(OverlayProtocol.buildMouseMoveMessage(sx, sy));
+        this.xpos = x;
+        this.ypos = y;
+        loadmoder$dispatchCoalescedMove(mod, x, y);
         ci.cancel();
     }
 
-    @Inject(method = "onMouseButton", at = @At("HEAD"), cancellable = true)
-    private void loadmoder$onMouseButton(long window, int button, int action, int mods, CallbackInfo ci) {
+    @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
+    private void loadmoder$onButton(long window, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
         LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
         if (mod == null || !mod.isOverlayVisible() || mod.getBridgeClient() == null) {
             return;
         }
-        boolean down = action == GLFW.GLFW_PRESS;
-        String btn = switch (button) {
-            case GLFW.GLFW_MOUSE_BUTTON_RIGHT -> "right";
-            case GLFW.GLFW_MOUSE_BUTTON_MIDDLE -> "middle";
-            default -> "left";
-        };
+        loadmoder$flushPendingMove(mod);
+        boolean down = action == InputConstants.PRESS;
+        int rawBtn = buttonInfo.button();
+        int clicks = loadmoder$resolveClickCount(down, rawBtn, this.xpos, this.ypos);
+        String btn = mapButton(rawBtn);
         mod.getBridgeClient().sendText(
-            OverlayProtocol.buildMouseButtonMessage(down, toScaledX(this.x), toScaledY(this.y), btn, 1)
+            OverlayProtocol.buildMouseButtonMessage(
+                down,
+                (int) Math.round(this.xpos),
+                (int) Math.round(this.ypos),
+                normX(this.xpos),
+                normY(this.ypos),
+                btn,
+                clicks
+            )
+        );
+        ci.cancel();
+    }
+    //?} else {
+    /*@Inject(method = "onMove", at = @At("HEAD"), cancellable = true)
+    private void loadmoder$onMove(long window, double x, double y, CallbackInfo ci) {
+        LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
+        if (mod == null || !mod.isOverlayVisible() || mod.getBridgeClient() == null) {
+            return;
+        }
+        this.xpos = x;
+        this.ypos = y;
+        loadmoder$dispatchCoalescedMove(mod, x, y);
+        ci.cancel();
+    }
+
+    @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
+    private void loadmoder$onPress(long window, int button, int action, int mods, CallbackInfo ci) {
+        LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
+        if (mod == null || !mod.isOverlayVisible() || mod.getBridgeClient() == null) {
+            return;
+        }
+        loadmoder$flushPendingMove(mod);
+        boolean down = action == InputConstants.PRESS;
+        int clicks = loadmoder$resolveClickCount(down, button, this.xpos, this.ypos);
+        String btn = mapButton(button);
+        mod.getBridgeClient().sendText(
+            OverlayProtocol.buildMouseButtonMessage(
+                down,
+                (int) Math.round(this.xpos),
+                (int) Math.round(this.ypos),
+                normX(this.xpos),
+                normY(this.ypos),
+                btn,
+                clicks
+            )
+        );
+        ci.cancel();
+    }*/
+    //?}
+
+    @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
+    private void loadmoder$onScroll(long window, double horizontal, double vertical, CallbackInfo ci) {
+        LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
+        if (mod == null || !mod.isOverlayVisible() || mod.getBridgeClient() == null) {
+            return;
+        }
+        loadmoder$flushPendingMove(mod);
+        mod.getBridgeClient().sendText(
+            OverlayProtocol.buildMouseWheelMessage(
+                (int) Math.round(this.xpos),
+                (int) Math.round(this.ypos),
+                normX(this.xpos),
+                normY(this.ypos),
+                horizontal,
+                vertical
+            )
         );
         ci.cancel();
     }
 
-    @Inject(method = "onMouseScroll", at = @At("HEAD"), cancellable = true)
-    private void loadmoder$onMouseScroll(long window, double horizontal, double vertical, CallbackInfo ci) {
-        LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
-        if (mod == null || !mod.isOverlayVisible() || mod.getBridgeClient() == null) {
+    @Unique
+    private void loadmoder$dispatchCoalescedMove(LoadModerCompanionMod mod, double x, double y) {
+        long now = System.nanoTime();
+        if (now - this.loadmoder$lastMoveSentNanos >= LOADMODER_MIN_MOVE_INTERVAL_NANOS) {
+            this.loadmoder$lastMoveSentNanos = now;
+            this.loadmoder$hasPendingMove = false;
+            mod.getBridgeClient().sendText(
+                OverlayProtocol.buildMouseMoveMessage((int) Math.round(x), (int) Math.round(y), normX(x), normY(y))
+            );
+        } else {
+            this.loadmoder$pendingMoveX = x;
+            this.loadmoder$pendingMoveY = y;
+            this.loadmoder$hasPendingMove = true;
+        }
+    }
+
+    @Unique
+    private void loadmoder$flushPendingMove(LoadModerCompanionMod mod) {
+        if (!this.loadmoder$hasPendingMove) {
             return;
         }
+        this.loadmoder$hasPendingMove = false;
+        this.loadmoder$lastMoveSentNanos = System.nanoTime();
+        double x = this.loadmoder$pendingMoveX;
+        double y = this.loadmoder$pendingMoveY;
         mod.getBridgeClient().sendText(
-            OverlayProtocol.buildMouseWheelMessage(toScaledX(this.x), toScaledY(this.y), horizontal, vertical)
+            OverlayProtocol.buildMouseMoveMessage((int) Math.round(x), (int) Math.round(y), normX(x), normY(y))
         );
-        ci.cancel();
     }
 
-    private int toScaledX(double rawX) {
-        double scale = client.getWindow().getScaleFactor();
-        return (int) Math.round(rawX / Math.max(1.0, scale));
+    @Unique
+    private int loadmoder$resolveClickCount(boolean down, int button, double x, double y) {
+        if (!down) {
+            return Math.max(1, this.loadmoder$clickCount);
+        }
+        long now = System.nanoTime();
+        boolean withinTime = (now - this.loadmoder$lastClickTimeNanos) <= 400_000_000L;
+        boolean sameButton = button == this.loadmoder$lastClickButton;
+        double dx = x - this.loadmoder$lastClickX;
+        double dy = y - this.loadmoder$lastClickY;
+        boolean withinDist = (dx * dx + dy * dy) <= 36.0;
+        if (withinTime && sameButton && withinDist) {
+            this.loadmoder$clickCount = Math.min(3, this.loadmoder$clickCount + 1);
+        } else {
+            this.loadmoder$clickCount = 1;
+        }
+        this.loadmoder$lastClickTimeNanos = now;
+        this.loadmoder$lastClickButton = button;
+        this.loadmoder$lastClickX = x;
+        this.loadmoder$lastClickY = y;
+        return this.loadmoder$clickCount;
     }
 
-    private int toScaledY(double rawY) {
-        double scale = client.getWindow().getScaleFactor();
-        return (int) Math.round(rawY / Math.max(1.0, scale));
+    @Unique
+    private static String mapButton(int button) {
+        if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
+            return "right";
+        }
+        if (button == InputConstants.MOUSE_BUTTON_MIDDLE) {
+            return "middle";
+        }
+        return "left";
+    }
+
+    @Unique
+    private double normX(double rawX) {
+        int screenW = Math.max(1, minecraft.getWindow().getScreenWidth());
+        return Math.max(0.0, Math.min(1.0, rawX / (double) screenW));
+    }
+
+    @Unique
+    private double normY(double rawY) {
+        int screenH = Math.max(1, minecraft.getWindow().getScreenHeight());
+        return Math.max(0.0, Math.min(1.0, rawY / (double) screenH));
     }
 }

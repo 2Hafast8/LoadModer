@@ -1,5 +1,6 @@
 package dev.loadmoder.companion.hotswap;
 
+//? if fabric {
 import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,3 +26,12 @@ public final class PreLaunchHook implements PreLaunchEntrypoint {
         return INITIALIZED.get();
     }
 }
+//?} else {
+/*public final class PreLaunchHook {
+    private PreLaunchHook() {}
+
+    public static boolean isInitialized() {
+        return false;
+    }
+}*/
+//?}

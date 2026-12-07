@@ -1,10 +1,14 @@
 package dev.loadmoder.companion.mixin;
 
 import dev.loadmoder.companion.LoadModerCompanionMod;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.Minecraft;
+//? if >=26.1 {
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.state.GameRenderState;
+//?} else {
+/*import net.minecraft.client.gui.GuiGraphics;*/
+//?}
+import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -16,17 +20,63 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GameRendererMixin {
     @Shadow
     @Final
-    MinecraftClient client;
+    private Minecraft minecraft;
 
-    @Inject(method = "render", at = @At("TAIL"))
-    private void loadmoder$renderOverlay(CallbackInfo ci) {
+    //? if >=26.1 {
+    @Shadow
+    @Final
+    private GameRenderState gameRenderState;
+
+    @Inject(method = "extract", at = @At("TAIL"))
+    private void loadmoder$extractOverlay(CallbackInfo ci) {
         LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
-        if (mod == null || !mod.isOverlayVisible() || client == null) {
+        if (mod == null || minecraft == null) {
             return;
         }
-        VertexConsumerProvider.Immediate consumers = client.getBufferBuilders().getEntityVertexConsumers();
-        DrawContext drawContext = new DrawContext(client, consumers);
-        mod.getRenderer().render(client, drawContext);
-        drawContext.draw();
+        boolean showOverlay = mod.isOverlayVisible();
+        boolean showPinnedHud = !showOverlay
+            && !gameRenderState.guiRenderState.isHudHidden
+            && mod.shouldRenderPinnedHud(minecraft);
+        if (!showOverlay && !showPinnedHud) {
+            return;
+        }
+        GuiGraphicsExtractor graphics = new GuiGraphicsExtractor(minecraft, gameRenderState.guiRenderState, 0, 0);
+        graphics.nextStratum();
+        if (showOverlay) {
+            mod.getRenderer().render(minecraft, graphics);
+        } else {
+            mod.getRenderer().renderPinnedHud(
+                minecraft,
+                graphics,
+                mod.getLatestTelemetry(),
+                dev.loadmoder.companion.config.OverlayClientConfig.getInstance().getHudConfig()
+            );
+        }
     }
+    //?} else {
+    /*@Inject(method = "render", at = @At("TAIL"))
+    private void loadmoder$renderOverlay(CallbackInfo ci) {
+        LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
+        if (mod == null || minecraft == null) {
+            return;
+        }
+        boolean showOverlay = mod.isOverlayVisible();
+        boolean showPinnedHud = !showOverlay && mod.shouldRenderPinnedHud(minecraft);
+        if (!showOverlay && !showPinnedHud) {
+            return;
+        }
+        GuiGraphics graphics = new GuiGraphics(minecraft, minecraft.renderBuffers().bufferSource());
+        if (showOverlay) {
+            mod.getRenderer().render(minecraft, graphics);
+        } else {
+            mod.getRenderer().renderPinnedHud(
+                minecraft,
+                graphics,
+                mod.getLatestTelemetry(),
+                dev.loadmoder.companion.config.OverlayClientConfig.getInstance().getHudConfig()
+            );
+        }
+        graphics.flush();
+    }*/
+    //?}
 }

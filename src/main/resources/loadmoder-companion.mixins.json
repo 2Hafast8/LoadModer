@@ -6,7 +6,10 @@
   "client": [
     "GameRendererMixin",
     "MouseMixin",
-    "KeyboardMixin"
+    "KeyboardMixin",
+    "OptionsAccessor",
+    "KeyMappingBypassMixin",
+    "OptionsScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

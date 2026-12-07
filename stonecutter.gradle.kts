@@ -1,16 +1,19 @@
 plugins {
     id("dev.kikugie.stonecutter")
-    id("fabric-loom") version "1.17-SNAPSHOT" apply false
+    id("net.fabricmc.fabric-loom") version "1.19.7" apply false
+    id("net.fabricmc.fabric-loom-remap") version "1.19.7" apply false
+    id("net.neoforged.moddev") version "2.0.149" apply false
+    id("net.neoforged.moddev.legacyforge") version "2.0.149" apply false
 }
 
-stonecutter active "26.3"
+stonecutter active "26.3-fabric"
 
-stonecutter registerChiseled tasks.register("chiseledBuild", stonecutter.chiseled) {
+tasks.register("chiseledBuild") {
     group = "project"
-    ofTask("build")
+    dependsOn(stonecutter.tasks.names("build").map { it.values })
 }
 
-stonecutter registerChiseled tasks.register("chiseledTest", stonecutter.chiseled) {
+tasks.register("chiseledTest") {
     group = "verification"
-    ofTask("test")
+    dependsOn(stonecutter.tasks.names("test").map { it.values })
 }
