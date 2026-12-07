@@ -1,7 +1,40 @@
 # Changelog
 
-Semua perubahan penting pada proyek **LoadModer** dicatat dalam dokumen ini.
+Semua perubahan penting pada proyek **LoadModer** dan **LoadModer Companion** dicatat dalam dokumen ini.
 Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/) dan mematuhi [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [2.13.0] - 2026-12-07
+
+### Added
+- **Fullscreen In-Game Overlay (`Shift+Tab`) (`src/desktop/overlay/`, `src/desktop/renderer/src/overlay/`)**:
+  - Menambahkan engine *Off-Screen Rendering (OSR)* berbasis Electron (`offscreenWindow.ts`) dan WebSocket Bridge lokal (`bridgeServer.ts`, `protocol.ts`) untuk merender UI LoadModer ke frame buffer Companion Mod langsung di atas mode Fullscreen Minecraft tanpa Alt+Tab.
+  - Mendukung Multi-Panel Frosted Dark Glass Workspace (`OverlayApp.tsx`, `OverlayWindowFrame.tsx`) dengan Snap Layout presets (`50/50`, `2x2`, `Freeform`) dan engine tata letak persisten (`layoutEngine.ts`).
+  - Penyesuaian responsivitas container-query (`@container panel` di `index.css`) agar kartu, toolbar, dan kontrol tetap rapi pada panel ukuran kecil maupun besar tanpa teks atau tombol saling tumpang tindih.
+- **LoadModer Companion Mod Multi-Loader (8 Target Stonecutter — `mc-mod`)**:
+  - Rilis perdana **LoadModer Companion (`v0.1.0`)** untuk **Fabric**, **Forge**, dan **NeoForge** pada **Minecraft 1.20.1, 1.21.1, 1.21.4, dan 26.3** lengkap dengan `OverlayRenderer`, kompatibilitas Sodium/Iris/Embeddium/Oculus, dan `companionModService.ts` untuk instalasi 1-klik dari installer Desktop.
+  - Menambahkan layar konfigurasi in-game 4-tab (`LoadModerConfigScreen.java`) dilengkapi logo resmi, kontrol Pinned HUD, pengaturan antrean frame & skala, serta tab Tentang & Kredit (`Hafast2008`).
+- **Pinned In-Game HUD dengan Sinkronisasi 2-Arah**:
+  - Menampilkan metrik telemetri ringkas (FPS, XYZ, Biome, RAM JVM, Clock, Ping) di sudut layar pilihan saat overlay ditutup (*auto-hide* saat `F1`/`F3`), tersinkronisasi dua arah antara Desktop Overlay dan layar konfigurasi mod.
+- **True Hot-Swap (3B / JBR DCEVM) & Auto-Relaunch Queue (3A)**:
+  - Menambahkan `jbrRuntimeManager.ts`, `relaunchManager.ts`, dan `GameContextGuard` sehingga perubahan mod di Homescreen mendukung Hot-Swap langsung (opsional dengan JetBrains Runtime DCEVM) dan perubahan di dalam World otomatis diantrekan dengan dukungan 1-klik **Relaunch MC**.
+- **System Tray, Panduan Lengkap Overlay & First-Run Full Tour Overlay (EN / ID)**:
+  - Menambahkan antarmuka tray khusus (`TrayMenuApp.tsx`) dan pembaruan penuh kamus terjemahan (`translations.ts`, `LanguageContext.tsx`, `tests/desktopI18n.test.ts`).
+  - Memperluas tab **In-Game Overlay** di `HelpView.tsx` dengan panduan **5 Langkah Quick Start**, rincian interaktif **6 Sistem Overlay** (OSR & WebSocket Bridge, Workspace/Snap/Scale, Pinned HUD 2-Arah, Context Guard/Hot-Swap 3B/Relaunch 3A, Keybind 2-Arah/Auto-Pause/4-Tab Mod Config, dan Troubleshooting Overlay), serta 3 entri FAQ khusus Overlay yang dapat dicari.
+  - Menambahkan **Overlay First-Run Welcome Modal** (`OverlayOnboardingModal.tsx`) dan **10-Step Interactive Spotlight Full Tour** khusus saat pertama kali membuka In-Game Overlay (dengan auto-fokus panel `Live` & `HUD` serta tombol ulangi tur kapan saja di panel Help/Settings).
+- **Pengujian**: Menambahkan 4 berkas pengujian baru (`overlayBridge.test.ts`, `overlayLayoutEngine.test.ts`, `phase1OverlayFeatures.test.ts`, `trueHotSwap.test.ts`), total **49 file test (361 tests)**.
+
+### Changed
+- **Migrasi Lisensi ke GNU GPL v3.0+ & Atribusi `Hafast2008`**:
+  - Mengubah lisensi dari `MIT` ke **`GNU General Public License v3.0 or later` (`GPL-3.0-or-later`)** beserta **Pasal 7 Ketentuan Atribusi Tambahan** (`LICENSE`) dan berkas `NOTICE` sesuai ketentuan standar GNU GPLv3 (kebebasan fork dengan kewajiban copyleft sumber terbuka, penandaan modifikasi & tanggal, serta atribusi wajib pencipta asli **`Hafast2008` / Hafiz Noval Rianto**).
+- **Packaging & SemVer Bump (`2.13.0`)**:
+  - Memperbarui `electron-builder.json` dengan `extraResources` untuk membundel 8 JAR Companion Mod di `assets/companion-mods/` ke installer Windows.
+  - Menaikkan versi aplikasi menjadi `2.13.0` di `package.json`, `package-lock.json`, `src/constants.ts`, `TopBar.tsx`, `SettingsView.tsx`, serta memperbarui `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, dan `docs/*.md`.
+
+### Fixed
+- **Perbaikan Input & Search Bar pada OSR Overlay**: Memperbaiki *CDP Focus Emulation*, pengiriman keydown/char/click mouse offscreen di `offscreenWindow.ts`, dan sinkronisasi caret input agar search bar dan seluruh formulir di dalam overlay dapat diklik dan diketik secara normal.
+- **Audit Bug UI & Kontras Frosted Glass**: Memulihkan transparansi kaca gelap lembut overlay serta memperbaiki posisi dropdown (`CustomSelect.tsx`) dan clipping di berbagai resolusi panel.
 
 ---
 

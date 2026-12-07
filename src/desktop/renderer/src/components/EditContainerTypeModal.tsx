@@ -27,9 +27,21 @@ export const EditContainerTypeModal: React.FC<EditContainerTypeModalProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isOpen) return;
     setSelectedType(initialType);
     setError(null);
-  }, [initialType, isOpen]);
+  }, [initialType, isOpen, containerDir]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !saving) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose, saving]);
 
   if (!isOpen) return null;
 
@@ -53,8 +65,8 @@ export const EditContainerTypeModal: React.FC<EditContainerTypeModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian-bg/85 backdrop-blur-sm p-4 animate-fade-in">
-      <div className="bg-obsidian-card border border-obsidian-border rounded-lg shadow-2xl w-full max-w-lg overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-obsidian-surface">
+      <div className="bg-obsidian-card border border-obsidian-border rounded-lg shadow-2xl w-full max-w-lg max-h-[88vh] overflow-hidden flex flex-col">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-obsidian-surface shrink-0">
           <div className="flex items-center space-x-2.5">
             <div className="w-8 h-8 rounded border border-emerald-500/40 bg-emerald-500/15 flex items-center justify-center text-emerald-400">
               <Tag className="w-4 h-4" />
@@ -77,7 +89,7 @@ export const EditContainerTypeModal: React.FC<EditContainerTypeModalProps> = ({
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
           <p className="text-xs text-nordic-muted leading-relaxed">
             {t.instances.editContainerTypeDesc ||
               'Pilih apakah wadah ini diperlakukan sebagai Wadah LoadModer (multi-profile) atau profil eksternal TLauncher TL-Mods.'}

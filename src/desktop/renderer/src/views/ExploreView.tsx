@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { MarkdownViewer } from '../components/MarkdownViewer.js';
 import { ModpackInstallModal, type ModpackTargetInfo } from '../components/ModpackInstallModal.js';
+import { CustomSelect } from '../components/CustomSelect.js';
 import { useLanguage } from '../i18n/LanguageContext.js';
 
 export const CATEGORIES_BY_TYPE_EN: Record<string, Array<{ slug: string; name: string }>> = {
@@ -171,7 +172,17 @@ export const ExploreView: React.FC = () => {
   const [totalHits, setTotalHits] = useState<number>(0);
   const [hits, setHits] = useState<ProjectHit[]>([]);
   const [loading, setLoading] = useState(false);
+  const [installingModpack, setInstallingModpack] = useState(false);
   const [installingId, setInstallingId] = useState<string | null>(null);
+  const loaderRef = useRef(loader);
+  const mcVersionRef = useRef(mcVersionFilter);
+  const searchSeqRef = useRef(0);
+  useEffect(() => {
+    loaderRef.current = loader;
+  }, [loader]);
+  useEffect(() => {
+    mcVersionRef.current = mcVersionFilter;
+  }, [mcVersionFilter]);
   const [installedMap, setInstalledMap] = useState<Record<string, boolean>>({});
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [activeInstance, setActiveInstance] = useState<{
@@ -218,12 +229,12 @@ export const ExploreView: React.FC = () => {
         });
         const ldr = data.active.loader?.toLowerCase();
         if (ldr && ['fabric', 'forge', 'neoforge', 'quilt'].includes(ldr)) {
-          if (forceSyncFilters || loader === 'all') {
+          if (forceSyncFilters || loaderRef.current === 'all') {
             setLoader(ldr as any);
           }
         }
         if (data.active.gameVersion) {
-          if (forceSyncFilters || mcVersionFilter === 'all') {
+          if (forceSyncFilters || mcVersionRef.current === 'all') {
             setMcVersionFilter(data.active.gameVersion);
           }
         }
@@ -310,6 +321,7 @@ export const ExploreView: React.FC = () => {
     const q = customQuery !== undefined ? customQuery : query;
     const activePage = targetPage !== undefined ? targetPage : page;
     const offset = Math.max(0, (activePage - 1) * pageSize);
+    const seq = ++searchSeqRef.current;
     setLoading(true);
     setStatusMessage(null);
     try {
@@ -325,6 +337,8 @@ export const ExploreView: React.FC = () => {
         index: q.trim() ? (sortIndex === 'downloads' ? 'relevance' : sortIndex) : sortIndex,
       });
 
+      if (seq !== searchSeqRef.current) return;
+
       if (res.error) {
         setStatusMessage({ text: res.error, type: 'error' });
         setHits([]);
@@ -334,20 +348,24 @@ export const ExploreView: React.FC = () => {
         setTotalHits(res.total_hits ?? 0);
       }
     } catch (err: any) {
+      if (seq !== searchSeqRef.current) return;
       console.error('Search failed:', err);
       setStatusMessage({ text: err.message || t.explore.loadError, type: 'error' });
       setHits([]);
       setTotalHits(0);
     } finally {
-      setLoading(false);
+      if (seq === searchSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
-  const isFirstRender = useRef(true);
+  const hasMountedQueryRef = useRef(false);
+  const hasMountedFiltersRef = useRef(false);
 
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
+    if (!hasMountedQueryRef.current) {
+      hasMountedQueryRef.current = true;
       searchModrinth(query, 1);
       return;
     }
@@ -361,10 +379,12 @@ export const ExploreView: React.FC = () => {
   }, [query]);
 
   useEffect(() => {
-    if (!isFirstRender.current) {
-      setPage(1);
-      searchModrinth(query, 1);
+    if (!hasMountedFiltersRef.current) {
+      hasMountedFiltersRef.current = true;
+      return;
     }
+    setPage(1);
+    searchModrinth(query, 1);
   }, [projectType, loader, category, environment, mcVersionFilter, sortIndex, pageSize]);
 
   const handlePageChange = (newPage: number) => {
@@ -380,23 +400,33 @@ export const ExploreView: React.FC = () => {
   };
 
   const handleResetFilters = () => {
+    const nextLoader =
+      activeInstance?.loader && ['fabric', 'forge', 'neoforge', 'quilt'].includes(activeInstance.loader.toLowerCase())
+        ? (activeInstance.loader.toLowerCase() as 'fabric' | 'forge' | 'neoforge' | 'quilt')
+        : 'all';
+    const nextMcVersion = activeInstance?.gameVersion || 'all';
+    const filtersWillTriggerEffect =
+      query !== '' ||
+      projectType !== 'mod' ||
+      loader !== nextLoader ||
+      mcVersionFilter !== nextMcVersion ||
+      category !== 'all' ||
+      environment !== 'all' ||
+      sortIndex !== 'downloads' ||
+      pageSize !== 24;
+
     setQuery('');
     setProjectType('mod');
-    if (activeInstance?.loader && ['fabric', 'forge', 'neoforge', 'quilt'].includes(activeInstance.loader.toLowerCase())) {
-      setLoader(activeInstance.loader.toLowerCase() as any);
-    } else {
-      setLoader('all');
-    }
-    if (activeInstance?.gameVersion) {
-      setMcVersionFilter(activeInstance.gameVersion);
-    } else {
-      setMcVersionFilter('all');
-    }
+    setLoader(nextLoader);
+    setMcVersionFilter(nextMcVersion);
     setCategory('all');
     setEnvironment('all');
     setSortIndex('downloads');
     setPage(1);
     setPageSize(24);
+    if (!filtersWillTriggerEffect) {
+      searchModrinth('', 1);
+    }
   };
 
   const handleOpenDetail = async (hit: ProjectHit) => {
@@ -407,10 +437,12 @@ export const ExploreView: React.FC = () => {
     setProjectVersions([]);
 
     try {
+      const hitType = hit.project_type || projectType;
+      const isPackOrShader = hitType === 'shader' || hitType === 'resourcepack';
       const [project, versions] = await Promise.all([
         window.api.modrinth.getProject(hit.slug),
         window.api.modrinth.getVersions(hit.slug, {
-          loader: loader !== 'all' ? loader : undefined,
+          loader: isPackOrShader ? undefined : (loader !== 'all' ? loader : undefined),
         }),
       ]);
 
@@ -426,7 +458,7 @@ export const ExploreView: React.FC = () => {
 
   const executeModpackInstall = async (options: { modsOnly: boolean; cleanInstall: boolean }) => {
     if (!modpackModalTarget) return;
-    setLoading(true);
+    setInstallingModpack(true);
     setStatusMessage(null);
 
     try {
@@ -475,7 +507,7 @@ export const ExploreView: React.FC = () => {
     } catch (err: any) {
       setStatusMessage({ text: err.message, type: 'error' });
     } finally {
-      setLoading(false);
+      setInstallingModpack(false);
     }
   };
 
@@ -501,7 +533,10 @@ export const ExploreView: React.FC = () => {
     setInstallingId(id);
     setStatusMessage(null);
     try {
-      const targetLoader = activeInstance?.loader
+      const isPackOrShader = type === 'shader' || type === 'resourcepack';
+      const targetLoader = isPackOrShader
+        ? undefined
+        : activeInstance?.loader
         ? activeInstance.loader
         : (loader !== 'all' ? loader : undefined);
       const targetGameVersion = activeInstance?.gameVersion
@@ -560,9 +595,10 @@ export const ExploreView: React.FC = () => {
     setInstallingId(v.id);
     setStatusMessage(null);
     try {
+      const isPackOrShader = pType === 'shader' || pType === 'resourcepack';
       const res = await window.api.modrinth.install(projectDetail.slug, {
         type: pType,
-        loader: loader !== 'all' ? loader : undefined,
+        loader: isPackOrShader ? undefined : (loader !== 'all' ? loader : undefined),
         versionId: v.id,
       });
 
@@ -622,7 +658,7 @@ export const ExploreView: React.FC = () => {
 
     return (
       <div className="flex flex-col h-full bg-obsidian-bg overflow-hidden">
-        <div className="p-3.5 border-b border-obsidian-border bg-obsidian-surface flex items-center justify-between">
+        <div className="p-3.5 border-b border-obsidian-border bg-obsidian-surface flex flex-wrap items-center justify-between gap-2">
           <button
             onClick={() => setSelectedSlug(null)}
             className="flex items-center space-x-2 px-3 py-1.5 rounded bg-obsidian-card border border-obsidian-border text-xs text-nordic-muted hover:text-nordic-text hover:border-emerald-primary/40 transition-colors cursor-pointer"
@@ -644,11 +680,11 @@ export const ExploreView: React.FC = () => {
                     projectDetail.project_type || projectType
                   )
                 }
-                disabled={isInstalling || isInstalled}
-                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded text-xs font-semibold cursor-pointer transition-colors ${
+                disabled={Boolean(installingId) || installingModpack || isInstalled}
+                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded text-xs font-semibold transition-colors ${
                   isInstalled
-                    ? 'bg-obsidian-card border border-emerald-primary/40 text-emerald-primary'
-                    : 'bg-emerald-primary text-obsidian-bg hover:bg-emerald-active'
+                    ? 'bg-obsidian-card border border-emerald-primary/40 text-emerald-primary cursor-default'
+                    : 'bg-emerald-primary text-obsidian-bg hover:bg-emerald-active cursor-pointer disabled:opacity-50'
                 }`}
               >
                 {isInstalling ? (
@@ -689,24 +725,24 @@ export const ExploreView: React.FC = () => {
           </div>
         )}
 
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-4 cq-pad-compact">
           {detailLoading ? (
             <div className="flex flex-col items-center justify-center h-64 space-y-3 text-nordic-muted text-xs">
               <RefreshCw className="w-6 h-6 animate-spin text-emerald-primary" />
               <span>{t.explore.loadingDetails}</span>
             </div>
           ) : projectDetail ? (
-            <div className="max-w-4xl mx-auto space-y-6">
-              <div className="p-5 rounded border border-obsidian-border bg-obsidian-surface flex flex-col sm:flex-row items-start sm:items-center space-y-4 sm:space-y-0 sm:space-x-5">
-                <div className="w-20 h-20 rounded bg-obsidian-card border border-obsidian-border overflow-hidden shrink-0 flex items-center justify-center">
+            <div className="max-w-4xl mx-auto space-y-5">
+              <div className="p-4 rounded border border-obsidian-border bg-obsidian-surface flex flex-wrap items-start gap-4">
+                <div className="w-16 h-16 rounded bg-obsidian-card border border-obsidian-border overflow-hidden shrink-0 flex items-center justify-center">
                   {projectDetail.icon_url ? (
                     <img src={projectDetail.icon_url} alt={projectDetail.title} className="w-full h-full object-cover" />
                   ) : (
-                    <Package className="w-10 h-10 text-emerald-primary/60" />
+                    <Package className="w-8 h-8 text-emerald-primary/60" />
                   )}
                 </div>
 
-                <div className="flex-1 space-y-2">
+                <div className="flex-1 min-w-[200px] space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="text-lg font-bold text-nordic-text">{projectDetail.title}</h1>
                     <span className="text-[11px] font-mono text-nordic-muted">({projectDetail.slug})</span>
@@ -808,11 +844,11 @@ export const ExploreView: React.FC = () => {
               </div>
 
               {detailTab === 'description' ? (
-                <div className="p-6 rounded border border-obsidian-border bg-obsidian-surface">
+                <div className="p-4 rounded border border-obsidian-border bg-obsidian-surface overflow-x-auto">
                   <MarkdownViewer content={projectDetail.body || projectDetail.description} />
                 </div>
               ) : (
-                <div className="rounded border border-obsidian-border bg-obsidian-surface overflow-hidden">
+                <div className="rounded border border-obsidian-border bg-obsidian-surface overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-obsidian-card text-nordic-muted font-medium border-b border-obsidian-border">
                       <tr>
@@ -849,7 +885,12 @@ export const ExploreView: React.FC = () => {
                               ));
                           const isAnyVerInstalled = checkIsInstalled(projectDetail);
 
+                          const detailProjType = projectDetail?.project_type || projectType;
+                          const isPackOrShaderDetail =
+                            detailProjType === 'shader' || detailProjType === 'resourcepack';
+
                           const isLoaderMatch =
+                            isPackOrShaderDetail ||
                             !activeInstance?.loader ||
                             (v.loaders &&
                               (v.loaders.map((l: string) => l.toLowerCase()).includes(activeInstance.loader.toLowerCase()) ||
@@ -927,8 +968,8 @@ export const ExploreView: React.FC = () => {
                                 ) : isAnyVerInstalled ? (
                                   <button
                                     onClick={() => handleInstallVersion(v)}
-                                    disabled={installingId === v.id}
-                                    className="inline-flex items-center space-x-1 px-2.5 py-1 rounded bg-obsidian-card border border-obsidian-border text-nordic-muted hover:text-emerald-primary hover:border-emerald-primary/40 text-[11px] font-semibold transition-colors cursor-pointer"
+                                    disabled={Boolean(installingId) || installingModpack}
+                                    className="inline-flex items-center space-x-1 px-2.5 py-1 rounded bg-obsidian-card border border-obsidian-border text-nordic-muted hover:text-emerald-primary hover:border-emerald-primary/40 text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
                                     title={t.explore.verSwitchTooltip}
                                   >
                                     <RefreshCw className={`w-3 h-3 ${installingId === v.id ? 'animate-spin' : ''}`} />
@@ -937,8 +978,8 @@ export const ExploreView: React.FC = () => {
                                 ) : (
                                   <button
                                     onClick={() => handleInstallVersion(v)}
-                                    disabled={installingId === v.id}
-                                    className="inline-flex items-center space-x-1 px-2.5 py-1 rounded bg-emerald-primary text-obsidian-bg text-[11px] font-semibold hover:bg-emerald-active transition-colors cursor-pointer"
+                                    disabled={Boolean(installingId) || installingModpack}
+                                    className="inline-flex items-center space-x-1 px-2.5 py-1 rounded bg-emerald-primary text-obsidian-bg text-[11px] font-semibold hover:bg-emerald-active transition-colors cursor-pointer disabled:opacity-50"
                                   >
                                     <Download className={`w-3 h-3 ${installingId === v.id ? 'animate-spin' : ''}`} />
                                     <span>{t.explore.verInstall}</span>
@@ -979,29 +1020,30 @@ export const ExploreView: React.FC = () => {
       {/* 2-Tier Header Toolbar */}
       <div className="border-b border-obsidian-border bg-obsidian-surface divide-y divide-obsidian-border/50 shrink-0">
         {/* Tier 1: Pencarian & Pemilihan Tipe Aset */}
-        <div className="p-3.5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-          <div className="flex items-center space-x-2 w-full md:max-w-xl flex-1">
+        <div className="p-3 cq-pad-compact flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
             <form
               data-tour="explore-search-input"
               onSubmit={(e) => {
                 e.preventDefault();
-                searchModrinth();
+                setPage(1);
+                searchModrinth(query, 1);
               }}
-              className="relative flex-1 flex items-center"
+              className="flex-1 min-w-[180px] flex items-center gap-1 bg-obsidian-card border border-obsidian-border rounded px-2.5 py-1 focus-within:border-emerald-primary transition-colors"
             >
-              <Search className="w-4 h-4 absolute left-3 text-nordic-muted" />
+              <Search className="w-3.5 h-3.5 text-nordic-muted shrink-0 pointer-events-none" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t.explore.searchPlaceholder}
-                className="w-full bg-obsidian-card border border-obsidian-border rounded pl-9 pr-20 py-1.5 text-xs text-nordic-text placeholder-nordic-muted focus:outline-none focus:border-emerald-primary transition-colors"
+                className="flex-1 min-w-0 bg-transparent py-0.5 text-xs text-nordic-text placeholder-nordic-muted focus:outline-none select-text"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  className="absolute right-14 text-nordic-muted hover:text-nordic-text p-1 cursor-pointer transition-colors"
+                  className="text-nordic-muted hover:text-nordic-text p-0.5 cursor-pointer transition-colors shrink-0"
                   title={t.explore.clearSearch}
                 >
                   <X className="w-3.5 h-3.5" />
@@ -1009,7 +1051,7 @@ export const ExploreView: React.FC = () => {
               )}
               <button
                 type="submit"
-                className="absolute right-1 px-2.5 py-1 rounded bg-emerald-primary text-obsidian-bg text-[11px] font-semibold hover:bg-emerald-active transition-colors cursor-pointer"
+                className="px-2.5 py-0.5 rounded bg-emerald-primary text-obsidian-bg text-[11px] font-semibold hover:bg-emerald-active transition-colors cursor-pointer shrink-0 whitespace-nowrap"
               >
                 {t.explore.searchBtn}
               </button>
@@ -1037,7 +1079,7 @@ export const ExploreView: React.FC = () => {
           </div>
 
           {/* Tipe Asset Selector Tabs */}
-          <div data-tour="explore-type-filters" className="flex items-center bg-obsidian-card border border-obsidian-border rounded p-0.5 text-xs shrink-0 self-start md:self-auto">
+          <div data-tour="explore-type-filters" className="flex flex-wrap items-center gap-0.5 bg-obsidian-card border border-obsidian-border rounded p-0.5 text-xs max-w-full">
             <button
               onClick={() => handleSelectProjectType('mod')}
               className={`flex items-center space-x-1 px-2.5 py-1 rounded cursor-pointer transition-colors whitespace-nowrap ${
@@ -1095,103 +1137,98 @@ export const ExploreView: React.FC = () => {
               <span>Filter:</span>
             </div>
 
-            {/* Kategori Dinamis per Tipe */}
-            <select
+            <CustomSelect
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="bg-obsidian-card border border-obsidian-border rounded px-2.5 py-1 text-xs text-nordic-text focus:outline-none focus:border-emerald-primary cursor-pointer shrink-0 max-w-[160px] truncate"
+              onChange={(val) => setCategory(val)}
+              className="max-w-[175px]"
               title={t.explore.categoryFilterTooltip}
-            >
-              <option value="all">{t.explore.categoryAll}</option>
-              {categoriesByType[projectType]?.map((cat) => (
-                <option key={cat.slug} value={cat.slug}>
-                  {cat.name}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: 'all', label: t.explore.categoryAll },
+                ...(categoriesByType[projectType]?.map((cat) => ({
+                  value: cat.slug,
+                  label: cat.name,
+                })) ?? []),
+              ]}
+            />
 
-            {/* Loader Filter: HANYA jika bukan shader & bukan resourcepack */}
             {projectType !== 'shader' && projectType !== 'resourcepack' && (
-              <select
+              <CustomSelect
                 value={loader}
-                onChange={(e) => setLoader(e.target.value as any)}
-                className="bg-obsidian-card border border-obsidian-border rounded px-2.5 py-1 text-xs text-nordic-text focus:outline-none focus:border-emerald-primary cursor-pointer shrink-0"
+                onChange={(val) => setLoader(val as any)}
                 title={t.explore.loaderFilterTooltip}
-              >
-                <option value="all">{t.explore.loaderAll}</option>
-                <option value="fabric">Fabric</option>
-                <option value="forge">Forge</option>
-                <option value="neoforge">NeoForge</option>
-                <option value="quilt">Quilt</option>
-              </select>
+                options={[
+                  { value: 'all', label: t.explore.loaderAll },
+                  { value: 'fabric', label: 'Fabric' },
+                  { value: 'forge', label: 'Forge' },
+                  { value: 'neoforge', label: 'NeoForge' },
+                  { value: 'quilt', label: 'Quilt' },
+                ]}
+              />
             )}
 
-            {/* Minecraft Version Filter */}
-            <select
+            <CustomSelect
               value={mcVersionFilter}
-              onChange={(e) => setMcVersionFilter(e.target.value)}
-              className="bg-obsidian-card border border-obsidian-border rounded px-2.5 py-1 text-xs text-nordic-text focus:outline-none focus:border-emerald-primary cursor-pointer shrink-0 max-w-[160px] truncate"
+              onChange={(val) => setMcVersionFilter(val)}
+              className="max-w-[175px]"
               title={t.explore.mcVersionFilterTooltip}
-            >
-              {activeInstance?.gameVersion && (
-                <option value={activeInstance.gameVersion}>
-                  {t.explore.mcVersionActive.replace('{version}', activeInstance.gameVersion)}
-                </option>
-              )}
-              <option value="all">{t.explore.mcVersionAll}</option>
-              {(availableVersions.length > 0
-                ? availableVersions
-                : [
-                    '1.21.4',
-                    '1.21.1',
-                    '1.21',
-                    '1.20.6',
-                    '1.20.4',
-                    '1.20.2',
-                    '1.20.1',
-                    '1.19.4',
-                    '1.19.2',
-                    '1.18.2',
-                    '1.16.5',
-                    '1.12.2',
-                  ]
-              )
-                .filter((v) => v !== activeInstance?.gameVersion)
-                .slice(0, 30)
-                .map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-            </select>
+              options={[
+                ...(activeInstance?.gameVersion
+                  ? [
+                      {
+                        value: activeInstance.gameVersion,
+                        label: t.explore.mcVersionActive.replace('{version}', activeInstance.gameVersion),
+                      },
+                    ]
+                  : []),
+                { value: 'all', label: t.explore.mcVersionAll },
+                ...(availableVersions.length > 0
+                  ? availableVersions
+                  : [
+                      '1.21.4',
+                      '1.21.1',
+                      '1.21',
+                      '1.20.6',
+                      '1.20.4',
+                      '1.20.2',
+                      '1.20.1',
+                      '1.19.4',
+                      '1.19.2',
+                      '1.18.2',
+                      '1.16.5',
+                      '1.12.2',
+                    ]
+                )
+                  .filter((v) => v !== activeInstance?.gameVersion)
+                  .slice(0, 30)
+                  .map((v) => ({ value: v, label: v })),
+              ]}
+            />
 
-            {/* Environment Filter (Client / Server / All) */}
-            <select
+            <CustomSelect
               value={environment}
-              onChange={(e) => setEnvironment(e.target.value as any)}
-              className="bg-obsidian-card border border-obsidian-border rounded px-2.5 py-1 text-xs text-nordic-text focus:outline-none focus:border-emerald-primary cursor-pointer shrink-0"
+              onChange={(val) => setEnvironment(val as any)}
               title={t.explore.environmentFilterTooltip}
-            >
-              <option value="all">{t.explore.environmentAll}</option>
-              <option value="client">{t.explore.envClient}</option>
-              <option value="server">{t.explore.envServer}</option>
-            </select>
+              options={[
+                { value: 'all', label: t.explore.environmentAll },
+                { value: 'client', label: t.explore.envClient },
+                { value: 'server', label: t.explore.envServer },
+              ]}
+            />
           </div>
 
           <div className="flex items-center space-x-2 shrink-0">
-            {/* Sort Index Filter */}
-            <select
+            <CustomSelect
               value={sortIndex}
-              onChange={(e) => setSortIndex(e.target.value as any)}
-              className="bg-obsidian-card border border-obsidian-border rounded px-2.5 py-1 text-xs text-nordic-text focus:outline-none focus:border-emerald-primary cursor-pointer shrink-0"
+              onChange={(val) => setSortIndex(val as any)}
               title={t.explore.sortOrderTooltip}
-            >
-              <option value="downloads">{t.explore.sortDownloads}</option>
-              <option value="relevance">{t.explore.sortRelevance}</option>
-              <option value="follows">{t.explore.sortFollows}</option>
-              <option value="updated">{t.explore.sortUpdated}</option>
-              <option value="newest">{t.explore.sortNewest}</option>
-            </select>
+              options={[
+                { value: 'downloads', label: t.explore.sortDownloads },
+                { value: 'relevance', label: t.explore.sortRelevance },
+                { value: 'follows', label: t.explore.sortFollows },
+                { value: 'updated', label: t.explore.sortUpdated },
+                { value: 'newest', label: t.explore.sortNewest },
+              ]}
+            />
 
             <button
               onClick={() => searchModrinth()}
@@ -1222,7 +1259,7 @@ export const ExploreView: React.FC = () => {
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="flex-1 overflow-y-auto p-3.5 cq-pad-compact">
         {loading ? (
           <div className="flex flex-col items-center justify-center h-64 space-y-3 text-nordic-muted text-xs">
             <RefreshCw className="w-6 h-6 animate-spin text-emerald-primary" />
@@ -1234,7 +1271,7 @@ export const ExploreView: React.FC = () => {
             <span>{t.explore.emptyResults}</span>
           </div>
         ) : (
-          <div data-tour="explore-card-list" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3">
+          <div data-tour="explore-card-list" className="grid grid-cols-[repeat(auto-fill,minmax(min(240px,100%),1fr))] gap-3">
             {hits.map((hit) => {
               const isInstalled = checkIsInstalled(hit);
               const isInstalling = installingId === hit.project_id;
@@ -1272,15 +1309,15 @@ export const ExploreView: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-obsidian-border text-[11px] text-nordic-muted">
-                    <div className="flex items-center space-x-3 truncate">
-                      <span>{t.explore.downloadsCount.replace('{count}', String(hit.downloads ? hit.downloads.toLocaleString() : 0))}</span>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-obsidian-border text-[11px] text-nordic-muted">
+                    <div className="flex items-center space-x-2.5 min-w-0 flex-1 truncate">
+                      <span className="shrink-0">{t.explore.downloadsCount.replace('{count}', String(hit.downloads ? hit.downloads.toLocaleString() : 0))}</span>
                       <span className="truncate">{t.explore.byAuthor.replace('{author}', hit.author)}</span>
                     </div>
 
                     {hit.project_type === 'modpack' && activeInstance?.capabilities && !activeInstance.capabilities.supportsModpack ? (
                       <span
-                        className="text-[10px] text-amber-400/80 font-mono italic px-2 py-0.5 rounded bg-amber-950/20 border border-amber-500/20 cursor-not-allowed"
+                        className="shrink-0 whitespace-nowrap text-[10px] text-amber-400/80 font-mono italic px-2 py-0.5 rounded bg-amber-950/20 border border-amber-500/20 cursor-not-allowed"
                         title={activeInstance.capabilities.incompatibilityReason || t.explore.officialNoModpack}
                       >
                         {t.explore.modpackDisabled}
@@ -1293,11 +1330,11 @@ export const ExploreView: React.FC = () => {
                             handleInstall(hit.slug, hit.project_id, hit.project_type);
                           }
                         }}
-                        disabled={isInstalling || isInstalled}
-                        className={`flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
+                        disabled={Boolean(installingId) || installingModpack || isInstalled}
+                        className={`shrink-0 whitespace-nowrap flex items-center space-x-1 px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
                           isInstalled
                             ? 'bg-obsidian-card border border-emerald-primary/40 text-emerald-primary cursor-default'
-                            : 'bg-emerald-primary text-obsidian-bg hover:bg-emerald-active cursor-pointer'
+                            : 'bg-emerald-primary text-obsidian-bg hover:bg-emerald-active cursor-pointer disabled:opacity-50'
                         }`}
                         title={isInstalled ? t.explore.installedTooltip : t.explore.installTooltip}
                       >
@@ -1326,7 +1363,7 @@ export const ExploreView: React.FC = () => {
       </div>
 
       {totalHits > 0 && (
-        <div className="px-4 py-2.5 border-t border-obsidian-border bg-obsidian-surface flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0 select-none">
+        <div className="px-4 py-2.5 border-t border-obsidian-border bg-obsidian-surface flex flex-wrap items-center justify-between gap-2 text-xs shrink-0 select-none">
           <div className="text-nordic-muted text-[11px]">
             {t.explore.paginationShowing
               .replace('{from}', String(Math.min((page - 1) * pageSize + 1, totalHits)))
@@ -1336,7 +1373,7 @@ export const ExploreView: React.FC = () => {
               .replace('{pages}', String(Math.max(1, Math.ceil(totalHits / pageSize))))}
           </div>
 
-          <div className="flex items-center space-x-1">
+          <div className="flex flex-wrap items-center justify-center gap-1">
             <button
               onClick={() => handlePageChange(1)}
               disabled={page <= 1 || loading}
@@ -1395,15 +1432,17 @@ export const ExploreView: React.FC = () => {
 
           <div className="flex items-center space-x-2">
             <span className="text-[11px] text-nordic-muted">{t.explore.pageSizeLabel}</span>
-            <select
-              value={pageSize}
-              onChange={(e) => setPageSize(Number(e.target.value))}
-              className="bg-obsidian-card border border-obsidian-border rounded px-2 py-1 text-[11px] text-nordic-text focus:outline-none focus:border-emerald-primary cursor-pointer"
-            >
-              <option value={12}>12 {t.explore.paginationPerPage.replace('{count}', '').trim()}</option>
-              <option value={24}>24 {t.explore.paginationPerPage.replace('{count}', '').trim()}</option>
-              <option value={48}>48 {t.explore.paginationPerPage.replace('{count}', '').trim()}</option>
-            </select>
+            <CustomSelect
+              value={String(pageSize)}
+              onChange={(val) => setPageSize(Number(val))}
+              openUpward
+              className="px-2 py-1 text-[11px]"
+              options={[
+                { value: '12', label: `12 ${t.explore.paginationPerPage.replace('{count}', '').trim()}` },
+                { value: '24', label: `24 ${t.explore.paginationPerPage.replace('{count}', '').trim()}` },
+                { value: '48', label: `48 ${t.explore.paginationPerPage.replace('{count}', '').trim()}` },
+              ]}
+            />
           </div>
         </div>
       )}

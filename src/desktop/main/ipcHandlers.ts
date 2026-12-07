@@ -28,6 +28,29 @@ import { InstalledAssetsIndex } from '../../core/instance/installedIndex.js';
 import { installLocalFiles } from '../../core/instance/localInstaller.js';
 import { isTrueUpdate } from '../../utils/versionCompare.js';
 import { desktopUpdater } from './updaterService.js';
+import { desktopOverlayService } from '../overlay/service.js';
+import { minecraftRelaunchManager } from '../overlay/relaunchManager.js';
+import {
+  getJbrRuntimeStatus,
+  installJbrRuntime,
+  resolveJbrMajorForMcVersion,
+} from '../overlay/jbrRuntimeManager.js';
+import {
+  exportCompanionModZip,
+  getCompanionModStatus,
+  installCompanionModToInstance,
+  listHybridCompanionArtifacts,
+} from './companionModService.js';
+import {
+  getCachedDesktopSettings,
+  isDesktopSettingsLoaded,
+  loadDesktopSettings,
+  normalizeHudPinConfig,
+  normalizeOverlayKeybind,
+  syncSharedOverlayConfig,
+  updateDesktopSettings,
+} from './desktopSettings.js';
+import { APP_VERSION } from '../../constants.js';
 import { assertMinecraftNotRunning } from '../../core/instance/processGuard.js';
 import pLimit from 'p-limit';
 import type { LauncherType, LoaderType, MinecraftInstance } from '../../types/instance.js';
@@ -35,6 +58,14 @@ import type { SearchIndex } from '../../api/client.js';
 import type { ModVersion, VersionType } from '../../types/modrinth.js';
 
 let activeWatcher: ModsWatcher | null = null;
+
+function safeSend(win: BrowserWindow | null | undefined, channel: string, payload?: unknown): void {
+  if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+    try {
+      win.webContents.send(channel, payload);
+    } catch {}
+  }
+}
 
 function setupWatcher(modsDir: string, instanceDir: string, getMainWindow?: () => BrowserWindow | null): void {
   if (activeWatcher) {
@@ -44,8 +75,8 @@ function setupWatcher(modsDir: string, instanceDir: string, getMainWindow?: () =
   try {
     activeWatcher = new ModsWatcher(modsDir, instanceDir);
     const notifyRenderer = () => {
-      const win = getMainWindow?.();
-      win?.webContents.send('mods:changed');
+      safeSend(getMainWindow?.(), 'mods:changed');
+      desktopOverlayService.notifyRenderer('mods:changed');
     };
     activeWatcher.on('sync', notifyRenderer);
     activeWatcher.on('file-event', notifyRenderer);
@@ -76,45 +107,58 @@ function createDownloadNotifier(
           ? `${(speedBps / 1048576).toFixed(1)} MB/s`
           : `${(speedBps / 1024).toFixed(0)} KB/s`;
 
-      const win = getMainWindow?.();
-      win?.webContents.send('download:progress', {
+      const payload = {
         id,
         name,
         percent,
         speed,
         downloadedBytes: received,
         totalBytes: total,
-        status: received >= total && total > 0 ? 'completed' : 'downloading',
-      });
+        status: (received >= total && total > 0 ? 'completed' : 'downloading') as 'completed' | 'downloading',
+      };
+      safeSend(getMainWindow?.(), 'download:progress', payload);
+      desktopOverlayService.notifyRenderer('download:progress', payload);
     },
     done: () => {
-      const win = getMainWindow?.();
-      win?.webContents.send('download:progress', {
+      const payload = {
         id,
         name,
         percent: 100,
         speed: '0 KB/s',
         downloadedBytes: 0,
         totalBytes: 0,
-        status: 'completed',
-      });
+        status: 'completed' as const,
+      };
+      safeSend(getMainWindow?.(), 'download:progress', payload);
+      desktopOverlayService.notifyRenderer('download:progress', payload);
     },
     failed: () => {
-      const win = getMainWindow?.();
-      win?.webContents.send('download:progress', {
+      const payload = {
         id,
         name,
         percent: 0,
         speed: '0 KB/s',
         downloadedBytes: 0,
         totalBytes: 0,
-        status: 'failed',
-      });
+        status: 'failed' as const,
+      };
+      safeSend(getMainWindow?.(), 'download:progress', payload);
+      desktopOverlayService.notifyRenderer('download:progress', payload);
     },
   };
 }
 
-export function registerIpcHandlers(getMainWindow?: () => BrowserWindow | null): void {
+export interface IpcLifecycleHooks {
+  onQuitApp?: () => void;
+  onDesktopSettingsChanged?: () => void;
+  onShowMainWindow?: () => void;
+  onHideTrayMenu?: () => void;
+}
+
+export function registerIpcHandlers(
+  getMainWindow?: () => BrowserWindow | null,
+  lifecycleHooks?: IpcLifecycleHooks
+): void {
   instanceConfig.load().then(() => {
     const active = instanceConfig.getActiveInstance();
     if (active?.modsDir && active?.rootDir) {
@@ -602,6 +646,9 @@ async function computeInstanceStatus(active: any) {
         properties: ['openDirectory'],
         title: 'Pilih Folder .minecraft atau Launcher Instance',
       });
+      if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+        win.webContents.focus();
+      }
 
       if (res.canceled || res.filePaths.length === 0) {
         return { success: false };
@@ -717,6 +764,9 @@ async function computeInstanceStatus(active: any) {
         properties: ['openDirectory'],
         title: title ?? 'Pilih Direktori',
       });
+      if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+        win.webContents.focus();
+      }
       if (res.canceled || res.filePaths.length === 0) {
         return { success: false };
       }
@@ -810,16 +860,21 @@ async function computeInstanceStatus(active: any) {
         type === 'shaderpacks'
           ? (active.mode === 'modpack' ? path.join(baseDir, 'shaderpacks') : (active.shaderpacksDir || path.join(active.rootDir, 'shaderpacks')))
           : (active.mode === 'modpack' ? path.join(baseDir, 'resourcepacks') : (active.resourcepacksDir || path.join(active.rootDir, 'resourcepacks')));
-      let entries: string[] = [];
+      let dirEntries: Array<{ name: string; isDirectory: () => boolean; isFile: () => boolean }> = [];
       try {
-        entries = await readdir(folder);
+        dirEntries = await readdir(folder, { withFileTypes: true });
       } catch {
         return [];
       }
 
-      const zipFiles = entries.filter((f) => f.endsWith('.zip'));
+      const validEntries = dirEntries.filter(
+        (entry) =>
+          !entry.name.startsWith('.') &&
+          (entry.isDirectory() || (entry.isFile() && entry.name.toLowerCase().endsWith('.zip')))
+      );
       const items = await Promise.all(
-        zipFiles.map(async (fileName) => {
+        validEntries.map(async (entry) => {
+          const fileName = entry.name;
           const filePath = path.join(folder, fileName);
           let size = 0;
           try {
@@ -829,7 +884,7 @@ async function computeInstanceStatus(active: any) {
           return {
             fileName,
             size,
-            formattedSize: formatBytes(size),
+            formattedSize: entry.isDirectory() ? 'Folder' : formatBytes(size),
           };
         })
       );
@@ -848,9 +903,63 @@ async function computeInstanceStatus(active: any) {
       const modsDir = customDir ?? active?.modsDir;
       if (!modsDir) throw new Error('Folder mods belum ditentukan');
 
+      const activeJarName = fileName.replace(/\.disabled$/i, '');
+      const overlayConnected = desktopOverlayService.getStatus().connectedClients > 0;
       resolveModPathSafe(modsDir, fileName);
+
+      if (overlayConnected) {
+        if (!enable) {
+          minecraftRelaunchManager.queueLockedOp({
+            action: 'toggle',
+            modsDir,
+            fileName,
+            enable: false,
+          });
+          desktopOverlayService.notifyStatusUpdated();
+          const count = minecraftRelaunchManager.getPendingOps().length;
+          return {
+            success: true,
+            queuedForRelaunch: true,
+            requiresRelaunch: true,
+            message: `${activeJarName} masuk Antrean Relaunch (${count} perubahan) — klik Relaunch MC saat siap.`,
+          };
+        }
+
+        const existingPending = minecraftRelaunchManager.findPendingOp(modsDir, fileName);
+        if (existingPending && existingPending.action === 'toggle' && existingPending.enable === false) {
+          minecraftRelaunchManager.cancelLockedOp(existingPending.id);
+          desktopOverlayService.notifyStatusUpdated();
+          return {
+            success: true,
+            cancelledPendingOp: true,
+            message: `Pembatalan: ${activeJarName} tetap aktif.`,
+          };
+        }
+
+        await toggleModFile(modsDir, fileName, true, { skipProcessGuard: true });
+        await profileSnapshotManager.syncActiveProfile();
+        const enabledJarPath = resolveModPathSafe(modsDir, activeJarName);
+        const dispatchRes = desktopOverlayService.dispatchModAction({
+          action: 'toggle',
+          target: activeJarName,
+          targetPaths: [enabledJarPath],
+          enable: true,
+          reason: 'Mod diaktifkan live',
+        });
+        safeSend(getMainWindow?.(), 'mods:changed');
+        desktopOverlayService.notifyRenderer('mods:changed');
+        return {
+          success: true,
+          message: dispatchRes.appliedImmediately
+            ? `${activeJarName} diaktifkan & dimuat langsung di Homescreen.`
+            : `${activeJarName} diaktifkan & masuk Staged Queue (akan dimuat di Homescreen).`,
+        };
+      }
+
       await toggleModFile(modsDir, fileName, enable);
       await profileSnapshotManager.syncActiveProfile();
+      safeSend(getMainWindow?.(), 'mods:changed');
+      desktopOverlayService.notifyRenderer('mods:changed');
       return { success: true };
     } catch (err: any) {
       return { success: false, error: err.message };
@@ -867,7 +976,10 @@ async function computeInstanceStatus(active: any) {
       type: 'mod' | 'shader' | 'resourcepack' = 'mod'
     ) => {
       try {
-        await assertMinecraftNotRunning("menghapus berkas");
+        const overlayConnected = desktopOverlayService.getStatus().connectedClients > 0;
+        if (!overlayConnected) {
+          await assertMinecraftNotRunning("menghapus berkas");
+        }
         await instanceConfig.load();
         const active = instanceConfig.getActiveInstance();
         if (!active?.rootDir) throw new Error('Instance belum ditentukan');
@@ -892,6 +1004,26 @@ async function computeInstanceStatus(active: any) {
 
         const safeName = type === 'mod' ? fileName.replace(/\\/g, '/') : path.basename(fileName);
         const targetPath = type === 'mod' ? resolveModPathSafe(targetDir, safeName) : path.join(targetDir, safeName);
+
+        // Active mods while Minecraft is running are always stacked into the Relaunch Queue
+        // instead of live-unloaded mid-JVM, preventing leftover UI widgets / crashes on click.
+        if (type === 'mod' && overlayConnected && !safeName.toLowerCase().endsWith('.disabled')) {
+          minecraftRelaunchManager.queueLockedOp({
+            action: 'remove',
+            modsDir: targetDir,
+            fileName: safeName,
+          });
+          desktopOverlayService.notifyStatusUpdated();
+          const count = minecraftRelaunchManager.getPendingOps().length;
+          return {
+            success: true,
+            removed: [],
+            queuedForRelaunch: true,
+            requiresRelaunch: true,
+            message: `${safeName} masuk Antrean Relaunch (${count} perubahan) — tumpuk perubahan lain dulu lalu klik Relaunch MC.`,
+          };
+        }
+
         await rm(targetPath, { force: true });
 
         if (type === 'shader' || type === 'resourcepack') {
@@ -900,6 +1032,11 @@ async function computeInstanceStatus(active: any) {
           const matched = graph.findAsset(type, safeName);
           if (matched) graph.removeAsset(type, matched.slug);
           await graph.save();
+          if (overlayConnected) {
+            desktopOverlayService.triggerAssetReload(type);
+          }
+          safeSend(getMainWindow?.(), 'mods:changed');
+          desktopOverlayService.notifyRenderer('mods:changed');
           return { success: true, removed: [safeName] };
         }
 
@@ -926,9 +1063,17 @@ async function computeInstanceStatus(active: any) {
             const orphanMod = graph.data.mods[orphanSlug];
             if (orphanMod?.filename) {
               const orphanPath = resolveModPathSafe(targetDir, orphanMod.filename);
-              await rm(orphanPath, { force: true });
-              await rm(`${orphanPath}.disabled`, { force: true });
-              removedFiles.push(orphanMod.filename);
+              if (overlayConnected && !orphanMod.filename.toLowerCase().endsWith('.disabled')) {
+                minecraftRelaunchManager.queueLockedOp({
+                  action: 'remove',
+                  modsDir: targetDir,
+                  fileName: orphanMod.filename,
+                });
+              } else {
+                await rm(orphanPath, { force: true }).catch(() => {});
+                await rm(`${orphanPath}.disabled`, { force: true }).catch(() => {});
+                removedFiles.push(orphanMod.filename);
+              }
             }
             graph.removeMod(orphanSlug);
           }
@@ -938,7 +1083,9 @@ async function computeInstanceStatus(active: any) {
         await graph.save();
         await profileSnapshotManager.syncActiveProfile();
 
-        return { success: true, removed: removedFiles };
+        safeSend(getMainWindow?.(), 'mods:changed');
+        desktopOverlayService.notifyRenderer('mods:changed');
+        return { success: true, removed: removedFiles, message: `${safeName} berhasil dihapus.` };
       } catch (err: any) {
         return { success: false, error: err.message };
       }
@@ -1258,25 +1405,58 @@ async function computeInstanceStatus(active: any) {
 
       const safeNext = path.basename(nextFile.filename);
       const currentSubfolder = path.posix.dirname(normalizedCurrent);
-      const nextRelative =
+      let nextRelative =
         currentSubfolder && currentSubfolder !== '.' ? `${currentSubfolder}/${safeNext}` : safeNext;
-      const destPath = resolveModPathSafe(active.modsDir, nextRelative);
+      let destPath = resolveModPathSafe(active.modsDir, nextRelative);
 
       const notifier = createDownloadNotifier(`update-${safeNext}`, safeNext, getMainWindow);
       try {
-        await modrinthClient.download(nextFile.url, destPath, {
-          sha512: nextFile.hashes.sha512,
-          size: nextFile.size,
-          onProgress: notifier.onProgress,
-        });
+        try {
+          await modrinthClient.download(nextFile.url, destPath, {
+            sha512: nextFile.hashes.sha512,
+            size: nextFile.size,
+            onProgress: notifier.onProgress,
+          });
+        } catch (dlBusyErr: any) {
+          const isSamePathLocked =
+            path.resolve(currentPath) === path.resolve(destPath) &&
+            ['EBUSY', 'EPERM', 'EACCES'].includes(dlBusyErr?.code);
+          if (!isSamePathLocked) {
+            throw dlBusyErr;
+          }
+          const ext = path.extname(safeNext) || '.jar';
+          const stem = safeNext.slice(0, safeNext.length - ext.length);
+          const safeVerTag = (nextVer.version_number || 'updated').replace(/[^a-zA-Z0-9._-]/g, '_');
+          const altName = `${stem}-${safeVerTag}${ext}`;
+          nextRelative =
+            currentSubfolder && currentSubfolder !== '.' ? `${currentSubfolder}/${altName}` : altName;
+          destPath = resolveModPathSafe(active.modsDir, nextRelative);
+          await modrinthClient.download(nextFile.url, destPath, {
+            sha512: nextFile.hashes.sha512,
+            size: nextFile.size,
+            onProgress: notifier.onProgress,
+          });
+        }
         notifier.done();
       } catch (dlErr) {
         notifier.failed();
         throw dlErr;
       }
 
+      const overlayConnected = desktopOverlayService.getStatus().connectedClients > 0;
       if (path.resolve(currentPath) !== path.resolve(destPath)) {
-        await rm(currentPath, { force: true }).catch(() => {});
+        try {
+          await rm(currentPath, { force: true });
+        } catch (rmErr: any) {
+          if (['EBUSY', 'EPERM', 'EACCES'].includes(rmErr?.code)) {
+            minecraftRelaunchManager.queueLockedOp({
+              action: 'remove',
+              modsDir: active.modsDir,
+              fileName: normalizedCurrent,
+            });
+            desktopOverlayService.notifyStatusUpdated();
+          }
+        }
       }
 
       const graph = new DependencyGraph(active.rootDir, active.gameVersion, active.loader);
@@ -1308,11 +1488,12 @@ async function computeInstanceStatus(active: any) {
         dependencies: reqDeps,
       });
 
+      const installedDepPaths: string[] = [];
       const missingDeps = reqDeps.filter((depId: string) => !graph.findMod(depId));
       if (missingDeps.length > 0) {
         let depNotifier: any = null;
         try {
-          await resolveAndInstallDependencies({
+          const depResult = await resolveAndInstallDependencies({
             mainModSlug: slug,
             mainVersion: nextVer,
             modsDir: active.modsDir,
@@ -1332,6 +1513,9 @@ async function computeInstanceStatus(active: any) {
               }
             },
           });
+          for (const dep of depResult.installed) {
+            installedDepPaths.push(path.join(active.modsDir, dep.filename));
+          }
         } catch (depErr) {
           console.warn('Dependency resolution notice during update:', depErr);
         }
@@ -1340,11 +1524,28 @@ async function computeInstanceStatus(active: any) {
       await graph.save();
       await profileSnapshotManager.syncActiveProfile();
 
+      let liveNote = '';
+      if (overlayConnected) {
+        const dispatchRes = desktopOverlayService.dispatchModAction({
+          action: 'update',
+          target: path.basename(destPath),
+          targetPaths: [...installedDepPaths, destPath],
+          oldTargetPath: path.resolve(currentPath) !== path.resolve(destPath) ? currentPath : undefined,
+          enable: true,
+          reason: `Diperbarui ke ${nextVer.version_number}`,
+        });
+        liveNote = dispatchRes.appliedImmediately
+          ? ' • Dikirim ke Companion Mod (Live Update Homescreen).'
+          : ' • Masuk Staged Queue (akan diterapkan di Homescreen).';
+      }
+
       const win = getMainWindow?.();
       win?.webContents.send('mods:changed');
       win?.webContents.send('instances:changed');
+      desktopOverlayService.notifyRenderer('mods:changed');
+      desktopOverlayService.notifyRenderer('instances:changed');
 
-      return { success: true };
+      return { success: true, message: `Berhasil memperbarui ke ${path.basename(destPath)}${liveNote}` };
     } catch (err: any) {
       return { success: false, error: err.message };
     }
@@ -1464,6 +1665,8 @@ async function computeInstanceStatus(active: any) {
 
       let updatedCount = 0;
       const errors: Array<{ filename: string; error: string }> = [];
+      const overlayConnected = desktopOverlayService.getStatus().connectedClients > 0;
+      const hotswapUpdates: Array<{ target: string; targetPaths: string[]; oldTargetPath?: string; versionNumber: string }> = [];
 
       for (const up of updates) {
         try {
@@ -1472,16 +1675,36 @@ async function computeInstanceStatus(active: any) {
           }
 
           const safeNext = path.basename(up.nextFile.filename);
-          const nextRelative = up.subfolder ? `${up.subfolder}/${safeNext}` : safeNext;
-          const newDest = resolveModPathSafe(active.modsDir, nextRelative);
+          let nextRelative = up.subfolder ? `${up.subfolder}/${safeNext}` : safeNext;
+          let newDest = resolveModPathSafe(active.modsDir, nextRelative);
 
           const notifier = createDownloadNotifier(`update-${safeNext}`, safeNext, getMainWindow);
           try {
-            await modrinthClient.download(up.nextFile.url, newDest, {
-              sha512: up.nextFile.hashes.sha512,
-              size: up.nextFile.size,
-              onProgress: notifier.onProgress,
-            });
+            try {
+              await modrinthClient.download(up.nextFile.url, newDest, {
+                sha512: up.nextFile.hashes.sha512,
+                size: up.nextFile.size,
+                onProgress: notifier.onProgress,
+              });
+            } catch (dlBusyErr: any) {
+              const isSamePathLocked =
+                path.resolve(up.currentPath) === path.resolve(newDest) &&
+                ['EBUSY', 'EPERM', 'EACCES'].includes(dlBusyErr?.code);
+              if (!isSamePathLocked) {
+                throw dlBusyErr;
+              }
+              const ext = path.extname(safeNext) || '.jar';
+              const stem = safeNext.slice(0, safeNext.length - ext.length);
+              const safeVerTag = (up.nextVersion.version_number || 'updated').replace(/[^a-zA-Z0-9._-]/g, '_');
+              const altName = `${stem}-${safeVerTag}${ext}`;
+              nextRelative = up.subfolder ? `${up.subfolder}/${altName}` : altName;
+              newDest = resolveModPathSafe(active.modsDir, nextRelative);
+              await modrinthClient.download(up.nextFile.url, newDest, {
+                sha512: up.nextFile.hashes.sha512,
+                size: up.nextFile.size,
+                onProgress: notifier.onProgress,
+              });
+            }
             notifier.done();
           } catch (dlErr) {
             notifier.failed();
@@ -1489,7 +1712,17 @@ async function computeInstanceStatus(active: any) {
           }
 
           if (path.resolve(up.currentPath) !== path.resolve(newDest)) {
-            await rm(up.currentPath, { force: true }).catch(() => {});
+            try {
+              await rm(up.currentPath, { force: true });
+            } catch (rmErr: any) {
+              if (['EBUSY', 'EPERM', 'EACCES'].includes(rmErr?.code)) {
+                minecraftRelaunchManager.queueLockedOp({
+                  action: 'remove',
+                  modsDir: active.modsDir,
+                  fileName: up.current,
+                });
+              }
+            }
           }
 
           const currentBase = path.posix.basename(up.current);
@@ -1517,11 +1750,12 @@ async function computeInstanceStatus(active: any) {
             dependencies: reqDeps,
           });
 
+          const installedDepPaths: string[] = [];
           const missingDeps = reqDeps.filter((depId: string) => !graph.findMod(depId));
           if (missingDeps.length > 0) {
             let depNotifier: any = null;
             try {
-              await resolveAndInstallDependencies({
+              const depResult = await resolveAndInstallDependencies({
                 mainModSlug: slug,
                 mainVersion: up.nextVersion,
                 modsDir: active.modsDir,
@@ -1541,11 +1775,20 @@ async function computeInstanceStatus(active: any) {
                   }
                 },
               });
+              for (const dep of depResult.installed) {
+                installedDepPaths.push(path.join(active.modsDir, dep.filename));
+              }
             } catch (depErr) {
               console.warn(`Dependency resolution warning during bulk update of ${safeNext}:`, depErr);
             }
           }
 
+          hotswapUpdates.push({
+            target: path.basename(newDest),
+            targetPaths: [...installedDepPaths, newDest],
+            oldTargetPath: path.resolve(up.currentPath) !== path.resolve(newDest) ? up.currentPath : undefined,
+            versionNumber: up.nextVersion.version_number,
+          });
           updatedCount++;
         } catch (itemErr: any) {
           errors.push({
@@ -1558,9 +1801,24 @@ async function computeInstanceStatus(active: any) {
       if (updatedCount > 0) {
         await graph.save();
         await profileSnapshotManager.syncActiveProfile();
+        if (overlayConnected) {
+          for (const hsu of hotswapUpdates) {
+            desktopOverlayService.dispatchModAction({
+              action: 'update',
+              target: hsu.target,
+              targetPaths: hsu.targetPaths,
+              oldTargetPath: hsu.oldTargetPath,
+              enable: true,
+              reason: `Diperbarui ke ${hsu.versionNumber}`,
+            });
+          }
+          desktopOverlayService.notifyStatusUpdated();
+        }
         const win = getMainWindow?.();
         win?.webContents.send('mods:changed');
         win?.webContents.send('instances:changed');
+        desktopOverlayService.notifyRenderer('mods:changed');
+        desktopOverlayService.notifyRenderer('instances:changed');
       }
 
       return {
@@ -1894,6 +2152,7 @@ async function computeInstanceStatus(active: any) {
           }
 
           await graph.save();
+          desktopOverlayService.triggerAssetReload('shader');
 
           const depMsg = depCount > 0 ? ` (+ ${depCount} dependensi otomatis dipasang)` : '';
           return { success: true, message: `Shader pack ${safeName} berhasil dipasang.${depMsg}` };
@@ -1952,6 +2211,7 @@ async function computeInstanceStatus(active: any) {
           }
 
           await graph.save();
+          desktopOverlayService.triggerAssetReload('resourcepack');
 
           const depMsg = depCount > 0 ? ` (+ ${depCount} dependensi otomatis dipasang)` : '';
           return { success: true, message: `Resource pack ${safeName} berhasil dipasang.${depMsg}` };
@@ -2095,6 +2355,7 @@ async function computeInstanceStatus(active: any) {
         });
 
         let depCount = 0;
+        const installedDepPaths: string[] = [];
         try {
           const project = await modrinthClient.getProject(slugOrId).catch(() => undefined);
           let depNotifier: any = null;
@@ -2120,6 +2381,9 @@ async function computeInstanceStatus(active: any) {
             },
           });
           depCount = depResult.installed.length;
+          for (const dep of depResult.installed) {
+            installedDepPaths.push(path.join(active.modsDir, dep.filename));
+          }
         } catch (depErr) {
           console.warn('Dependency resolution notice:', depErr);
         }
@@ -2127,8 +2391,27 @@ async function computeInstanceStatus(active: any) {
         await graph.save();
         await profileSnapshotManager.syncActiveProfile();
 
+        const targetPaths = [...installedDepPaths, destPath];
+        const dispatchRes = desktopOverlayService.dispatchModAction({
+          action: 'install',
+          target: safeDest,
+          targetPaths,
+          enable: true,
+          reason: 'Dipasang melalui LoadModer',
+        });
+
+        const win = getMainWindow?.();
+        win?.webContents.send('mods:changed');
+        desktopOverlayService.notifyRenderer('mods:changed');
+
         const depMsg = depCount > 0 ? ` (+ ${depCount} dependensi otomatis dipasang)` : '';
-        return { success: true, message: `Berhasil menginstal ${safeDest}${depMsg}` };
+        const liveNote =
+          desktopOverlayService.getStatus().connectedClients > 0
+            ? dispatchRes.appliedImmediately
+              ? ' • Dikirim ke Companion Mod (Homescreen Hot-Swap).'
+              : ' • Masuk Staged Queue (akan diterapkan di Homescreen).'
+            : '';
+        return { success: true, message: `Berhasil menginstal ${safeDest}${depMsg}${liveNote}` };
       } catch (err: any) {
         console.error('Error installing project:', err);
         return { success: false, error: err.message };
@@ -2170,6 +2453,9 @@ async function computeInstanceStatus(active: any) {
             filters: [{ name: 'Modrinth Modpack', extensions: ['mrpack'] }],
             title: 'Pilih Berkas .mrpack Modpack',
           });
+          if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+            win.webContents.focus();
+          }
           if (res.canceled || res.filePaths.length === 0) return { success: false };
           mrpackPath = res.filePaths[0];
         }
@@ -2465,6 +2751,9 @@ async function computeInstanceStatus(active: any) {
               : { name: 'ZIP Archive (*.zip)', extensions: ['zip'] },
           ],
         });
+        if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+          win.webContents.focus();
+        }
 
         if (res.canceled || !res.filePath) {
           return { success: false, error: 'Dibatalkan oleh pengguna' };
@@ -2691,6 +2980,9 @@ async function computeInstanceStatus(active: any) {
       filters: [{ name: 'Modrinth Modpack', extensions: ['mrpack'] }],
       title: 'Pilih Berkas .mrpack Modpack',
     });
+    if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+      win.webContents.focus();
+    }
     if (res.canceled || res.filePaths.length === 0) return null;
     return res.filePaths[0];
   });
@@ -2706,11 +2998,321 @@ async function computeInstanceStatus(active: any) {
   ipcMain.handle('updater:download', async (event, assetUrl: string, fileName: string, expectedSha256?: string, expectedSize?: number, expectedSha512?: string) => {
     const win = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow?.();
     return await desktopUpdater.download(assetUrl, fileName, expectedSha256, expectedSize, expectedSha512, (progress) => {
-      win?.webContents.send('updater:progress', progress);
+      safeSend(win, 'updater:progress', progress);
     });
   });
 
   ipcMain.handle('updater:install', async (_event, filePath: string, silent: boolean = false) => {
     return await desktopUpdater.install(filePath, silent);
   });
+
+  desktopOverlayService.onStatusChange((status) => {
+    safeSend(getMainWindow?.(), 'overlay:statusChanged', status);
+  });
+
+  desktopOverlayService.onClientConfigSync(async (cfg) => {
+    const patch: { overlayKeybind?: typeof cfg.keybind; hudConfig?: typeof cfg.hudConfig } = {
+      overlayKeybind: cfg.keybind,
+    };
+    if (cfg.hudConfig) {
+      patch.hudConfig = cfg.hudConfig;
+    }
+    const updated = await updateDesktopSettings(patch);
+    safeSend(getMainWindow?.(), 'app:settingsChanged', updated);
+    desktopOverlayService.notifyRenderer('app:settingsChanged', updated);
+  });
+
+  const syncGraphAfterQueuedRemovals = async (modsDir: string) => {
+    try {
+      await instanceConfig.load();
+      const active = instanceConfig.getActiveInstance();
+      if (!active?.rootDir) return;
+      const graph = new DependencyGraph(active.rootDir);
+      await graph.load();
+      await graph.reconcileWithDisk(modsDir, active.rootDir);
+      await graph.save();
+    } catch {}
+  };
+
+  const applySingleLockedOp = async (op: {
+    action: 'toggle' | 'remove';
+    modsDir: string;
+    fileName: string;
+    enable?: boolean;
+  }) => {
+    if (op.action === 'toggle') {
+      await toggleModFile(op.modsDir, op.fileName, Boolean(op.enable), { skipProcessGuard: true });
+    } else if (op.action === 'remove') {
+      const safeTarget = resolveModPathSafe(op.modsDir, op.fileName);
+      await rm(safeTarget, { force: true });
+      await syncGraphAfterQueuedRemovals(op.modsDir);
+    }
+    await profileSnapshotManager.syncActiveProfile().catch(() => {});
+    safeSend(getMainWindow?.(), 'mods:changed');
+    desktopOverlayService.notifyRenderer('mods:changed');
+  };
+
+  desktopOverlayService.setLockedOpsApplier(
+    async (ops) => {
+      const touchedDirs = new Set<string>();
+      for (const op of ops) {
+        try {
+          if (op.action === 'toggle') {
+            await toggleModFile(op.modsDir, op.fileName, Boolean(op.enable), { skipProcessGuard: true });
+          } else if (op.action === 'remove') {
+            const safeTarget = resolveModPathSafe(op.modsDir, op.fileName);
+            await rm(safeTarget, { force: true });
+            touchedDirs.add(op.modsDir);
+          }
+        } catch (err) {
+          console.warn(`[LoadModer Relaunch] Failed pending op ${op.action} on ${op.fileName}:`, err);
+        }
+      }
+      for (const dir of touchedDirs) {
+        await syncGraphAfterQueuedRemovals(dir);
+      }
+      await profileSnapshotManager.syncActiveProfile().catch(() => {});
+      safeSend(getMainWindow?.(), 'mods:changed');
+      desktopOverlayService.notifyRenderer('mods:changed');
+    },
+    applySingleLockedOp
+  );
+
+  ipcMain.handle('overlay:getStatus', async () => {
+    return desktopOverlayService.getStatus();
+  });
+
+  ipcMain.handle('overlay:setEnabled', async (_event, enabled: boolean) => {
+    return await desktopOverlayService.setEnabled(Boolean(enabled));
+  });
+
+  ipcMain.handle('overlay:setPauseOnOpen', async (_event, enabled: boolean) => {
+    await syncSharedOverlayConfig({ pauseOnOpen: Boolean(enabled) });
+    return desktopOverlayService.setPauseOnOpen(Boolean(enabled));
+  });
+
+  ipcMain.handle('overlay:setScale', async (_event, scale: number) => {
+    return desktopOverlayService.setOverlayScale(Number(scale));
+  });
+
+  ipcMain.handle('overlay:setKeybind', async (_event, rawKeybind: unknown) => {
+    const normalized = normalizeOverlayKeybind(rawKeybind);
+    const updatedSettings = await updateDesktopSettings({ overlayKeybind: normalized });
+    const status = desktopOverlayService.setOverlayKeybind(normalized);
+    safeSend(getMainWindow?.(), 'app:settingsChanged', updatedSettings);
+    desktopOverlayService.notifyRenderer('app:settingsChanged', updatedSettings);
+    lifecycleHooks?.onDesktopSettingsChanged?.();
+    return status;
+  });
+
+  ipcMain.handle('overlay:setHudConfig', async (_event, rawHudConfig: unknown) => {
+    const currentSettings = isDesktopSettingsLoaded()
+      ? getCachedDesktopSettings()
+      : await loadDesktopSettings();
+    const normalized = normalizeHudPinConfig(rawHudConfig, currentSettings.hudConfig);
+    const updatedSettings = await updateDesktopSettings({ hudConfig: normalized });
+    const status = desktopOverlayService.setHudConfig(normalized);
+    safeSend(getMainWindow?.(), 'app:settingsChanged', updatedSettings);
+    desktopOverlayService.notifyRenderer('app:settingsChanged', updatedSettings);
+    lifecycleHooks?.onDesktopSettingsChanged?.();
+    return status;
+  });
+
+  ipcMain.handle('companion:getStatus', async () => {
+    await instanceConfig.load();
+    const active = instanceConfig.getActiveInstance();
+    const status = await getCompanionModStatus(active ?? null);
+    const settings = isDesktopSettingsLoaded() ? getCachedDesktopSettings() : await loadDesktopSettings();
+    return {
+      ...status,
+      appVersion: APP_VERSION,
+      onboardingDismissed: settings.companionOnboardingDismissedVersion === APP_VERSION,
+    };
+  });
+
+  ipcMain.handle('companion:install', async (_event, targetId?: string) => {
+    try {
+      await instanceConfig.load();
+      const active = instanceConfig.getActiveInstance();
+      if (!active?.modsDir) {
+        return { success: false, error: 'Instance Minecraft aktif belum dipilih.' };
+      }
+      const status = await getCompanionModStatus(active ?? null);
+      const artifact = targetId
+        ? status.availableTargets.find((a) => a.id === targetId) ?? status.recommendedTarget
+        : status.recommendedTarget;
+      if (!artifact) {
+        return {
+          success: false,
+          error: `Belum tersedia Companion Mod untuk ${active.loader || 'fabric'} MC ${active.gameVersion || '?'}.`,
+        };
+      }
+      const res = await installCompanionModToInstance(active.modsDir, artifact);
+      await profileSnapshotManager.syncActiveProfile().catch(() => {});
+      safeSend(getMainWindow?.(), 'mods:changed');
+      desktopOverlayService.notifyRenderer('mods:changed');
+      return { success: true, fileName: res.fileName, installedPath: res.installedPath };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Gagal memasang Companion Mod.' };
+    }
+  });
+
+  ipcMain.handle('companion:exportZip', async (event, targetId?: string) => {
+    try {
+      await instanceConfig.load();
+      const active = instanceConfig.getActiveInstance();
+      const { artifacts } = await listHybridCompanionArtifacts();
+      const status = await getCompanionModStatus(active ?? null);
+      const artifact = targetId
+        ? artifacts.find((a) => a.id === targetId) ?? status.recommendedTarget ?? artifacts[0]
+        : status.recommendedTarget ?? artifacts[0];
+      if (!artifact) {
+        return { success: false, error: 'Paket Companion Mod belum tersedia untuk diekspor.' };
+      }
+      const win = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow?.();
+      const defaultName = `LoadModer-Companion-${artifact.loader}-mc${artifact.mcVersion}.zip`;
+      const saveRes = await dialog.showSaveDialog(win!, {
+        title: 'Simpan Paket ZIP LoadModer Companion Mod',
+        defaultPath: path.join(os.homedir(), 'Downloads', defaultName),
+        filters: [{ name: 'ZIP Archive', extensions: ['zip'] }],
+      });
+      if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+        win.webContents.focus();
+      }
+      if (saveRes.canceled || !saveRes.filePath) {
+        return { success: false, canceled: true };
+      }
+      const exported = await exportCompanionModZip(artifact, saveRes.filePath);
+      shell.showItemInFolder(exported.zipPath);
+      return { success: true, zipPath: exported.zipPath, fileName: exported.fileName };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Gagal membuat paket ZIP.' };
+    }
+  });
+
+  ipcMain.handle('companion:dismissOnboarding', async () => {
+    const updated = await updateDesktopSettings({ companionOnboardingDismissedVersion: APP_VERSION });
+    safeSend(getMainWindow?.(), 'app:settingsChanged', updated);
+    return { success: true };
+  });
+
+  ipcMain.handle('app:getDesktopSettings', async () => {
+    if (!isDesktopSettingsLoaded()) {
+      return await loadDesktopSettings();
+    }
+    return getCachedDesktopSettings();
+  });
+
+  ipcMain.handle('app:setMinimizeToTray', async (_event, enabled: boolean) => {
+    const updated = await updateDesktopSettings({ minimizeToTray: Boolean(enabled) });
+    safeSend(getMainWindow?.(), 'app:settingsChanged', updated);
+    desktopOverlayService.notifyRenderer('app:settingsChanged', updated);
+    lifecycleHooks?.onDesktopSettingsChanged?.();
+    return updated;
+  });
+
+  ipcMain.handle('app:showMainWindow', async () => {
+    lifecycleHooks?.onHideTrayMenu?.();
+    lifecycleHooks?.onShowMainWindow?.();
+    return { success: true };
+  });
+
+  ipcMain.handle('app:hideTrayMenu', async () => {
+    lifecycleHooks?.onHideTrayMenu?.();
+    return { success: true };
+  });
+
+  ipcMain.handle('app:quit', async () => {
+    lifecycleHooks?.onQuitApp?.();
+    return { success: true };
+  });
+
+  ipcMain.handle('overlay:close', async () => {
+    desktopOverlayService.closeOverlay();
+    return { success: true };
+  });
+
+  ipcMain.handle('overlay:relaunchMinecraft', async () => {
+    return { success: desktopOverlayService.relaunchMinecraft() };
+  });
+
+  ipcMain.handle('overlay:cancelPendingOp', async (_event, idOrFileName: string) => {
+    const cancelled = desktopOverlayService.cancelPendingLockedOp(String(idOrFileName || ''));
+    return { success: cancelled, status: desktopOverlayService.getStatus() };
+  });
+
+  ipcMain.handle('overlay:getJbrStatus', async (_event, mcVersion?: string) => {
+    const active = instanceConfig.getActiveInstance();
+    const resolvedVer = mcVersion || desktopOverlayService.getStatus().context.mcVersion || active?.gameVersion;
+    return {
+      ...getJbrRuntimeStatus(resolvedVer),
+      enhancedHotSwapEnabled: getCachedDesktopSettings().enhancedHotSwapRuntime,
+      activeInMinecraft: Boolean(desktopOverlayService.getStatus().context.enhancedHotSwap),
+    };
+  });
+
+  ipcMain.handle('overlay:setEnhancedHotSwap', async (_event, enabled: boolean) => {
+    const updated = await updateDesktopSettings({ enhancedHotSwapRuntime: Boolean(enabled) });
+    safeSend(getMainWindow?.(), 'app:settingsChanged', updated);
+    desktopOverlayService.notifyStatusUpdated();
+    return { success: true, settings: updated, status: desktopOverlayService.getStatus() };
+  });
+
+  ipcMain.handle('overlay:installJbr', async (_event, options?: { mcVersion?: string; switchNow?: boolean }) => {
+    const active = instanceConfig.getActiveInstance();
+    const resolvedVer =
+      options?.mcVersion || desktopOverlayService.getStatus().context.mcVersion || active?.gameVersion;
+    const major = resolveJbrMajorForMcVersion(resolvedVer);
+
+    const emitProgress = () => {
+      const snap = desktopOverlayService.getStatus();
+      desktopOverlayService.notifyStatusUpdated();
+      safeSend(getMainWindow?.(), 'overlay:statusChanged', snap);
+    };
+
+    const res = await installJbrRuntime(major, () => {
+      emitProgress();
+    });
+    if (!res.success) {
+      emitProgress();
+      return { success: false, error: res.error };
+    }
+
+    const updated = await updateDesktopSettings({ enhancedHotSwapRuntime: true });
+    safeSend(getMainWindow?.(), 'app:settingsChanged', updated);
+    emitProgress();
+
+    let relaunched = false;
+    if (options?.switchNow && desktopOverlayService.getStatus().connectedClients > 0) {
+      relaunched = desktopOverlayService.relaunchMinecraft();
+    }
+    return {
+      success: true,
+      major,
+      javaExePath: res.javaExePath,
+      relaunched,
+      status: desktopOverlayService.getStatus(),
+    };
+  });
+
+  ipcMain.handle('overlay:triggerAssetReload', async (_event, assetType: 'shader' | 'resourcepack' | 'all') => {
+    const validType = assetType === 'shader' || assetType === 'resourcepack' ? assetType : 'all';
+    return { success: desktopOverlayService.triggerAssetReload(validType) };
+  });
+
+  ipcMain.handle(
+    'overlay:dispatchModAction',
+    async (
+      _event,
+      action: {
+        action: 'install' | 'update' | 'toggle' | 'remove';
+        target: string;
+        targetPaths?: string[];
+        enable?: boolean;
+        reason: string;
+      }
+    ) => {
+      return desktopOverlayService.dispatchModAction(action);
+    }
+  );
 }

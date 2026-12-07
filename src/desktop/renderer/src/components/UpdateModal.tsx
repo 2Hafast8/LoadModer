@@ -85,6 +85,12 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     }
 
     let cancelled = false;
+    const handleKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !downloading && !isInstalling) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
     const unsubscribe = window.api.updater?.onProgress?.((progress: UpdateDownloadProgress) => {
       setDownloadProgress(progress);
     });
@@ -113,9 +119,10 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 
     return () => {
       cancelled = true;
+      window.removeEventListener('keydown', handleKey);
       unsubscribe?.();
     };
-  }, [isOpen, updateInfo?.updateAvailable, updateInfo?.latestVersion, updateInfo?.setupAsset?.name, updateInfo?.portableAsset?.name]);
+  }, [isOpen, downloading, isInstalling, onClose, updateInfo?.updateAvailable, updateInfo?.latestVersion, updateInfo?.setupAsset?.name, updateInfo?.portableAsset?.name]);
 
   if (!isOpen || !updateInfo) return null;
 
@@ -202,10 +209,10 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   // STATE 1: APP IS ALREADY UP TO DATE (No pending update)
   if (!updateInfo.updateAvailable) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-        <div className="bg-obsidian-surface border border-obsidian-border rounded-xl shadow-2xl w-full max-w-lg flex flex-col overflow-hidden">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="bg-obsidian-surface border border-obsidian-border rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
           {/* Header */}
-          <div className="px-5 py-4 border-b border-obsidian-border flex items-center justify-between bg-obsidian-card/60">
+          <div className="px-5 py-4 border-b border-obsidian-border flex items-center justify-between bg-obsidian-card/60 shrink-0">
             <div className="flex items-center space-x-2.5">
               <div className="w-8 h-8 rounded-lg bg-emerald-tint border border-emerald-primary/30 flex items-center justify-center text-emerald-primary">
                 <CheckCircle2 className="w-4 h-4" />
@@ -221,7 +228,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           </div>
 
           {/* Body */}
-          <div className="p-6 space-y-5 text-center">
+          <div className="p-6 space-y-5 text-center overflow-y-auto flex-1 min-h-0">
             <div className="w-16 h-16 rounded-full bg-emerald-tint border border-emerald-primary/40 flex items-center justify-center mx-auto text-emerald-primary shadow-lg shadow-emerald-950/20">
               <ShieldCheck className="w-8 h-8" />
             </div>
@@ -298,7 +305,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               )}
               <button
                 onClick={onClose}
-                className="px-4 py-1.5 rounded bg-emerald-primary text-black font-semibold text-xs hover:bg-emerald-hover transition-colors shadow-sm cursor-pointer"
+                className="px-4 py-1.5 rounded bg-emerald-primary text-black font-semibold text-xs hover:bg-emerald-active transition-colors shadow-sm cursor-pointer"
               >
                 {t.common.back || 'OK'}
               </button>
@@ -445,7 +452,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 py-3.5 border-t border-obsidian-border bg-obsidian-card/40 flex items-center justify-between">
+        <div className="px-5 py-3.5 border-t border-obsidian-border bg-obsidian-card/40 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center space-x-3">
             <button
               onClick={handleOpenGitHub}
@@ -488,7 +495,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 {updateInfo.setupAsset && (
                   <button
                     onClick={() => handleDownload(false)}
-                    className="flex items-center space-x-1.5 px-4 py-1.5 rounded bg-emerald-primary text-black font-semibold text-xs hover:bg-emerald-hover transition-colors shadow-sm cursor-pointer"
+                    className="flex items-center space-x-1.5 px-4 py-1.5 rounded bg-emerald-primary text-black font-semibold text-xs hover:bg-emerald-active transition-colors shadow-sm cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>{t.updater.installSetup}</span>
@@ -511,7 +518,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 <button
                   onClick={handleInstallNow}
                   disabled={isInstalling}
-                  className="flex items-center space-x-2 px-5 py-2 rounded-lg bg-emerald-primary text-black font-bold text-xs hover:bg-emerald-hover transition-all shadow-md cursor-pointer disabled:opacity-50"
+                  className="flex items-center space-x-2 px-5 py-2 rounded-lg bg-emerald-primary text-black font-bold text-xs hover:bg-emerald-active transition-all shadow-md cursor-pointer disabled:opacity-50"
                 >
                   {isInstalling ? (
                     <>

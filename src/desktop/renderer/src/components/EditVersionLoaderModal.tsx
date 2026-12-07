@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Cpu, X, CheckCircle2, AlertCircle, Loader2, Sparkles, Layers } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext.js';
 
@@ -36,8 +36,13 @@ export const EditVersionLoaderModal: React.FC<EditVersionLoaderModalProps> = ({
   const [fetchingVersions, setFetchingVersions] = useState(false);
   const [resultMessage, setResultMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (!isOpen) return;
+    setResultMessage(null);
+    setErrorMessage(null);
+    setLoading(false);
     if (instance) {
       if (instance.loader && ['fabric', 'forge', 'neoforge', 'quilt'].includes(instance.loader.toLowerCase())) {
         setLoader(instance.loader.toLowerCase() as any);
@@ -46,7 +51,24 @@ export const EditVersionLoaderModal: React.FC<EditVersionLoaderModalProps> = ({
         setGameVersion(instance.gameVersion);
       }
     }
-  }, [instance]);
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, [isOpen, instance?.id]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !loading) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, loading, onClose]);
 
   useEffect(() => {
     if (errorMessage) {
@@ -63,14 +85,26 @@ export const EditVersionLoaderModal: React.FC<EditVersionLoaderModalProps> = ({
       setFetchingVersions(true);
       try {
         const list = await window.api.minecraft.getVersions();
-        if (list && list.length > 0) {
-          setVersions(list);
+        const normalized = Array.isArray(list)
+          ? list.map((v: any) => (typeof v === 'string' ? v : v?.id)).filter(Boolean)
+          : [];
+        if (normalized.length > 0) {
+          const withCurrent =
+            instance?.gameVersion && !normalized.includes(instance.gameVersion)
+              ? [instance.gameVersion, ...normalized]
+              : normalized;
+          setVersions(withCurrent);
           if (!instance?.gameVersion) {
-            setGameVersion(list[0]);
+            setGameVersion(withCurrent[0]);
           }
         }
       } catch {
-        setVersions(['1.21.4', '1.21.1', '1.20.4', '1.20.1', '1.19.4', '1.18.2', '1.16.5']);
+        const fallback = ['1.21.4', '1.21.1', '1.20.4', '1.20.1', '1.19.4', '1.18.2', '1.16.5'];
+        const withCurrent =
+          instance?.gameVersion && !fallback.includes(instance.gameVersion)
+            ? [instance.gameVersion, ...fallback]
+            : fallback;
+        setVersions(withCurrent);
       } finally {
         setFetchingVersions(false);
       }
@@ -97,12 +131,14 @@ export const EditVersionLoaderModal: React.FC<EditVersionLoaderModalProps> = ({
               .replace('{saved}', String(res.savedCount ?? 0))
               .replace('{restored}', String(res.restoredCount ?? 0))
           );
-          setTimeout(() => {
+          closeTimerRef.current = window.setTimeout(() => {
+            closeTimerRef.current = null;
             onSaved();
             onClose();
           }, 1500);
         } else {
           setErrorMessage(res.error || t.modalVersion?.syncFailed || 'Gagal mengubah profil versi.');
+          setLoading(false);
         }
       } else {
         const res = await window.api.instances.updateConfig(instance.id, {
@@ -115,25 +151,26 @@ export const EditVersionLoaderModal: React.FC<EditVersionLoaderModalProps> = ({
               .replace('{loader}', loader.toUpperCase())
               .replace('{version}', gameVersion)
           );
-          setTimeout(() => {
+          closeTimerRef.current = window.setTimeout(() => {
+            closeTimerRef.current = null;
             onSaved();
             onClose();
           }, 1200);
         } else {
           setErrorMessage(res.error || t.modalVersion?.configFailed || 'Gagal memperbarui konfigurasi.');
+          setLoading(false);
         }
       }
     } catch (err: any) {
       setErrorMessage(err.message || t.modalVersion?.processError || 'Terjadi kesalahan saat memproses.');
-    } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="w-full max-w-lg bg-obsidian-card border border-obsidian-border rounded-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-obsidian-surface">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
+      <div className="w-full max-w-lg max-h-[88vh] flex flex-col bg-obsidian-card border border-obsidian-border rounded-xl shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-obsidian-surface shrink-0">
           <div className="flex items-center gap-2.5">
             <Cpu className="w-5 h-5 text-emerald-400" />
             <div>
@@ -150,7 +187,7 @@ export const EditVersionLoaderModal: React.FC<EditVersionLoaderModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
           {resultMessage && (
             <div className="p-3 bg-emerald-950/40 border border-emerald-500/30 rounded-lg text-xs text-emerald-300 flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />

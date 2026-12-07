@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -54,10 +54,25 @@ export const CrashLogViewer: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [disablingMod, setDisablingMod] = useState(false);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const loadAnalysis = async () => {
+  const showNotice = (msg: string) => {
+    if (noticeTimerRef.current) {
+      clearTimeout(noticeTimerRef.current);
+    }
+    setActionNotice(msg);
+    noticeTimerRef.current = setTimeout(() => {
+      setActionNotice(null);
+      noticeTimerRef.current = null;
+    }, 3500);
+  };
+
+  const loadAnalysis = async (preserveNotice = false) => {
     setLoading(true);
-    setActionNotice(null);
+    if (!preserveNotice) {
+      setActionNotice(null);
+    }
     try {
       const res = await window.api.logs.analyze();
       setReport(res);
@@ -72,16 +87,25 @@ export const CrashLogViewer: React.FC = () => {
 
   useEffect(() => {
     loadAnalysis();
+    return () => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
   }, []);
 
-  const handleCopyLog = () => {
+  const handleCopyLog = async () => {
     if (!rawLog) return;
-    navigator.clipboard.writeText(rawLog);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(rawLog);
+      setCopied(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+    } catch (err: any) {
+      showNotice(err?.message || t.common.error);
+    }
   };
 
-  const handleCopyDiagnosticSummary = () => {
+  const handleCopyDiagnosticSummary = async () => {
     if (!report) return;
     const summaryText = `${t.logs?.diagCopyHeader || '=== LoadModer Diagnostic Report ==='}
 ${t.logs?.diagCopySource || 'Source File:'} ${report.sourceFile || 'latest.log'} (${report.sourceType || 'log'})
@@ -90,9 +114,12 @@ ${t.logs?.diagCopyCulprit || 'Primary Culprit:'} ${report.culprit || (t.logs?.un
 ${t.logs?.diagCopyDetail || 'Issue Details:'} ${report.summary || '-'}
 ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}`;
 
-    navigator.clipboard.writeText(summaryText);
-    setActionNotice(t.logs?.diagCopiedNotice || 'Ringkasan diagnosa berhasil disalin ke clipboard!');
-    setTimeout(() => setActionNotice(null), 3000);
+    try {
+      await navigator.clipboard.writeText(summaryText);
+      showNotice(t.logs?.diagCopiedNotice || 'Ringkasan diagnosa berhasil disalin ke clipboard!');
+    } catch (err: any) {
+      showNotice(err?.message || t.common.error);
+    }
   };
 
   const handleOpenFolder = async (folderType: 'crash-reports' | 'logs' | 'config') => {
@@ -101,9 +128,17 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
       const active = instData?.active;
       if (!active?.rootDir) return;
       const targetPath = `${active.rootDir}\\${folderType}`;
-      await window.api.instances.openFolder(targetPath);
+      const res = await window.api.instances.openFolder(targetPath);
+      if (res && !res.success) {
+        showNotice(
+          (t.logs?.openFolderFailedNotice || 'Gagal membuka folder: {error}').replace(
+            '{error}',
+            res.error || t.common.error
+          )
+        );
+      }
     } catch (err: any) {
-      setActionNotice(
+      showNotice(
         (t.logs?.openFolderFailedNotice || 'Gagal membuka folder: {error}').replace('{error}', err.message)
       );
     }
@@ -115,19 +150,19 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
     try {
       const res = await window.api.mods.toggle(targetFile, false);
       if (res.success) {
-        setActionNotice(
+        showNotice(
           (t.logs?.modDisabledNotice || 'Mod "{mod}" berhasil dinonaktifkan! Jalankan kembali Minecraft.')
             .replace('{mod}', targetFile)
         );
-        loadAnalysis();
+        await loadAnalysis(true);
       } else {
-        setActionNotice(
+        showNotice(
           (t.logs?.modDisableFailedNotice || 'Gagal menonaktifkan mod: {error}')
             .replace('{error}', res.error || '')
         );
       }
     } catch (err: any) {
-      setActionNotice(`Error: ${err.message}`);
+      showNotice(`Error: ${err.message}`);
     } finally {
       setDisablingMod(false);
     }
@@ -147,12 +182,12 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
   return (
     <div className="space-y-4">
       {/* Top Toolbar */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs text-zinc-400">
           {report?.sourceFile ? (
-            <span className="flex items-center space-x-1.5">
+            <span className="flex flex-wrap items-center gap-1.5 min-w-0">
               <span>{t.logs?.analyzedFile || 'Berkas yang Dianalisis:'}</span>
-              <code className="text-emerald-400 font-mono bg-obsidian-card px-2 py-0.5 rounded border border-obsidian-border font-semibold">
+              <code className="text-emerald-400 font-mono bg-obsidian-card px-2 py-0.5 rounded border border-obsidian-border font-semibold break-all">
                 {report.sourceFile}
               </code>
             </span>
@@ -161,7 +196,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
           )}
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => handleOpenFolder('crash-reports')}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-obsidian-surface hover:bg-obsidian-hover border border-obsidian-border text-nordic-muted hover:text-nordic-text rounded-lg text-xs font-medium transition-colors cursor-pointer"
@@ -172,7 +207,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
           </button>
 
           <button
-            onClick={loadAnalysis}
+            onClick={() => loadAnalysis()}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-obsidian-surface hover:bg-obsidian-hover border border-obsidian-border text-nordic-text rounded-lg text-xs font-medium transition-colors cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -182,7 +217,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
       </div>
 
       {actionNotice && (
-        <div className="p-3 bg-emerald-950/40 border border-emerald-500/40 rounded-xl text-xs text-emerald-300 flex items-center justify-between animate-in fade-in">
+        <div className="p-3 bg-emerald-950/40 border border-emerald-500/40 rounded-xl text-xs text-emerald-300 flex items-center justify-between animate-fade-in">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{actionNotice}</span>
@@ -207,7 +242,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
       ) : (
         /* Actionable Crash Analysis Card */
         <div className="p-5 rounded-xl border border-red-500/40 bg-obsidian-card shadow-2xl space-y-4">
-          <div className="flex items-start justify-between gap-3 border-b border-obsidian-border pb-3">
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-obsidian-border pb-3">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-red-950/60 border border-red-500/40 flex items-center justify-center text-red-400 shrink-0">
                 <AlertTriangle className="w-4 h-4" />
@@ -223,7 +258,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
               </div>
             </div>
 
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={handleCopyDiagnosticSummary}
                 className="flex items-center space-x-1 px-2.5 py-1 rounded bg-obsidian-card border border-obsidian-border text-[11px] text-zinc-300 hover:text-emerald-400 hover:border-emerald-400/40 transition-colors cursor-pointer"
@@ -236,7 +271,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
           </div>
 
           {/* Root Cause & Summary */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(210px,100%),1fr))] gap-3 text-xs">
             <div className="p-3 bg-obsidian-card border border-obsidian-border rounded-lg space-y-1">
               <span className="text-[10px] font-mono uppercase text-nordic-faint block font-semibold">
                 {t.logs?.primaryCulprit || 'Penyebab Utama (Culprit)'}
@@ -273,7 +308,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
               <span>{t.logs?.recommendedFixAction || 'Saran Tindakan Perbaikan:'}</span>
             </div>
             <p className="text-nordic-text text-xs leading-relaxed">
-              {report.solution || 'Lakukan pengujian dengan menonaktifkan mod yang baru dipasang atau gunakan tab Diagnostik Bisect.'}
+              {report.solution || t.uiExtras.defaultCrashSolution}
             </p>
 
             {/* Direct Action Buttons */}
@@ -344,7 +379,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
 
           {showRawLog && (
             <div className="p-3 border-t border-obsidian-border">
-              <div className="flex justify-between items-center mb-2">
+              <div className="flex flex-wrap justify-between items-center gap-2 mb-2">
                 <span className="text-[11px] text-nordic-faint font-mono">
                   {t.logs?.rawLogTraceHeader || 'Potongan Log / Stack Trace Terakhir'}
                 </span>
@@ -357,7 +392,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
                 </button>
               </div>
 
-              <pre className="max-h-72 overflow-y-auto p-3 bg-obsidian-bg/80 rounded-lg text-[11px] font-mono text-nordic-muted leading-relaxed border border-obsidian-border whitespace-pre-wrap">
+              <pre className="max-h-72 overflow-y-auto overflow-x-auto p-3 bg-obsidian-bg/80 rounded-lg text-[11px] font-mono text-nordic-muted leading-relaxed border border-obsidian-border whitespace-pre-wrap break-all">
                 {rawLog}
               </pre>
             </div>

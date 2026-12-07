@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Package, X, RefreshCw, AlertTriangle, ShieldCheck, CheckCircle2, Folder, Layers, HardDrive } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext.js';
 
@@ -80,6 +81,17 @@ export const ModpackInstallModal: React.FC<ModpackInstallModalProps> = ({
     resolve();
   }, [isOpen, targetInfo]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !submitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose, submitting]);
+
   if (!isOpen || !targetInfo) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -94,16 +106,16 @@ export const ModpackInstallModal: React.FC<ModpackInstallModalProps> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-obsidian-surface border border-obsidian-border rounded-lg shadow-2xl max-w-lg w-full overflow-hidden flex flex-col">
+  const modalContent = (
+    <div className="fixed inset-0 z-[8000] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
+      <div className="bg-obsidian-surface border border-obsidian-border rounded-lg shadow-2xl max-w-lg w-full max-h-[88vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-obsidian-border bg-obsidian-card/40">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded bg-emerald-primary/10 border border-emerald-primary/30 flex items-center justify-center">
+        <div className="flex items-center justify-between p-4 border-b border-obsidian-border bg-obsidian-card/40 shrink-0">
+          <div className="flex items-center space-x-2.5 min-w-0">
+            <div className="w-8 h-8 rounded bg-emerald-primary/10 border border-emerald-primary/30 flex items-center justify-center shrink-0">
               <Layers className="w-4 h-4 text-emerald-primary" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-sm font-semibold text-nordic-text">
                 {t.modpackModal.title}
               </h2>
@@ -115,14 +127,14 @@ export const ModpackInstallModal: React.FC<ModpackInstallModalProps> = ({
           <button
             onClick={onClose}
             disabled={submitting}
-            className="p-1 rounded text-nordic-muted hover:text-nordic-text hover:bg-obsidian-card transition-colors cursor-pointer"
+            className="p-1 rounded text-nordic-muted hover:text-nordic-text hover:bg-obsidian-card transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Content */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs overflow-y-auto flex-1 min-h-0">
           {/* Target Container Box */}
           <div className="p-3.5 rounded bg-obsidian-card border border-obsidian-border space-y-2">
             <div className="flex items-center justify-between text-nordic-muted">
@@ -286,5 +298,7 @@ export const ModpackInstallModal: React.FC<ModpackInstallModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };
 

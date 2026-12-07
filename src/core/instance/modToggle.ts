@@ -3,8 +3,15 @@ import { rename } from "node:fs/promises";
 import { assertMinecraftNotRunning } from "./processGuard.js";
 import { scanModFiles } from "./modScanner.js";
 
-export async function toggleModFile(modsDir: string, modQuery: string, enable: boolean): Promise<string> {
-  await assertMinecraftNotRunning("mengubah status aktif/nonaktif mod");
+export async function toggleModFile(
+  modsDir: string,
+  modQuery: string,
+  enable: boolean,
+  options?: { skipProcessGuard?: boolean }
+): Promise<string> {
+  if (!options?.skipProcessGuard) {
+    await assertMinecraftNotRunning("mengubah status aktif/nonaktif mod");
+  }
 
   const files = await scanModFiles(modsDir, { includeSubfolders: true });
   const targetSuffix = enable ? ".jar.disabled" : ".jar";

@@ -21,6 +21,11 @@ src/
 │   ├── profile/      # Version isolation snapshot manager, file migration
 │   ├── troubleshoot/ # Mod disabler, binary search crash bisect engine
 │   └── watcher/      # Real-time directory monitor (node:fs watch)
+├── desktop/      # Electron Desktop GUI, System Tray & OSR In-Game Overlay
+│   ├── main/         # Electron main process, IPC handlers, auto-updater, companion installer
+│   ├── overlay/      # OSR Offscreen renderer, WS bridge server, JBR & relaunch manager
+│   ├── preload/      # contextBridge security gateway
+│   └── renderer/     # React 19 UI (Desktop Views, TrayMenuApp, OverlayApp)
 ├── types/        # Zod schemas and TypeScript interfaces (single source of truth)
 ├── ui/           # Terminal UI, Inquirer menus, Clack prompts, Nordic theme
 └── utils/        # Streaming SHA-1/SHA-512 hashing, formatters, markdown viewer
@@ -43,7 +48,11 @@ Setiap kali pengguna memberikan tugas (permintaan fitur baru, perbaikan bug, ref
 - **Wajib Buat Berkas Walkthrough (`walkthrough-*.md`):** Sebelum menulis baris kode pertama atau mengedit berkas apa pun, agen wajib menyusun dokumen walkthrough/rencana kerja terperinci yang mencakup:
   1. **Tujuan & Ruang Lingkup Pengerjaan:** Analisis akar masalah (untuk bug) atau spesifikasi kebutuhan (untuk fitur).
   2. **Rencana Arsitektur & Daftar Berkas:** Rincian berkas mana saja yang akan dibuat, diubah, atau dihapus beserta alasannya, dengan tetap mematuhi batasan modul (`core/` decoupled dari UI, atomic writes, dsb.).
-  3. **Rencana Pengujian & Verifikasi:** Strategi pengujian unit/integrasi untuk memastikan fungsi baru berjalan dan 297+ pengujian yang ada tidak mengalami regresi.
+  3. **Rencana Pengujian & Verifikasi:** Strategi pengujian unit/integrasi untuk memastikan fungsi baru berjalan dan 361+ pengujian yang ada tidak mengalami regresi.
+- **Standar Bahasa Walkthrough (Ramah Pengguna seperti ke Anak Kecil + Akurat untuk Agen):**
+  - Setiap walkthrough **WAJIB** menggunakan struktur dua-lapis pada setiap bagian utama:
+    1. **Penjelasan Sederhana untuk Pengguna:** Jelaskan masalah, cara kerja solusi, dan gambaran hasilnya dengan bahasa sehari-hari yang ringan, analogi sederhana (seolah menjelaskan ke junior dev).
+    2. **Detail Teknis Presisi untuk Agen:** Tetap sertakan nama berkas (`file://`), simbol, tipe/protokol, aturan modul, dan perintah pengujian yang jelas secara terstruktur sehingga agen bisa mengeksekusi implementasi tanpa menebak-nebak.
 
 ### 2. Meminta Persetujuan Eksplisit Pengguna (Wajib Tunggu Konfirmasi)
 - **Larangan Keras Eksekusi Dini:** **DILARANG KERAS** mulai menulis kode, mengedit berkas, menghapus berkas, atau mengeksekusi perintah modifikasi disk sebelum pengguna meninjau dokumen walkthrough dan memberikan persetujuan eksplisit (misal: menekan tombol *Proceed* atau memberikan konfirmasi teks).
@@ -129,7 +138,7 @@ npx tsc --noEmit
 npm test
 
 # 3. Kompilasi bundle distribusi (wajib sukses tanpa warning/error)
-npm run build
+npm run build:all
 
 # 4. Validasi tarball paket distribusi (pastikan whitelist 'files' bersih)
 npm pack --dry-run

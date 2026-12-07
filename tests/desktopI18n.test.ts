@@ -43,4 +43,42 @@ describe('Desktop i18n bilingual support', () => {
     expect(translations.id.common.install).toBe('Pasang');
     expect(translations.id.common.active).toBe('Aktif');
   });
+
+  it('should maintain matching template placeholders and bilingual coverage for overlay, tray, companion, and relaunch queue', () => {
+    const extractPlaceholders = (str: string) =>
+      Array.from(new Set(str.match(/\{[a-zA-Z0-9_]+\}/g) ?? [])).sort();
+
+    const enSections = Object.keys(translations.en) as Array<keyof typeof translations.en>;
+    expect(enSections).toEqual(
+      expect.arrayContaining([
+        'overlay',
+        'tray',
+        'companionOnboarding',
+        'settingsOverlay',
+        'helpOverlay',
+        'overlayTour',
+        'relaunchQueue',
+        'uiExtras',
+      ])
+    );
+
+    for (const section of enSections) {
+      const enObj = translations.en[section] as Record<string, string>;
+      const idObj = translations.id[section] as Record<string, string>;
+      for (const key of Object.keys(enObj)) {
+        expect(extractPlaceholders(idObj[key]), `${section}.${key}`).toEqual(
+          extractPlaceholders(enObj[key])
+        );
+      }
+    }
+
+    expect(translations.en.tray.openApp).toBe('Open LoadModer');
+    expect(translations.id.tray.openApp).toBe('Buka LoadModer');
+    expect(translations.en.overlay.hudPinOffBtn).toBe('Pin HUD');
+    expect(translations.id.overlay.hudPinActiveBtn).toBe('Tersemat');
+    expect(translations.en.overlayTour.step10Title).toContain('10.');
+    expect(translations.id.overlayTour.step10Title).toContain('10.');
+    expect(translations.en.helpOverlay.quickStep5Title).toContain('5.');
+    expect(translations.id.helpOverlay.quickStep5Title).toContain('5.');
+  });
 });

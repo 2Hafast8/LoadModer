@@ -1,6 +1,8 @@
 # Dokumentasi LoadModer
 
-Pusat dokumentasi teknis, spesifikasi arsitektur, dan panduan pengembang LoadModer (`lm`): CLI, TUI, dan Desktop GUI package manager untuk mod, modpack (`.mrpack`), shader, dan resource pack Minecraft berbasis Modrinth API v2.
+Pusat dokumentasi teknis, spesifikasi arsitektur, dan panduan pengembang LoadModer (`lm`): CLI, TUI, Desktop GUI, dan Fullscreen In-Game Overlay package manager untuk mod, modpack (`.mrpack`), shader, dan resource pack Minecraft berbasis Modrinth API v2.
+
+> **Lisensi & Atribusi:** Seluruh proyek berada di bawah **`GPL-3.0-or-later`** dengan atribusi pencipta asli **`Hafast2008` (Hafiz Noval Rianto)**. Lihat [`../LICENSE`](../LICENSE) dan [`../NOTICE`](../NOTICE).
 
 ---
 
@@ -25,7 +27,7 @@ Pusat dokumentasi teknis, spesifikasi arsitektur, dan panduan pengembang LoadMod
 ## Prinsip Rekayasa Sistem
 
 1. **Operasi Multi-Interface**:
-   - **Desktop GUI**: Aplikasi native Windows berbasis Electron 32 dan React 19 dengan drag-and-drop installer, inspeksi otomatis berkas arsip ZIP, dan dukungan dwibahasa (ID/EN).
+   - **Desktop GUI & In-Game Overlay**: Aplikasi native Windows berbasis Electron 32 dan React 19 dilengkapi *Off-Screen Rendering (OSR)* Overlay (`Shift+Tab`), WebSocket Bridge ke **LoadModer Companion Mod** (8 target Stonecutter: Fabric/Forge/NeoForge 1.20.1–26.3), Pinned HUD 2-way sync, System Tray, drag-and-drop installer, serta dukungan dwibahasa (ID/EN).
    - **Interactive TUI**: Dipanggil tanpa argumen (`lm` atau `lm home`), menyediakan antarmuka keyboard panah (`↑`/`↓` atau `j`/`k`), filter chip cepat, dan live badges.
    - **Direct CLI**: Dipanggil dengan argumen langsung (`lm install sodium`, `lm update -y`) untuk integrasi terminal dan skrip otomasi.
 2. **Pendeteksi Launcher Otomatis**:

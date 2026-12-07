@@ -13,7 +13,15 @@
   "files": [
     "dist/**/*",
     "dist-desktop/**/*",
-    "package.json"
+    "package.json",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "extraResources": [
+    {
+      "from": "assets/companion-mods",
+      "to": "companion-mods"
+    }
   ],
   "extraMetadata": {
     "main": "dist-desktop/main.js"

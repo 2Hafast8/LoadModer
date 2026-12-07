@@ -55,12 +55,14 @@ LoadModer/
 │   │   │   └── logAnalyzer.ts # Crash log & stack trace regex analyzer
 │   │   └── watcher/
 │   │       └── modsWatcher.ts # Pemantau perubahan file mods via native fs.watch
-│   ├── desktop/               # Aplikasi Desktop GUI Electron
-│   │   ├── main/              # Electron Main process & IPC handlers
+│   ├── desktop/               # Aplikasi Desktop GUI Electron & In-Game Overlay
+│   │   ├── main/              # Electron Main, IPC handlers, updater, companionModService
+│   │   ├── overlay/           # OSR Offscreen Window, WS bridge, JBR & relaunch manager
 │   │   ├── preload/           # contextBridge type-safe security gateway
 │   │   ├── renderer/          # React 19 Frontend (Vite + Tailwind CSS)
-│   │   │   ├── components/    # TopBar, DropZoneOverlay, Toast, Modals
-│   │   │   └── views/         # ModsView, ExploreView, InstancesView, BisectView
+│   │   │   ├── components/    # TopBar, TrayMenuApp, DropZoneOverlay, Modals
+│   │   │   ├── overlay/       # OverlayApp, OverlayWindowFrame, layoutEngine
+│   │   │   └── views/         # ModsView, ExploreView, InstancesView, BisectView, Help, Settings
 │   │   └── types/             # Deklarasi IPC dan interface Desktop
 │   ├── api/                   # Komunikasi HTTP & Modrinth API v2
 │   │   ├── client.ts          # Fetch client dengan rate-limit backoff & streaming
@@ -70,9 +72,10 @@ LoadModer/
 │   │   └── theme.ts           # Palet Nordic Clean, ASCII banner, kontras
 │   ├── types/                 # Skema Zod & tipe data TypeScript
 │   ├── utils/                 # Utilitas filesystem, streaming hash, & format
-│   ├── constants.ts           # Metadata aplikasi, versi (2.12.1), dan konstanta
+│   ├── constants.ts           # Metadata aplikasi, versi (2.13.0), dan konstanta
 │   └── index.ts               # Titik masuk utama CLI (Entry Point)
-├── tests/                     # 45 berkas pengujian Vitest (324 tests)
+├── assets/companion-mods/     # 8 Pre-built LoadModer Companion JAR (Fabric/Forge/NeoForge)
+├── tests/                     # 49 berkas pengujian Vitest (361 tests)
 ├── electron-builder.json      # Konfigurasi packaging Windows .exe (NSIS & Portable)
 ├── tsup.config.ts             # Bundler esbuild untuk CLI
 ├── tsup.desktop.config.ts     # Bundler esbuild untuk Desktop main & preload
@@ -115,7 +118,7 @@ npx tsx src/index.ts search "sodium" -v 1.21.1 -l fabric
 # 1. Validasi tipe TypeScript
 npx tsc --noEmit
 
-# 2. Menjalankan seluruh 324 unit & integration tests
+# 2. Menjalankan seluruh 361 unit & integration tests (pastikan Minecraft tertutup)
 npm test
 
 # 3. Menjalankan pengujian dalam mode interaktif
@@ -146,12 +149,12 @@ LoadModer menggunakan **electron-builder** untuk menghasilkan berkas installer d
 
 ```bash
 # Mengompilasi installer dan portable .exe ke folder dist-desktop/
-npm run dist:exe
+npm run desktop:dist
 ```
 
 Output kompilasi:
-* **`LoadModer-Setup-2.12.1.exe`**: NSIS installer wizard dengan pembuatan desktop shortcut dan uninstaller bersih.
-* **`LoadModer-2.12.1-Portable.exe`**: Executable mandiri yang dapat langsung dijalankan dari USB flashdisk atau folder mana pun.
+* **`LoadModer-Setup-2.13.0.exe`**: NSIS installer wizard dengan desktop shortcut, System Tray, bundled Companion Mod JARs, dan uninstaller bersih.
+* **`LoadModer-2.13.0-Portable.exe`**: Executable mandiri yang dapat langsung dijalankan dari USB flashdisk atau folder mana pun.
 
 Distribusi ini juga terintegrasi dengan **GitHub Actions CI/CD** (`.github/workflows/release.yml`), yang secara otomatis mengompilasi dan mengunggah aset binary ke halaman GitHub Releases ketika tag rilis `v*` dipush.
 

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Sparkles, Layers, ArrowRight, X, Compass, CheckCircle2 } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { Sparkles, ArrowRight, X, CheckCircle2 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext.js';
 
 interface OnboardingModalProps {
@@ -14,6 +14,17 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   onStartTour,
 }) => {
   const { t } = useLanguage();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -37,9 +48,17 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian-bg/85 backdrop-blur-sm p-4 animate-fade-in">
-      <div className="bg-obsidian-card border border-emerald-primary/40 rounded-xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col animate-in zoom-in-95 duration-150">
+      <div className="bg-obsidian-card border border-emerald-primary/40 rounded-xl shadow-2xl w-full max-w-lg max-h-[88vh] overflow-hidden flex flex-col">
         {/* Banner Visual */}
-        <div className="bg-gradient-to-r from-emerald-950/60 to-obsidian-card p-6 border-b border-obsidian-border text-center relative">
+        <div className="bg-gradient-to-r from-emerald-950/60 to-obsidian-card p-6 border-b border-obsidian-border text-center relative shrink-0">
+          <button
+            type="button"
+            onClick={handleSkip}
+            className="absolute right-3 top-3 p-1 rounded text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover transition-colors cursor-pointer"
+            title={t.common.close}
+          >
+            <X className="w-4 h-4" />
+          </button>
           <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center mx-auto mb-3 text-emerald-primary shadow-lg shadow-emerald-950/30">
             <Sparkles className="w-7 h-7" />
           </div>
@@ -53,7 +72,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         </div>
 
         {/* Feature Highlights */}
-        <div className="p-5 space-y-3.5">
+        <div className="p-5 space-y-3.5 overflow-y-auto flex-1 min-h-0">
           <div className="space-y-2 text-xs">
             <div className="flex items-start space-x-3 p-2.5 rounded bg-obsidian-surface border border-obsidian-border">
               <CheckCircle2 className="w-4 h-4 text-emerald-primary shrink-0 mt-0.5" />

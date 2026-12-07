@@ -42,6 +42,16 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } catch {}
   }, [language]);
 
+  useEffect(() => {
+    const handleStorage = (ev: StorageEvent) => {
+      if (ev.key === 'loadmoder_lang' && (ev.newValue === 'en' || ev.newValue === 'id')) {
+        setLanguageState(ev.newValue);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
   const value = {
     language,
     setLanguage,

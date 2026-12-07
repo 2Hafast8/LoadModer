@@ -14,6 +14,7 @@ interface TourOverlayProps {
   page: string;
   steps: TourStep[];
   onClose: () => void;
+  onStepChange?: (stepIndex: number) => void;
 }
 
 export const TourOverlay: React.FC<TourOverlayProps> = ({
@@ -21,10 +22,13 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
   page,
   steps,
   onClose,
+  onStepChange,
 }) => {
   const { t } = useLanguage();
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [measuredCardHeight, setMeasuredCardHeight] = useState(210);
 
   useEffect(() => {
     if (isOpen) {
@@ -34,45 +38,100 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
 
   useEffect(() => {
     if (!isOpen || steps.length === 0) return;
+    onStepChange?.(currentStepIndex);
+  }, [isOpen, currentStepIndex, steps.length, onStepChange]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        localStorage.setItem(`loadmoder_tour_${page}`, 'completed');
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, page, onClose]);
+
+  useEffect(() => {
+    if (!isOpen || steps.length === 0) return;
 
     const currentStep = steps[currentStepIndex];
     if (!currentStep) return;
 
+    let hasScrolledToTarget = false;
+
     const handleUpdate = () => {
       const el = document.querySelector(currentStep.targetSelector) as HTMLElement | null;
       if (el) {
+        const r = el.getBoundingClientRect();
+        if (!hasScrolledToTarget) {
+          hasScrolledToTarget = true;
+          const inView =
+            r.top >= 44 &&
+            r.bottom <= window.innerHeight - 16 &&
+            r.left >= 0 &&
+            r.right <= window.innerWidth;
+          if (!inView) {
+            el.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
+          }
+        }
         setTargetRect(el.getBoundingClientRect());
-      } else {
-        setTargetRect(null);
+        return true;
       }
+      setTargetRect(null);
+      return false;
     };
 
-    // Cek posisi elemen target: hanya scroll jika benar-benar di luar viewport
-    const el = document.querySelector(currentStep.targetSelector) as HTMLElement | null;
-    if (el) {
-      const r = el.getBoundingClientRect();
-      const inView =
-        r.top >= 44 &&
-        r.bottom <= window.innerHeight - 16 &&
-        r.left >= 0 &&
-        r.right <= window.innerWidth;
+    const foundInitially = handleUpdate();
 
-      if (!inView) {
-        // Scroll instan langsung tanpa delay/smooth scroll lambat Chromium
-        el.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
-      }
-      setTargetRect(el.getBoundingClientRect());
-    } else {
-      setTargetRect(null);
+    let observer: MutationObserver | null = null;
+    let retryInterval: ReturnType<typeof setInterval> | null = null;
+    let retryStopTimer: ReturnType<typeof setTimeout> | null = null;
+
+    if (!foundInitially && typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(() => {
+        if (handleUpdate()) {
+          observer?.disconnect();
+          observer = null;
+          if (retryInterval) {
+            clearInterval(retryInterval);
+            retryInterval = null;
+          }
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      retryInterval = setInterval(() => {
+        if (handleUpdate() && retryInterval) {
+          clearInterval(retryInterval);
+          retryInterval = null;
+        }
+      }, 180);
+      retryStopTimer = setTimeout(() => {
+        observer?.disconnect();
+        observer = null;
+        if (retryInterval) {
+          clearInterval(retryInterval);
+          retryInterval = null;
+        }
+      }, 1500);
     }
 
-    // Update rect pada next animation frame untuk menangkap render layout yang selesai
-    const raf = requestAnimationFrame(handleUpdate);
+    const raf = requestAnimationFrame(() => {
+      handleUpdate();
+      if (cardRef.current) {
+        const h = cardRef.current.getBoundingClientRect().height;
+        if (h > 40) setMeasuredCardHeight(h);
+      }
+    });
     window.addEventListener('resize', handleUpdate);
     window.addEventListener('scroll', handleUpdate, true);
 
     return () => {
       cancelAnimationFrame(raf);
+      observer?.disconnect();
+      if (retryInterval) clearInterval(retryInterval);
+      if (retryStopTimer) clearTimeout(retryStopTimer);
       window.removeEventListener('resize', handleUpdate);
       window.removeEventListener('scroll', handleUpdate, true);
     };
@@ -113,8 +172,8 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
     : 0;
 
   // Clamped tooltip positioning to guarantee buttons and card are 100% inside viewport
-  const cardWidth = 336;
-  const cardHeight = 210;
+  const cardWidth = Math.min(336, Math.max(240, window.innerWidth - 32));
+  const cardHeight = Math.min(measuredCardHeight, Math.max(120, window.innerHeight - 32));
   const safeMargin = 16;
   const spacing = 12;
 
@@ -176,8 +235,9 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
 
       {/* Floating Tooltip Card */}
       <div
+        ref={cardRef}
         style={tooltipStyle}
-        className="w-[336px] bg-obsidian-card border border-emerald-500/50 rounded-xl shadow-2xl p-4 text-xs space-y-3 animate-fade-in"
+        className="w-[336px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-32px)] overflow-y-auto bg-obsidian-card border border-emerald-500/50 rounded-xl shadow-2xl p-4 text-xs space-y-3 animate-fade-in"
       >
         <div className="flex items-center justify-between border-b border-obsidian-border pb-2">
           <div className="flex items-center space-x-1.5 text-emerald-400 font-bold">

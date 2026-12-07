@@ -41,6 +41,13 @@
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
+  input,
+  textarea,
+  [contenteditable="true"] {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -58,6 +65,66 @@
   ::-webkit-scrollbar-thumb:hover {
     background: rgb(var(--color-obsidian-hover));
   }
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.panel-cq {
+  container-type: inline-size;
+  container-name: panel;
+}
+
+@container panel (max-width: 600px) {
+  .cq-hide-below-600 {
+    display: none !important;
+  }
+  .cq-show-below-600 {
+    display: flex !important;
+  }
+  .cq-pad-compact {
+    padding: 0.625rem !important;
+  }
+}
+
+@container panel (min-width: 601px) {
+  .cq-show-below-600 {
+    display: none !important;
+  }
+}
+
+/* Scoped frosted-glass surfaces for views rendered inside floating In-Game Overlay panels */
+.overlay-glass-body > .bg-obsidian-bg {
+  background-color: rgb(var(--color-obsidian-bg) / 0.62);
+}
+
+.overlay-glass-body .bg-obsidian-surface {
+  background-color: rgb(var(--color-obsidian-surface) / 0.68);
+}
+
+.overlay-glass-body .bg-obsidian-card {
+  background-color: rgb(var(--color-obsidian-card) / 0.72);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.16s ease-out;
 }
 
 .app-drag {
@@ -215,6 +282,9 @@
 }
 
 .markdown-body table {
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
   width: 100%;
   border-collapse: collapse;
   margin: 0.75rem 0;

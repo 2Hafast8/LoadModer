@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Settings,
   Sparkles,
@@ -18,8 +18,13 @@ import {
   Palette,
   FolderGit2,
   ChevronDown,
+  Monitor,
+  Power,
+  Keyboard,
+  RotateCcw,
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext.js';
+import { translations } from '../i18n/translations.js';
 import { useTheme } from '../theme/ThemeContext.js';
 import { MarkdownViewer } from '../components/MarkdownViewer.js';
 import { formatBytes } from '../../../../utils/format.js';
@@ -40,6 +45,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const { language, setLanguage, t } = useLanguage();
   const { theme, setTheme } = useTheme();
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [localUpdateInfo, setLocalUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [localCheckingUpdate, setLocalCheckingUpdate] = useState(false);
+  const effectiveUpdateInfo = updateInfo ?? localUpdateInfo;
+  const effectiveIsCheckingUpdate = onCheckUpdate ? isCheckingUpdate : localCheckingUpdate;
   const [downloading, setDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<{
     percent: number;
@@ -52,6 +62,172 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [showNotes, setShowNotes] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [minimizeToTray, setMinimizeToTray] = useState(true);
+  const [overlayKeybind, setOverlayKeybind] = useState<{
+    key: string;
+    shift: boolean;
+    ctrl: boolean;
+    alt: boolean;
+  }>({ key: 'Tab', shift: true, ctrl: false, alt: false });
+  const [recordingKeybind, setRecordingKeybind] = useState(false);
+  const keybindBtnRef = useRef<HTMLButtonElement | null>(null);
+  const [keybindWarning, setKeybindWarning] = useState<string | null>(null);
+  const [jbrStatus, setJbrStatus] = useState<{
+    major: 21 | 25;
+    label: string;
+    installed: boolean;
+    approxSizeMb: number;
+    downloading: boolean;
+    progressPercent: number;
+    stage?: string;
+    enhancedHotSwapEnabled: boolean;
+    activeInMinecraft: boolean;
+  } | null>(null);
+  const [installingJbr, setInstallingJbr] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    type SettingsPayload = {
+      minimizeToTray: boolean;
+      overlayKeybind?: { key: string; shift: boolean; ctrl: boolean; alt: boolean };
+    };
+    window.api.app?.getDesktopSettings?.().then((s: SettingsPayload) => {
+      if (!active || !s) return;
+      setMinimizeToTray(Boolean(s.minimizeToTray));
+      if (s.overlayKeybind) setOverlayKeybind(s.overlayKeybind);
+    }).catch(() => {});
+
+    const unsubSettings = window.api.app?.onSettingsChanged?.((s: SettingsPayload) => {
+      setMinimizeToTray(Boolean(s.minimizeToTray));
+      if (s.overlayKeybind) setOverlayKeybind(s.overlayKeybind);
+    });
+
+    const refreshJbr = () => {
+      window.api.overlay?.getJbrStatus?.().then((st: any) => {
+        if (active && st) setJbrStatus(st);
+      }).catch(() => {});
+    };
+    refreshJbr();
+    const unsubOverlay = window.api.overlay?.onStatusChanged?.(() => {
+      refreshJbr();
+    });
+
+    return () => {
+      active = false;
+      unsubSettings?.();
+      unsubOverlay?.();
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+        noticeTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!recordingKeybind) return;
+    const mapDomCodeToCanonical = (ev: KeyboardEvent): string | null => {
+      const code = ev.code;
+      if (code === 'Tab') return 'Tab';
+      if (code === 'Insert') return 'Insert';
+      if (code === 'Home') return 'Home';
+      if (code === 'End') return 'End';
+      if (code === 'PageUp') return 'PageUp';
+      if (code === 'PageDown') return 'PageDown';
+      if (code === 'ShiftRight') return 'RightShift';
+      if (code === 'ShiftLeft') return 'LeftShift';
+      if (code === 'ControlRight') return 'RightCtrl';
+      if (code === 'ControlLeft') return 'LeftCtrl';
+      if (code === 'AltRight') return 'RightAlt';
+      if (code === 'AltLeft') return 'LeftAlt';
+      if (code === 'Backquote') return 'Grave';
+      if (code === 'Minus') return 'Minus';
+      if (code === 'Equal') return 'Equal';
+      if (code === 'BracketLeft') return 'BracketLeft';
+      if (code === 'BracketRight') return 'BracketRight';
+      if (code === 'Backslash') return 'Backslash';
+      if (code === 'Semicolon') return 'Semicolon';
+      if (code === 'Comma') return 'Comma';
+      if (code === 'Period') return 'Period';
+      if (code === 'Slash') return 'Slash';
+      if (/^F([1-9]|1[0-2])$/.test(code)) return code;
+      if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+      if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+      return null;
+    };
+
+    const handleKeyDown = (ev: KeyboardEvent) => {
+      const targetEl = ev.target as HTMLElement | null;
+      if (targetEl?.closest('input, textarea, [contenteditable="true"]')) {
+        setRecordingKeybind(false);
+        return;
+      }
+      ev.preventDefault();
+      ev.stopPropagation();
+
+      if (ev.code === 'Escape') {
+        setRecordingKeybind(false);
+        setKeybindWarning(null);
+        return;
+      }
+
+      const canonical = mapDomCodeToCanonical(ev);
+      if (!canonical) {
+        setKeybindWarning(t.settingsOverlay.keybindUnsupported);
+        return;
+      }
+
+      const isBareModifier = [
+        'LeftShift',
+        'RightShift',
+        'LeftCtrl',
+        'RightCtrl',
+        'LeftAlt',
+        'RightAlt',
+      ].includes(canonical);
+
+      // Wait if user presses LeftShift/LeftCtrl/LeftAlt as modifier prefix unless RightShift/RightCtrl/RightAlt
+      if (canonical === 'LeftShift' || canonical === 'LeftCtrl' || canonical === 'LeftAlt') {
+        return;
+      }
+
+      const nextBind = isBareModifier
+        ? { key: canonical, shift: false, ctrl: false, alt: false }
+        : { key: canonical, shift: ev.shiftKey, ctrl: ev.ctrlKey, alt: ev.altKey };
+
+      if (!nextBind.shift && !nextBind.ctrl && !nextBind.alt && ['W', 'A', 'S', 'D'].includes(nextBind.key)) {
+        setKeybindWarning(t.settingsOverlay.keybindWasdWarning);
+      } else {
+        setKeybindWarning(null);
+      }
+
+      setOverlayKeybind(nextBind);
+      setRecordingKeybind(false);
+      void window.api.overlay.setKeybind(nextBind).then(() => {
+        const label = [
+          nextBind.ctrl ? 'Ctrl' : null,
+          nextBind.alt ? 'Alt' : null,
+          nextBind.shift ? 'Shift' : null,
+          nextBind.key,
+        ]
+          .filter(Boolean)
+          .join('+');
+        showNotice(t.settingsOverlay.keybindUpdatedNotice.replace('{label}', label));
+      });
+    };
+
+    const handlePointerDownOutside = (ev: MouseEvent) => {
+      if (keybindBtnRef.current && !keybindBtnRef.current.contains(ev.target as Node)) {
+        setRecordingKeybind(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('mousedown', handlePointerDownOutside, true);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('mousedown', handlePointerDownOutside, true);
+    };
+  }, [recordingKeybind, t.settingsOverlay]);
 
   useEffect(() => {
     const unsubscribe = window.api.updater?.onProgress?.((progress: any) => {
@@ -65,9 +241,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   useEffect(() => {
     let cancelled = false;
     setDownloadedFilePath(null);
-    if (!updateInfo?.updateAvailable) return;
+    if (!effectiveUpdateInfo?.updateAvailable) return;
 
-    const assetsToCheck = [updateInfo.setupAsset, updateInfo.portableAsset].filter(
+    const assetsToCheck = [effectiveUpdateInfo.setupAsset, effectiveUpdateInfo.portableAsset].filter(
       (a): a is NonNullable<typeof a> => Boolean(a?.name)
     );
     if (assetsToCheck.length === 0) return;
@@ -92,16 +268,50 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [updateInfo?.updateAvailable, updateInfo?.latestVersion, updateInfo?.setupAsset?.name, updateInfo?.portableAsset?.name]);
+  }, [
+    effectiveUpdateInfo?.updateAvailable,
+    effectiveUpdateInfo?.latestVersion,
+    effectiveUpdateInfo?.setupAsset?.name,
+    effectiveUpdateInfo?.portableAsset?.name,
+  ]);
 
   const showNotice = (msg: string) => {
+    if (noticeTimerRef.current) {
+      clearTimeout(noticeTimerRef.current);
+    }
     setActionNotice(msg);
-    setTimeout(() => setActionNotice(null), 3000);
+    noticeTimerRef.current = setTimeout(() => {
+      setActionNotice(null);
+      noticeTimerRef.current = null;
+    }, 3000);
+  };
+
+  const handleCheckUpdateClick = async () => {
+    if (onCheckUpdate) {
+      onCheckUpdate();
+      return;
+    }
+    if (localCheckingUpdate) return;
+    setLocalCheckingUpdate(true);
+    setErrorMessage(null);
+    try {
+      const info = await window.api.updater?.check?.();
+      if (info) {
+        setLocalUpdateInfo(info);
+        if (!info.updateAvailable) {
+          showNotice(t.updater.upToDateDesc.replace('{version}', info.currentVersion));
+        }
+      }
+    } catch (err: any) {
+      setErrorMessage(err?.message || t.updater.checkFailed);
+    } finally {
+      setLocalCheckingUpdate(false);
+    }
   };
 
   const handleDownload = async (target: 'setup' | 'portable') => {
     if (downloading || isInstalling) return;
-    const targetAsset = target === 'portable' ? updateInfo?.portableAsset : updateInfo?.setupAsset;
+    const targetAsset = target === 'portable' ? effectiveUpdateInfo?.portableAsset : effectiveUpdateInfo?.setupAsset;
     if (!targetAsset) {
       setErrorMessage('Asset binary not found for target release.');
       return;
@@ -168,8 +378,79 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     window.open('https://github.com/2Hafast8/LoadModer', '_blank');
   };
 
-  const currentVer = updateInfo?.currentVersion || '2.12.1';
-  const hasUpdate = Boolean(updateInfo?.updateAvailable);
+  const handleToggleMinimizeToTray = async () => {
+    const next = !minimizeToTray;
+    setMinimizeToTray(next);
+    try {
+      const updated = await window.api.app.setMinimizeToTray(next);
+      setMinimizeToTray(updated.minimizeToTray);
+      showNotice(
+        updated.minimizeToTray
+          ? t.settingsOverlay.trayEnabledNotice
+          : t.settingsOverlay.trayDisabledNotice
+      );
+    } catch {}
+  };
+
+  const handleQuitApp = () => {
+    void window.api.app?.quit?.();
+  };
+
+  const handleResetKeybind = async () => {
+    const def = { key: 'Tab', shift: true, ctrl: false, alt: false };
+    setRecordingKeybind(false);
+    setKeybindWarning(null);
+    setOverlayKeybind(def);
+    try {
+      await window.api.overlay.setKeybind(def);
+      showNotice(t.settingsOverlay.keybindResetNotice);
+    } catch {}
+  };
+
+  const handleInstallOrToggleJbr = async () => {
+    if (installingJbr || jbrStatus?.downloading) return;
+    if (!jbrStatus?.installed) {
+      setInstallingJbr(true);
+      try {
+        const res = await window.api.overlay.installJbr({ switchNow: false });
+        if (res.success) {
+          showNotice(t.settingsOverlay.jbrInstalledNotice.replace('{major}', String(res.major ?? 25)));
+        } else {
+          showNotice(res.error || t.settingsOverlay.jbrInstallFailNotice);
+        }
+      } catch (err: any) {
+        showNotice(err?.message || t.settingsOverlay.jbrInstallFailNotice);
+      } finally {
+        setInstallingJbr(false);
+        window.api.overlay?.getJbrStatus?.().then((st: any) => st && setJbrStatus(st)).catch(() => {});
+      }
+      return;
+    }
+    const nextEnabled = !jbrStatus.enhancedHotSwapEnabled;
+    try {
+      await window.api.overlay.setEnhancedHotSwap(nextEnabled);
+      window.api.overlay?.getJbrStatus?.().then((st: any) => st && setJbrStatus(st)).catch(() => {});
+      showNotice(
+        nextEnabled
+          ? t.settingsOverlay.jbrEnabledNotice
+          : t.settingsOverlay.jbrDisabledNotice
+      );
+    } catch (err: any) {
+      showNotice(err?.message || t.settingsOverlay.jbrInstallFailNotice);
+    }
+  };
+
+  const formattedKeybind = [
+    overlayKeybind.ctrl ? 'Ctrl' : null,
+    overlayKeybind.alt ? 'Alt' : null,
+    overlayKeybind.shift ? 'Shift' : null,
+    overlayKeybind.key || 'Tab',
+  ]
+    .filter(Boolean)
+    .join('+');
+
+  const currentVer = effectiveUpdateInfo?.currentVersion || '2.13.0';
+  const hasUpdate = Boolean(effectiveUpdateInfo?.updateAvailable);
 
   return (
     <div className="flex flex-col h-full bg-obsidian-bg">
@@ -198,7 +479,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* Main Settings Scrollable Area */}
-      <div className="flex-1 overflow-y-auto p-4 md:p-6">
+      <div className="flex-1 overflow-y-auto p-4 cq-pad-compact">
         <div className="w-full max-w-5xl mx-auto space-y-5">
           {/* 1. PUSAT PEMBARUAN (UPDATE HUB) */}
           <section data-tour="settings-update-hub" className="border border-obsidian-border bg-obsidian-card rounded-lg p-4 space-y-4 shadow-sm">
@@ -219,18 +500,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <div className="flex items-center space-x-2 shrink-0">
                 <button
-                  onClick={onCheckUpdate}
-                  disabled={isCheckingUpdate || downloading || isInstalling}
+                  onClick={handleCheckUpdateClick}
+                  disabled={effectiveIsCheckingUpdate || downloading || isInstalling}
                   className="flex items-center space-x-1.5 px-3 py-1.5 rounded bg-obsidian-surface border border-obsidian-border hover:border-emerald-primary/40 text-xs font-semibold text-nordic-text hover:text-emerald-primary transition-colors cursor-pointer disabled:opacity-50 shrink-0"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isCheckingUpdate ? 'animate-spin text-emerald-primary' : ''}`} />
-                  <span>{isCheckingUpdate ? (t.settings?.checkingBtn || 'Checking...') : (t.settings?.checkUpdatesBtn || 'Check for Updates')}</span>
+                  <RefreshCw className={`w-3.5 h-3.5 ${effectiveIsCheckingUpdate ? 'animate-spin text-emerald-primary' : ''}`} />
+                  <span>{effectiveIsCheckingUpdate ? (t.settings?.checkingBtn || 'Checking...') : (t.settings?.checkUpdatesBtn || 'Check for Updates')}</span>
                 </button>
               </div>
             </div>
 
             {/* Status Kartu Versi */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-3 text-xs">
               <div className="p-3 rounded bg-obsidian-surface border border-obsidian-border flex items-center justify-between">
                 <div>
                   <span className="text-[11px] text-nordic-muted block">
@@ -253,7 +534,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     {t.settings?.latestVersion || 'Latest Version:'}
                   </span>
                   <span className={`font-mono font-bold text-sm ${hasUpdate ? 'text-emerald-primary' : 'text-nordic-text'}`}>
-                    v{updateInfo?.latestVersion || currentVer}
+                    v{effectiveUpdateInfo?.latestVersion || currentVer}
                   </span>
                 </div>
                 {hasUpdate ? (
@@ -274,10 +555,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h4 className="text-xs font-bold text-emerald-primary">
-                      {(t.settings?.updateReadyTitle || 'Update v{version} Ready to Download!').replace('{version}', updateInfo?.latestVersion || '')}
+                      {(t.settings?.updateReadyTitle || 'Update v{version} Ready to Download!').replace('{version}', effectiveUpdateInfo?.latestVersion || '')}
                     </h4>
                     <p className="text-[11px] text-nordic-muted">
-                      {(t.settings?.releasedOn || 'Released on {date}').replace('{date}', updateInfo?.publishedAt ? new Date(updateInfo.publishedAt).toLocaleDateString() : '')}
+                      {(t.settings?.releasedOn || 'Released on {date}').replace('{date}', effectiveUpdateInfo?.publishedAt ? new Date(effectiveUpdateInfo.publishedAt).toLocaleDateString() : '')}
                     </p>
                   </div>
                   <button
@@ -289,9 +570,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </button>
                 </div>
 
-                {showNotes && updateInfo?.releaseNotes && (
+                {showNotes && effectiveUpdateInfo?.releaseNotes && (
                   <div className="p-3 rounded bg-obsidian-bg border border-obsidian-border max-h-48 overflow-y-auto text-xs">
-                    <MarkdownViewer content={updateInfo.releaseNotes} />
+                    <MarkdownViewer content={effectiveUpdateInfo.releaseNotes} />
                   </div>
                 )}
 
@@ -367,7 +648,185 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
           </section>
 
-          {/* 2. PENGATURAN BAHASA (LANGUAGE) */}
+          {/* 2. LATAR BELAKANG & SYSTEM TRAY */}
+          <section className="border border-obsidian-border bg-obsidian-card rounded-lg p-4 space-y-4 shadow-sm">
+            <div className="flex items-center space-x-2.5 border-b border-obsidian-border pb-3">
+              <div className="w-8 h-8 rounded bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                <Monitor className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-xs font-bold text-nordic-text">
+                  {t.settingsOverlay.sectionTitle}
+                </h3>
+                <p className="text-[11px] text-nordic-muted">
+                  {t.settingsOverlay.sectionDesc}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              {/* Background System Tray Toggle */}
+              <div className="flex flex-wrap items-center justify-between p-3 rounded bg-obsidian-surface border border-obsidian-border gap-3">
+                <div className="min-w-[180px] flex-1">
+                  <div className="font-semibold text-nordic-text">
+                    {t.settingsOverlay.minimizeLabel}
+                  </div>
+                  <div className="text-[11px] text-nordic-muted leading-relaxed">
+                    {t.settingsOverlay.minimizeDesc}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={minimizeToTray}
+                  onClick={handleToggleMinimizeToTray}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
+                    minimizeToTray ? 'bg-emerald-primary' : 'bg-obsidian-hover border border-obsidian-border'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-obsidian-bg transition-transform ${
+                      minimizeToTray ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Custom Overlay Keybind Recorder */}
+              <div className="p-3 rounded bg-obsidian-surface border border-obsidian-border space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="min-w-[180px] flex-1">
+                    <div className="font-semibold text-nordic-text flex items-center gap-1.5">
+                      <Keyboard className="w-3.5 h-3.5 text-emerald-primary shrink-0" />
+                      <span>{t.settingsOverlay.keybindTitle}</span>
+                    </div>
+                    <div className="text-[11px] text-nordic-muted leading-relaxed">
+                      {t.settingsOverlay.keybindDesc}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      ref={keybindBtnRef}
+                      type="button"
+                      onClick={() => {
+                        setKeybindWarning(null);
+                        setRecordingKeybind((prev) => !prev);
+                      }}
+                      className={`px-3 py-1.5 rounded border text-xs font-mono font-bold transition-colors cursor-pointer ${
+                        recordingKeybind
+                          ? 'bg-emerald-primary text-black border-emerald-primary animate-pulse'
+                          : 'bg-obsidian-card border-emerald-primary/45 text-emerald-300 hover:bg-obsidian-hover'
+                      }`}
+                    >
+                      {recordingKeybind ? t.settingsOverlay.keybindRecording : formattedKeybind}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResetKeybind}
+                      title={t.settingsOverlay.keybindResetTooltip}
+                      className="px-2.5 py-1.5 rounded bg-obsidian-card hover:bg-obsidian-hover border border-obsidian-border text-nordic-muted hover:text-nordic-text text-xs flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>{t.settingsOverlay.keybindResetBtn}</span>
+                    </button>
+                  </div>
+                </div>
+                {keybindWarning && (
+                  <div className="px-2.5 py-1.5 rounded bg-amber-500/15 border border-amber-500/35 text-[11px] text-amber-300">
+                    {keybindWarning}
+                  </div>
+                )}
+              </div>
+
+              {/* True Hot-Swap Engine (JetBrains Runtime / DCEVM) */}
+              <div className="p-3 rounded bg-obsidian-surface border border-obsidian-border space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="min-w-[180px] flex-1">
+                    <div className="font-semibold text-nordic-text flex flex-wrap items-center gap-2">
+                      <span>{t.settingsOverlay.jbrTitle}</span>
+                      <span
+                        className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                          jbrStatus?.activeInMinecraft
+                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                            : jbrStatus?.installed && jbrStatus?.enhancedHotSwapEnabled
+                            ? 'bg-sky-500/15 border-sky-500/35 text-sky-300'
+                            : 'bg-obsidian-card border-obsidian-border text-nordic-muted'
+                        }`}
+                      >
+                        {jbrStatus?.activeInMinecraft
+                          ? t.settingsOverlay.jbrBadgeActive
+                          : jbrStatus?.installed
+                          ? jbrStatus.enhancedHotSwapEnabled
+                            ? t.settingsOverlay.jbrBadgeReady.replace('{major}', String(jbrStatus.major))
+                            : t.settingsOverlay.jbrBadgeDisabled.replace('{major}', String(jbrStatus.major))
+                          : t.settingsOverlay.jbrBadgeNotInstalled}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-nordic-muted leading-relaxed">
+                      {t.settingsOverlay.jbrDescPrefix}
+                      <code className="text-emerald-300 break-all">-XX:+AllowEnhancedClassRedefinition</code>
+                      {t.settingsOverlay.jbrDescSuffix}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={installingJbr || Boolean(jbrStatus?.downloading)}
+                    onClick={handleInstallOrToggleJbr}
+                    className={`px-3 py-1.5 rounded text-xs font-semibold transition-colors cursor-pointer shrink-0 disabled:opacity-50 ${
+                      !jbrStatus?.installed
+                        ? 'bg-emerald-primary hover:bg-emerald-active text-black font-bold'
+                        : jbrStatus.enhancedHotSwapEnabled
+                        ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+                        : 'bg-obsidian-card border border-obsidian-border text-nordic-text hover:bg-obsidian-hover'
+                    }`}
+                  >
+                    {installingJbr || jbrStatus?.downloading
+                      ? t.settingsOverlay.jbrDownloadingBtn.replace('{percent}', String(jbrStatus?.progressPercent ?? 0))
+                      : !jbrStatus?.installed
+                      ? t.settingsOverlay.jbrInstallBtn
+                          .replace('{major}', String(jbrStatus?.major ?? 25))
+                          .replace('{size}', String(jbrStatus?.approxSizeMb ?? 96))
+                      : jbrStatus.enhancedHotSwapEnabled
+                      ? t.settingsOverlay.jbrActiveToggleBtn
+                      : t.settingsOverlay.jbrEnableBtn}
+                  </button>
+                </div>
+                {jbrStatus?.downloading && (
+                  <div className="space-y-1">
+                    <div className="h-1.5 rounded-full bg-obsidian-bg overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-primary transition-all duration-200"
+                        style={{ width: `${jbrStatus.progressPercent}%` }}
+                      />
+                    </div>
+                    <div className="text-[10px] font-mono text-emerald-300">
+                      {jbrStatus.stage || t.settingsOverlay.jbrStageFallback}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Explicit Quit Button */}
+              <div className="flex flex-wrap items-center justify-between p-3 rounded bg-obsidian-surface border border-obsidian-border gap-2.5">
+                <div className="min-w-[180px] flex-1">
+                  <div className="font-semibold text-nordic-text">{t.settingsOverlay.quitTitle}</div>
+                  <div className="text-[11px] text-nordic-muted">
+                    {t.settingsOverlay.quitDesc}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleQuitApp}
+                  className="flex items-center space-x-1.5 px-3 py-1.5 rounded bg-red-500/15 border border-red-500/35 text-red-300 hover:bg-red-500/25 text-xs font-semibold transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
+                >
+                  <Power className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t.settingsOverlay.quitBtn}</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* 3. PENGATURAN BAHASA (LANGUAGE) */}
           <section data-tour="settings-language-card" className="border border-obsidian-border bg-obsidian-card rounded-lg p-4 space-y-3 shadow-sm">
             <div className="flex items-center space-x-2.5 border-b border-obsidian-border pb-3">
               <div className="w-8 h-8 rounded bg-obsidian-surface border border-obsidian-border flex items-center justify-center text-nordic-text">
@@ -383,11 +842,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-3 pt-1">
               <button
                 onClick={() => {
                   setLanguage('id');
-                  showNotice('Bahasa diubah ke Bahasa Indonesia.');
+                  showNotice(translations.id.settingsOverlay.langChangedNotice);
                 }}
                 className={`p-3 rounded-lg border text-left transition-colors cursor-pointer flex items-center justify-between ${
                   language === 'id'
@@ -405,7 +864,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 onClick={() => {
                   setLanguage('en');
-                  showNotice('Language switched to English.');
+                  showNotice(translations.en.settingsOverlay.langChangedNotice);
                 }}
                 className={`p-3 rounded-lg border text-left transition-colors cursor-pointer flex items-center justify-between ${
                   language === 'en'
@@ -443,7 +902,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div className="text-xs font-semibold text-nordic-text mb-2">
                   {t.settings?.visualThemeLabel || 'Visual Theme'}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(220px,100%),1fr))] gap-3">
                   <button
                     onClick={() => {
                       setTheme('nordic');
@@ -473,24 +932,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded bg-obsidian-surface border border-obsidian-border gap-2.5">
-                <div className="min-w-0 flex-1 pr-2">
-                  <div className="font-semibold text-nordic-text">{t.settings?.tourLabel || 'Interactive Spotlight Tour'}</div>
-                  <div className="text-[11px] text-nordic-muted leading-relaxed break-words">{t.settings?.tourDesc || 'Re-run the guided tour to learn how to use LoadModer features'}</div>
-                </div>
-                <button
-                  onClick={() => {
-                    if (onStartTour) {
+              {onStartTour && (
+                <div className="flex flex-wrap items-center justify-between p-3 rounded bg-obsidian-surface border border-obsidian-border gap-2.5">
+                  <div className="min-w-[180px] flex-1 pr-2">
+                    <div className="font-semibold text-nordic-text">{t.settings?.tourLabel || 'Interactive Spotlight Tour'}</div>
+                    <div className="text-[11px] text-nordic-muted leading-relaxed break-words">{t.settings?.tourDesc || 'Re-run the guided tour to learn how to use LoadModer features'}</div>
+                  </div>
+                  <button
+                    onClick={() => {
                       onStartTour();
                       showNotice(t.settings?.tourStartedNotice || 'Interactive tour started.');
-                    }
-                  }}
-                  className="flex items-center space-x-1.5 px-3 py-1.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25 text-xs font-semibold transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
-                >
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t.settings?.startTourBtn || 'Start Tour'}</span>
-                </button>
-              </div>
+                    }}
+                    className="flex items-center space-x-1.5 px-3 py-1.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25 text-xs font-semibold transition-colors cursor-pointer shrink-0 self-start sm:self-auto"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t.settings?.startTourBtn || 'Start Tour'}</span>
+                  </button>
+                </div>
+              )}
             </div>
           </section>
 
@@ -510,8 +969,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            <div className="p-3 rounded bg-obsidian-surface border border-obsidian-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="min-w-0 flex-1 pr-2 text-xs">
+            <div className="p-3 rounded bg-obsidian-surface border border-obsidian-border flex flex-wrap items-center justify-between gap-2.5">
+              <div className="min-w-[180px] flex-1 pr-2 text-xs">
                 <span className="font-semibold text-nordic-text block">{t.settings?.issueTrackerTitle || 'GitHub Issue Tracker'}</span>
                 <span className="text-[11px] text-nordic-muted leading-relaxed break-words">{t.settings?.issueTrackerDesc || 'Please include crash logs or screenshots if available'}</span>
               </div>
@@ -542,27 +1001,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between py-1 border-b border-obsidian-border/50">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-1 border-b border-obsidian-border/50">
                 <span className="text-nordic-muted shrink-0">{t.settings?.appLabel || 'Application:'}</span>
                 <span className="font-semibold text-nordic-text">LoadModer Desktop</span>
               </div>
-              <div className="flex items-center justify-between py-1 border-b border-obsidian-border/50">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-1 border-b border-obsidian-border/50">
                 <span className="text-nordic-muted shrink-0">{t.settings?.versionLabel || 'Release Version:'}</span>
                 <span className="font-mono text-emerald-primary font-bold">v{currentVer}</span>
               </div>
-              <div className="flex items-center justify-between py-1 border-b border-obsidian-border/50">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-1 border-b border-obsidian-border/50">
                 <span className="text-nordic-muted shrink-0">{t.settings?.developerLabel || 'Lead Developer:'}</span>
-                <span className="font-semibold text-nordic-text">Hafiz Noval Rianto</span>
+                <span className="font-semibold text-nordic-text">Hafiz Noval Rianto (Hafast2008)</span>
               </div>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between py-1.5 border-b border-obsidian-border/50 gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-1.5 border-b border-obsidian-border/50">
                 <span className="text-nordic-muted shrink-0">{t.settings?.teamLabel || 'Team & Contributors:'}</span>
-                <span className="font-semibold text-nordic-text text-left sm:text-right min-w-0 break-words">Hafiz Noval Rianto & LoadModer Community Contributors</span>
+                <span className="font-semibold text-nordic-text min-w-0 break-words">Hafast2008 & LoadModer Community Contributors</span>
               </div>
-              <div className="flex items-center justify-between py-1 border-b border-obsidian-border/50">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-1 border-b border-obsidian-border/50">
                 <span className="text-nordic-muted shrink-0">{t.settings?.licenseLabel || 'License:'}</span>
-                <span className="font-mono text-nordic-text">MIT License (Open Source)</span>
+                <span className="font-mono text-nordic-text">GNU GPL v3.0+ (Open Source Copyleft)</span>
               </div>
-              <div className="flex items-center justify-between pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 pt-1">
                 <span className="text-nordic-muted shrink-0">{t.settings?.repoLabel || 'GitHub Repository:'}</span>
                 <button
                   onClick={handleOpenGitHubRepo}

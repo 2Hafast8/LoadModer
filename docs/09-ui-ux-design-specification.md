@@ -70,7 +70,7 @@ Dashboard utama menggunakan kombinasi banner Figlet ASCII dengan **Nordic Cyber 
   ███████╗╚██████╔╝██║  ██║██████╔╝██║ ╚═╝ ██║╚██████╔╝██████╔╝███████╗██║  ██║
   ╚══════╝ ╚═════╝ ╚═╝  ╚═╝╚═════╝ ╚═╝     ╚═╝ ╚═════╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝
 
-  v2.8.0  •  Minecraft Mod & Modpack Manager  •  Nordic Clean TUI
+  v2.13.0  •  Minecraft Mod & Modpack Manager  •  Nordic Clean TUI
 
 ╭  ❖ STATUS INSTANCE  ─────────────────────────────────────────────────────╮
 │  Instance : Official Minecraft (Default)   •   Loader : FABRIC 1.21.1    │
@@ -80,7 +80,7 @@ Dashboard utama menggunakan kombinasi banner Figlet ASCII dengan **Nordic Cyber 
 
 Pada sub-halaman (Browser, Manager, Detail, Profil), sistem otomatis beralih ke **Compact Header (1 Baris)** untuk menghemat ruang vertikal:
 ```text
- LOADMODER  v2.8.0 • [Official Minecraft (Default)] • FABRIC 1.21.1
+ LOADMODER  v2.13.0 • [Official Minecraft (Default)] • FABRIC 1.21.1
 ```
 
 ### 3.2 Live Badges pada Menu Navigasi Utama (`src/ui/dashboard/home.ts`)
@@ -134,11 +134,13 @@ Aplikasi desktop LoadModer mengimplementasikan bahasa visual Nordic Clean melalu
 - Mendukung berkas `.jar` (mod), `.mrpack` (modpack), dan `.zip` (inspeksi pintar isi folder shader, resourcepack, atau modpack).
 - Tampilan status real-time dengan feedback toast notification.
 
-### C. Visual Views
-1. **Mods View (`ModsView.tsx`)**: Daftar mod terpasang dengan filter pencarian instan, toggle aktif/nonaktif, indikator ukuran berkas, dan tombol ekspor modpack.
-2. **Explore View (`ExploreView.tsx`)**: Penjelajah katalog Modrinth dengan kartu proyek, pagination, filter loader, filter versi, dan tombol instalasi langsung.
-3. **Instances View (`InstancesView.tsx`)**: Daftar instance launcher yang terdeteksi dengan detail path, tombol pemilihan, dan tombol tambah instance manual.
+### C. Visual Views, System Tray & In-Game Overlay
+1. **Mods View (`ModsView.tsx`)**: Daftar mod terpasang dengan pencarian instan, filter **Subfolder (`mods/*/`)**, toggle aktif/nonaktif, ukuran berkas, dan ekspor modpack.
+2. **Explore View (`ExploreView.tsx`)**: Penjelajah katalog Modrinth dengan kartu proyek, pagination, filter loader, filter versi, dan instalasi langsung (termasuk hot-swap saat Homescreen).
+3. **Instances View (`InstancesView.tsx`)**: Daftar instance launcher terdeteksi dengan detail path, instalasi 1-klik **LoadModer Companion Mod**, serta pengaturan path manual.
 4. **Bisect & Log Analyzer (`BisectView.tsx`)**: Alur investigasi biner interaktif dan panel pemindaian log crash otomatis.
+5. **Frosted Glass In-Game Overlay (`OverlayApp.tsx`)**: Workspace multi-panel transparan (*Frosted Dark Glass*) di atas fullscreen Minecraft via `Shift+Tab` dengan snap presets (`50/50`, `2x2`, `Freeform`), container-query responsiveness (`@container panel`), Pinned HUD 4-sudut (sinkron 2 arah), dan panel khusus **Live Session**.
+6. **System Tray (`TrayMenuApp.tsx`)**: Jendela ringkas cepat untuk kontrol overlay dan pergantian instance tanpa membuka jendela utama.
 
 ---
 
@@ -159,4 +161,4 @@ Aplikasi desktop LoadModer mengimplementasikan bahasa visual Nordic Clean melalu
 
 ## 6. Verifikasi Kualitas UI/UX
 
-Seluruh implementasi di atas telah terverifikasi melalui 45 berkas pengujian unit, integrasi, dan E2E (`npm test` 324/324 lulus) serta kompilasi bundel produksi (`npm run build:all`).
+Seluruh implementasi di atas telah terverifikasi melalui 49 berkas pengujian unit, integrasi, dan E2E (`npm test` 361/361 lulus) serta kompilasi bundel produksi (`npm run build:all`).

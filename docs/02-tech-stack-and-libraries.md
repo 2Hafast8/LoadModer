@@ -13,6 +13,8 @@ Dokumen ini menjelaskan alasan teknis, pertimbangan arsitektur, dan kurasi pusta
 │ Bahasa dan Runtime    │ TypeScript 5.5+ & Node.js 20+ (ESM) │
 │ Desktop Engine        │ Electron 32 (Main & Preload Bridge) │
 │ Desktop Frontend      │ React 19 + Vite 5 + Tailwind CSS v3 │
+│ In-Game Overlay       │ Electron OSR + Local WebSocket (`ws`)│
+│ Companion Mod         │ Java 17/21/25 + Stonecutter (8 JAR)  │
 │ Icon System           │ Lucide React                        │
 │ Standalone Packager   │ electron-builder (NSIS & Portable)  │
 │ CLI Command Router    │ commander (v12+)                    │
@@ -28,7 +30,7 @@ Dokumen ini menjelaskan alasan teknis, pertimbangan arsitektur, dan kurasi pusta
 │ Normalisasi Path      │ pathe                               │
 │ State Lockfile        │ write-file-atomic                   │
 │ File Watcher          │ node:fs native watch + debounce     │
-│ Pengujian Otomatis    │ vitest (244 tests / 34 files)       │
+│ Pengujian Otomatis    │ vitest (361 tests / 49 files)       │
 │ Bundler & Kompilasi   │ tsup (esbuild engine)               │
 └───────────────────────┴─────────────────────────────────────┘
 ```
@@ -41,7 +43,7 @@ Dokumen ini menjelaskan alasan teknis, pertimbangan arsitektur, dan kurasi pusta
 * **Electron 32**: Menyediakan isolasi proses yang aman antara Node.js main process dan renderer browser via `contextBridge` di preload script (`src/desktop/preload/index.ts`). Renderer tidak memiliki akses langsung ke filesystem mentah tanpa melalui IPC type-safe.
 * **React 19**: Menyediakan arsitektur komponen modular untuk dashboard desktop, state management reaktif, dan performa perenderan tinggi untuk daftar ratusan mod.
 * **Vite 5**: Mengompilasi kode renderer React dengan Hot Module Replacement (HMR) berkecepatan tinggi dan menghasilkan bundle produksi yang sangat teroptimasi.
-* **electron-builder**: Mengompilasi aplikasi desktop menjadi standalone executable Windows (`.exe`) dalam format instalasi NSIS (`LoadModer-Setup-2.8.0.exe`) dan versi portabel mandiri (`LoadModer-2.8.0-Portable.exe`).
+* **electron-builder**: Mengompilasi aplikasi desktop menjadi standalone executable Windows (`.exe`) dalam format instalasi NSIS (`LoadModer-Setup-2.13.0.exe`) dan versi portabel mandiri (`LoadModer-2.13.0-Portable.exe`), termasuk bundling ke-8 JAR Companion Mod di `resources/companion-mods/`.
 
 ### B. CLI Router: `commander`
 * Waktu cold-start sangat cepat (< 50ms), lebih efisien dibanding framework CLI berat.
@@ -79,7 +81,7 @@ Dokumen ini menjelaskan alasan teknis, pertimbangan arsitektur, dan kurasi pusta
 
 ### J. Test Runner: `vitest`
 * Eksekusi pengujian TypeScript instan tanpa tahap kompilasi terpisah.
-* Menjalankan 257 unit tests pada 35 test files dengan waktu eksekusi di bawah 3 detik.
+* Menjalankan 361 unit & integration tests pada 49 test files dengan waktu eksekusi cepat dan deterministik.
 
 ---
 
@@ -88,9 +90,9 @@ Dokumen ini menjelaskan alasan teknis, pertimbangan arsitektur, dan kurasi pusta
 ```json
 {
   "name": "loadmoder",
-  "version": "2.8.0",
-  "description": "High-performance Minecraft mod & modpack manager CLI",
-  "license": "MIT",
+  "version": "2.13.0",
+  "description": "High-performance Minecraft mod, modpack & fullscreen In-Game Overlay manager (CLI + Desktop)",
+  "license": "GPL-3.0-or-later",
   "type": "module",
   "bin": {
     "loadmoder": "./dist/index.js",
@@ -103,9 +105,9 @@ Dokumen ini menjelaskan alasan teknis, pertimbangan arsitektur, dan kurasi pusta
     "dev": "tsx src/index.ts",
     "build": "tsup",
     "build:all": "npm run build && npm run desktop:build",
-    "desktop": "npm run desktop:build && electron .",
-    "desktop:build": "npm run desktop:build:main && npm run desktop:build:renderer",
-    "dist:exe": "npm run build:all && electron-builder --win",
+    "desktop": "npm run desktop:build && tsx src/desktop/launcher.ts",
+    "desktop:build": "vite build --config vite.config.desktop.ts && tsup --config tsup.desktop.config.ts",
+    "desktop:dist": "npm run desktop:build && electron-builder --win --publish never",
     "test": "vitest run"
   }
 }

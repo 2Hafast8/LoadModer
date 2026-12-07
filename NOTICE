@@ -1,0 +1,35 @@
+# LoadModer Legal Attribution & GPLv3 Fork Notice (`NOTICE`)
+
+**Original Creator:** `Hafast2008` (Hafiz Noval Rianto — `@2Hafast8`)  
+**Official Repository:** <https://github.com/2Hafast8/LoadModer>  
+**License:** GNU General Public License v3.0 or later (`GPL-3.0-or-later`) with Section 7 Additional Terms
+
+---
+
+## English — Standard GNU GPLv3 Fork & Attribution Rules
+
+LoadModer and LoadModer Companion are **100% Open Source** under **GNU GPL v3.0 or later (`GPL-3.0-or-later`)**. In accordance with standard GNU GPLv3 terms (Sections 4, 5, 6, 7, and 10):
+
+1. **Freedom to Fork with Copyleft Reciprocity (Sections 4, 5, 6):**  
+   Anyone may fork, modify, and redistribute this project without prior permission. However, any distributed fork, modified binary, installer, or Companion Mod JAR **MUST** remain licensed under `GPL-3.0-or-later` and **MUST** provide its complete Corresponding Source Code publicly to all recipients. Proprietary or closed-source relicensing is prohibited.
+2. **Mandatory Creator Attribution (Section 7(b)):**  
+   Every copy, fork, or derivative work **MUST** preserve legal copyright notices and prominent attribution to original creator **`Hafast2008` (Hafiz Noval Rianto)** and link back to <https://github.com/2Hafast8/LoadModer> in `LICENSE`, `NOTICE`, documentation, and user-facing About/Credits screens.
+3. **Modification Notices & No Misrepresentation (Sections 5(a), 7(c), 7(e)):**  
+   Modified forks **MUST** carry prominent notices stating that changes were made (with relevant dates) and must clearly distinguish themselves from official releases by `Hafast2008` without implying endorsement.
+4. **Community Courtesy (Voluntary):**  
+   In compliance with GPLv3 Section 7 (no further restrictions), notifying the creator is not a legal prerequisite to fork—however, fork maintainers are warmly encouraged to share their public repository link in [GitHub Discussions](https://github.com/2Hafast8/LoadModer/discussions) or [Issues](https://github.com/2Hafast8/LoadModer/issues) so the community can discover active forks.
+
+---
+
+## Bahasa Indonesia — Aturan Fork & Atribusi Sesuai Standar GNU GPL v3.0
+
+LoadModer dan LoadModer Companion berlisensi **100% Open Source** di bawah **GNU GPL v3.0 or later (`GPL-3.0-or-later`)** mengikuti peraturan lisensi resmi GPLv3 yang berlaku (Pasal 4, 5, 6, 7, dan 10):
+
+1. **Kebebasan Fork dengan Kewajiban Copyleft (Pasal 4, 5, 6):**  
+   Siapa pun diperbolehkan melakukan *fork*, memodifikasi, dan mendistribusikan ulang proyek ini tanpa perlu izin awal. Namun, setiap *fork*, *build* biner, installer, atau JAR Companion Mod yang didistribusikan **WAJIB** tetap menggunakan lisensi `GPL-3.0-or-later` serta **WAJIB** menyediakan seluruh *Corresponding Source Code* secara terbuka kepada penerima. Dilarang mengubahnya menjadi *closed-source*.
+2. **Wajib Mempertahankan Atribusi Pencipta Asli (`Hafast2008`) (Pasal 7(b)):**  
+   Setiap salinan, *fork*, atau karya turunan **WAJIB** mempertahankan pemberitahuan hak cipta dan kredit pencipta asli **`Hafast2008` (Hafiz Noval Rianto)** beserta tautan repositori asal (<https://github.com/2Hafast8/LoadModer>) di berkas `LICENSE`, `NOTICE`, dokumentasi, serta layar About/Credits aplikasi maupun mod.
+3. **Penandaan Modifikasi & Larangan Menyesatkan Identitas (Pasal 5(a), 7(c), 7(e)):**  
+   Versi hasil modifikasi atau *fork* **WAJIB** mencantumkan keterangan perubahan beserta tanggalnya secara jelas dan membedakan identitasnya agar tidak disalahartikan sebagai rilis resmi atau didukung oleh `Hafast2008`.
+4. **Etika Komunitas (Sukarela, Tanpa Pembatasan Tambahan):**  
+   Sesuai Pasal 7 & 10 GPLv3 (tidak boleh menambah pembatasan di luar GPLv3), pelaporan *fork* tidak menjadi syarat hukum sebelum mem-fork; namun pengembang *fork* sangat dianjurkan untuk membagikan tautan repositori publiknya di [GitHub Discussions](https://github.com/2Hafast8/LoadModer/discussions) atau [Issues](https://github.com/2Hafast8/LoadModer/issues) sebagai bentuk keterbukaan komunitas.

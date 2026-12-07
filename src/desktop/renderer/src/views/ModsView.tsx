@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Search,
   RefreshCw,
@@ -17,8 +18,12 @@ import {
   ChevronRight,
   ShieldAlert,
   FolderTree,
+  RotateCw,
+  Undo2,
+  X,
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext.js';
+import { CustomSelect } from '../components/CustomSelect.js';
 
 interface ModItem {
   name: string;
@@ -42,13 +47,32 @@ interface UpdateItem {
   size: number;
 }
 
+interface PendingRelaunchOp {
+  id: string;
+  action: 'toggle' | 'remove';
+  modsDir: string;
+  fileName: string;
+  enable?: boolean;
+  createdAt: string;
+}
+
 interface ModsViewProps {
   onGoToExplore?: () => void;
+}
+
+function formatByteSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
 export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
   const { t } = useLanguage();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const relaunchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [assetType, setAssetType] = useState<'mods' | 'shaders' | 'resourcepacks'>('mods');
   const [mods, setMods] = useState<ModItem[]>([]);
@@ -80,6 +104,9 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
   // In-app Delete Confirmation Modal (solves search bar freeze bug completely)
   const [deleteTarget, setDeleteTarget] = useState<{ fileName: string; type: 'mod' | 'shader' | 'resourcepack' } | null>(null);
   const [deletingFile, setDeletingFile] = useState(false);
+  const [confirmUpdateAllOpen, setConfirmUpdateAllOpen] = useState(false);
+  const [pendingOps, setPendingOps] = useState<PendingRelaunchOp[]>([]);
+  const [relaunching, setRelaunching] = useState(false);
 
   const assetTypeName = useMemo(() => {
     if (assetType === 'mods') return t.topbar.mods;
@@ -101,7 +128,10 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
       } else {
         const folderName = assetType === 'shaders' ? 'shaderpacks' : 'resourcepacks';
         const items = await window.api.mods.listPacks(folderName);
-        setPacks(items ?? []);
+        const packList: PackItem[] = items ?? [];
+        setPacks(packList);
+        const totalBytes = packList.reduce((sum, p) => sum + (p.size || 0), 0);
+        setStorageUsage(formatByteSize(totalBytes));
       }
     } catch (err: any) {
       console.error('Failed to load assets:', err);
@@ -119,6 +149,108 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
       unsubscribe?.();
     };
   }, [assetType, includeSubfolders]);
+
+  useEffect(() => {
+    let mounted = true;
+    window.api.overlay
+      ?.getStatus?.()
+      .then((st: any) => {
+        if (mounted && Array.isArray(st?.pendingLockedOps)) {
+          setPendingOps(st.pendingLockedOps);
+        }
+      })
+      .catch(() => {});
+
+    const unsubOverlay = window.api.overlay?.onStatusChanged?.((st: any) => {
+      if (Array.isArray(st?.pendingLockedOps)) {
+        setPendingOps(st.pendingLockedOps);
+        if (st.pendingLockedOps.length === 0) {
+          setRelaunching(false);
+          if (relaunchTimeoutRef.current) {
+            clearTimeout(relaunchTimeoutRef.current);
+            relaunchTimeoutRef.current = null;
+          }
+        }
+      }
+    });
+    return () => {
+      mounted = false;
+      unsubOverlay?.();
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+        noticeTimerRef.current = null;
+      }
+      if (relaunchTimeoutRef.current) {
+        clearTimeout(relaunchTimeoutRef.current);
+        relaunchTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!confirmUpdateAllOpen && !deleteTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (deleteTarget && !deletingFile) {
+        setDeleteTarget(null);
+      } else if (confirmUpdateAllOpen) {
+        setConfirmUpdateAllOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmUpdateAllOpen, deleteTarget, deletingFile]);
+
+  const pendingByFile = useMemo(() => {
+    const map = new Map<string, PendingRelaunchOp>();
+    for (const op of pendingOps) {
+      map.set(op.fileName.replace(/\\/g, '/').toLowerCase(), op);
+    }
+    return map;
+  }, [pendingOps]);
+
+  const handleCancelPendingOp = async (op: PendingRelaunchOp) => {
+    try {
+      const res = await window.api.overlay.cancelPendingOp(op.id);
+      if (res?.success) {
+        showNotification(t.relaunchQueue.cancelledNotice.replace('{file}', op.fileName));
+      }
+    } catch (err: any) {
+      showNotification(err?.message || t.relaunchQueue.cancelFailedNotice, 'error');
+    }
+  };
+
+  const handleRelaunchFromMods = async () => {
+    if (relaunching) return;
+    setRelaunching(true);
+    if (relaunchTimeoutRef.current) {
+      clearTimeout(relaunchTimeoutRef.current);
+    }
+    relaunchTimeoutRef.current = setTimeout(() => {
+      setRelaunching(false);
+      relaunchTimeoutRef.current = null;
+    }, 22000);
+    try {
+      const res = await window.api.overlay.relaunchMinecraft();
+      if (res?.success) {
+        showNotification(t.relaunchQueue.applyingNotice.replace('{count}', String(pendingOps.length)));
+      } else {
+        if (relaunchTimeoutRef.current) {
+          clearTimeout(relaunchTimeoutRef.current);
+          relaunchTimeoutRef.current = null;
+        }
+        setRelaunching(false);
+        showNotification(t.relaunchQueue.notConnectedNotice, 'error');
+      }
+    } catch (err: any) {
+      if (relaunchTimeoutRef.current) {
+        clearTimeout(relaunchTimeoutRef.current);
+        relaunchTimeoutRef.current = null;
+      }
+      setRelaunching(false);
+      showNotification(err?.message || t.relaunchQueue.relaunchFailedNotice, 'error');
+    }
+  };
 
   const handleToggleSubfolders = () => {
     setIncludeSubfolders((prev) => {
@@ -140,8 +272,14 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
   }, [searchQuery, statusFilter, assetType, sortBy, pageSize]);
 
   const showNotification = (text: string, type: 'success' | 'error' = 'success') => {
+    if (noticeTimerRef.current) {
+      clearTimeout(noticeTimerRef.current);
+    }
     setActionMessage({ text, type });
-    setTimeout(() => setActionMessage(null), 3000);
+    noticeTimerRef.current = setTimeout(() => {
+      setActionMessage(null);
+      noticeTimerRef.current = null;
+    }, 3000);
   };
 
   const handleOpenFolder = async () => {
@@ -173,28 +311,38 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
   };
 
   const handleToggle = async (mod: ModItem) => {
-    const nextState = !mod.enabled;
-    setMods((prev) =>
-      prev.map((m) =>
-        m.fileName === mod.fileName
-          ? {
-              ...m,
-              enabled: nextState,
-              fileName: nextState
-                ? m.fileName.replace(/\.disabled$/, '')
-                : `${m.fileName}.disabled`,
-            }
-          : m
-      )
-    );
-    setActiveCount((c) => (nextState ? c + 1 : c - 1));
+    const normKey = mod.fileName.replace(/\\/g, '/').toLowerCase();
+    const queuedOp = pendingByFile.get(normKey);
+    if (queuedOp && queuedOp.action === 'toggle' && queuedOp.enable === false) {
+      await handleCancelPendingOp(queuedOp);
+      return;
+    }
 
+    const nextState = !mod.enabled;
     try {
-      const res = await window.api.mods.toggle(mod.fileName, nextState);
+      const res: any = await window.api.mods.toggle(mod.fileName, nextState);
       if (res.success) {
-        const msg = nextState
-          ? t.mods.statusEnabled.replace('{name}', mod.name)
-          : t.mods.statusDisabled.replace('{name}', mod.name);
+        if (!res.queuedForRelaunch && !res.cancelledPendingOp) {
+          setMods((prev) =>
+            prev.map((m) =>
+              m.fileName === mod.fileName
+                ? {
+                    ...m,
+                    enabled: nextState,
+                    fileName: nextState
+                      ? m.fileName.replace(/\.disabled$/, '')
+                      : `${m.fileName}.disabled`,
+                  }
+                : m
+            )
+          );
+          setActiveCount((c) => (nextState ? c + 1 : Math.max(0, c - 1)));
+        }
+        const msg =
+          res.message ||
+          (nextState
+            ? t.mods.statusEnabled.replace('{name}', mod.name)
+            : t.mods.statusDisabled.replace('{name}', mod.name));
         showNotification(msg);
       } else {
         showNotification(res.error ?? t.mods.toggleFailed, 'error');
@@ -215,14 +363,24 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
     if (!deleteTarget) return;
     setDeletingFile(true);
     try {
-      const res = await window.api.mods.remove(deleteTarget.fileName, true, undefined, deleteTarget.type);
+      const res: any = await window.api.mods.remove(deleteTarget.fileName, true, undefined, deleteTarget.type);
       if (res.success) {
-        showNotification(t.mods.deleteSuccess.replace('{file}', deleteTarget.fileName));
-        if (deleteTarget.type === 'mod') {
-          setMods((prev) => prev.filter((m) => m.fileName !== deleteTarget.fileName));
-          setActiveCount((c) => Math.max(0, c - 1));
-        } else {
-          setPacks((prev) => prev.filter((p) => p.fileName !== deleteTarget.fileName));
+        showNotification(res.message || t.mods.deleteSuccess.replace('{file}', deleteTarget.fileName));
+        if (!res.queuedForRelaunch) {
+          if (deleteTarget.type === 'mod') {
+            const removedMod = mods.find((m) => m.fileName === deleteTarget.fileName);
+            setMods((prev) => prev.filter((m) => m.fileName !== deleteTarget.fileName));
+            if (removedMod?.enabled) {
+              setActiveCount((c) => Math.max(0, c - 1));
+            }
+          } else {
+            setPacks((prev) => {
+              const next = prev.filter((p) => p.fileName !== deleteTarget.fileName);
+              const totalBytes = next.reduce((sum, p) => sum + (p.size || 0), 0);
+              setStorageUsage(formatByteSize(totalBytes));
+              return next;
+            });
+          }
         }
       } else {
         showNotification(res.error ?? t.mods.deleteFailed, 'error');
@@ -276,7 +434,7 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
     try {
       const res = await window.api.mods.applyUpdate(item.currentFile);
       if (res.success) {
-        showNotification(t.mods.updateSuccess.replace('{file}', item.nextFileName));
+        showNotification(res.message || t.mods.updateSuccess.replace('{file}', item.nextFileName));
         setUpdates((prev) => {
           const next = { ...prev };
           delete next[item.currentFile];
@@ -291,16 +449,15 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
     }
   };
 
-  const handleApplyAllUpdates = async () => {
+  const handleApplyAllUpdates = () => {
     if (isModpackMode) return;
     const updateCount = Object.keys(updates).length;
     if (updateCount === 0) return;
+    setConfirmUpdateAllOpen(true);
+  };
 
-    const confirmed = window.confirm(
-      t.mods.updateAllConfirm.replace('{count}', String(updateCount))
-    );
-    if (!confirmed) return;
-
+  const executeApplyAllUpdates = async () => {
+    setConfirmUpdateAllOpen(false);
     setUpdatingAll(true);
     try {
       const res = await window.api.mods.applyAllUpdates(includeSubfolders);
@@ -391,10 +548,10 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
   return (
     <div className="flex flex-col h-full bg-obsidian-bg">
       {/* Top Toolbar */}
-      <div className="p-4 border-b border-obsidian-border bg-obsidian-surface flex flex-wrap items-center justify-between gap-3">
+      <div className="p-3.5 cq-pad-compact border-b border-obsidian-border bg-obsidian-surface flex flex-wrap items-center justify-between gap-2.5">
         {/* Asset Type Tabs */}
-        <div className="flex items-center space-x-2">
-          <div className="flex items-center bg-obsidian-card border border-obsidian-border rounded p-0.5 text-xs">
+        <div className="flex items-center max-w-full">
+          <div className="flex flex-wrap items-center bg-obsidian-card border border-obsidian-border rounded p-0.5 text-xs gap-0.5">
             <button
               onClick={() => setAssetType('mods')}
               className={`flex items-center space-x-1.5 px-3 py-1 rounded cursor-pointer transition-colors ${
@@ -431,8 +588,8 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
           </div>
         </div>
 
-        {/* Search input with ref focus guard */}
-        <div data-tour="mods-search-input" className="relative flex-1 min-w-[200px] max-w-sm">
+        {/* Search input */}
+        <div data-tour="mods-search-input" className="relative flex-1 min-w-[160px]">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-nordic-muted pointer-events-none" />
           <input
             ref={searchInputRef}
@@ -440,27 +597,24 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t.mods.searchPlaceholder.replace('{type}', assetTypeName)}
-            className="w-full bg-obsidian-card border border-obsidian-border rounded pl-9 pr-3 py-1.5 text-xs text-nordic-text placeholder-nordic-muted focus:outline-none focus:border-emerald-primary transition-colors"
+            className="w-full bg-obsidian-card border border-obsidian-border rounded pl-9 pr-3 py-1.5 text-xs text-nordic-text placeholder-nordic-muted focus:outline-none focus:border-emerald-primary transition-colors select-text"
           />
         </div>
 
         {/* Sort & Filter controls */}
-        <div data-tour="mods-sort-pagination" className="flex items-center space-x-2">
-          {/* Sort Dropdown */}
-          <div className="flex items-center space-x-1 bg-obsidian-card border border-obsidian-border rounded px-2 py-1 text-xs">
-            <ArrowUpDown className="w-3.5 h-3.5 text-nordic-muted shrink-0" />
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              className="bg-transparent text-xs text-nordic-text focus:outline-none cursor-pointer pr-1"
-              title={t.mods.sortBy}
-            >
-              <option value="name-asc" className="bg-obsidian-card text-nordic-text">{t.mods.sortNameAsc}</option>
-              <option value="name-desc" className="bg-obsidian-card text-nordic-text">{t.mods.sortNameDesc}</option>
-              <option value="size-desc" className="bg-obsidian-card text-nordic-text">{t.mods.sortSizeDesc}</option>
-              <option value="size-asc" className="bg-obsidian-card text-nordic-text">{t.mods.sortSizeAsc}</option>
-            </select>
-          </div>
+        <div data-tour="mods-sort-pagination" className="flex flex-wrap items-center gap-2">
+          <CustomSelect
+            value={sortBy}
+            onChange={(val) => setSortBy(val as any)}
+            title={t.mods.sortBy}
+            prefixIcon={<ArrowUpDown className="w-3.5 h-3.5 text-nordic-muted shrink-0" />}
+            options={[
+              { value: 'name-asc', label: t.mods.sortNameAsc },
+              { value: 'name-desc', label: t.mods.sortNameDesc },
+              { value: 'size-desc', label: t.mods.sortSizeDesc },
+              { value: 'size-asc', label: t.mods.sortSizeAsc },
+            ]}
+          />
 
           {assetType === 'mods' && (
             <>
@@ -479,7 +633,7 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
               </button>
 
               {/* Status filter tabs */}
-              <div className="flex items-center bg-obsidian-card border border-obsidian-border rounded p-0.5 text-xs">
+              <div className="flex flex-wrap items-center bg-obsidian-card border border-obsidian-border rounded p-0.5 text-xs gap-0.5 max-w-full">
                 <button
                   onClick={() => setStatusFilter('all')}
                   className={`px-2.5 py-1 rounded cursor-pointer transition-colors ${
@@ -519,7 +673,7 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
                         : 'text-status-warning hover:bg-status-warning/10'
                     }`}
                   >
-                    {t.mods.filterUpdates} ({Object.keys(updates).length})
+                    {t.mods.filterUpdates.replace('{count}', String(Object.keys(updates).length))}
                   </button>
                 )}
               </div>
@@ -602,8 +756,61 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
         </div>
       )}
 
+      {assetType === 'mods' && pendingOps.length > 0 && (
+        <div className="px-4 py-2.5 bg-amber-500/10 border-b border-amber-500/35 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-amber-200">
+              <RotateCw className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span>{t.relaunchQueue.bannerTitle.replace('{count}', String(pendingOps.length))}</span>
+              <span className="text-[11px] font-normal text-amber-300/80">
+                {t.relaunchQueue.bannerSub}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {pendingOps.map((op) => {
+                const isRemove = op.action === 'remove';
+                return (
+                  <span
+                    key={op.id}
+                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono border ${
+                      isRemove
+                        ? 'bg-red-500/15 border-red-500/35 text-red-200'
+                        : 'bg-amber-500/15 border-amber-500/35 text-amber-200'
+                    }`}
+                  >
+                    <span>{isRemove ? t.relaunchQueue.chipRemove : t.relaunchQueue.chipDisable}</span>
+                    <span className="max-w-[200px] truncate">{op.fileName}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCancelPendingOp(op)}
+                      title={t.relaunchQueue.cancelTooltip}
+                      className="hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={relaunching}
+            onClick={handleRelaunchFromMods}
+            className="px-3 py-1.5 rounded bg-amber-500 hover:bg-amber-400 disabled:opacity-55 text-black font-bold text-xs inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+          >
+            <RotateCw className={`w-3.5 h-3.5 ${relaunching ? 'animate-spin' : ''}`} />
+            <span>
+              {relaunching
+                ? t.relaunchQueue.relaunchingBtn
+                : t.relaunchQueue.applyBtn.replace('{count}', String(pendingOps.length))}
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Main Asset Table View */}
-      <div data-tour="mods-card-list" className="flex-1 overflow-y-auto p-4">
+      <div data-tour="mods-card-list" className="flex-1 overflow-y-auto p-3.5 cq-pad-compact">
         {loading ? (
           <div className="flex flex-col items-center justify-center h-48 space-y-2 text-nordic-muted">
             <RefreshCw className="w-6 h-6 animate-spin text-emerald-primary" />
@@ -631,48 +838,74 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
               )}
             </div>
           ) : (
-            <div className="border border-obsidian-border rounded overflow-hidden bg-obsidian-card">
-              <table className="w-full text-left border-collapse text-xs">
+            <div className="border border-obsidian-border rounded overflow-x-auto bg-obsidian-card">
+              <table className="w-full table-fixed text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-obsidian-border bg-obsidian-surface text-nordic-muted font-mono uppercase text-[10px]">
-                    <th className="py-2.5 px-3 w-12 text-center">{t.mods.colStatus}</th>
-                    <th className="py-2.5 px-3">{t.mods.colName}</th>
-                    <th className="py-2.5 px-3 w-32 text-center">{t.mods.colUpdate}</th>
-                    <th className="py-2.5 px-3 w-28 text-right">{t.mods.colSize}</th>
-                    <th className="py-2.5 px-3 w-20 text-center">{t.mods.colAction}</th>
+                    <th className="py-2.5 px-2.5 w-12 text-center">{t.mods.colStatus}</th>
+                    <th className="py-2.5 px-2.5">{t.mods.colName}</th>
+                    <th className="py-2.5 px-2.5 w-28 text-center cq-hide-below-600">{t.mods.colUpdate}</th>
+                    <th className="py-2.5 px-2.5 w-24 text-right cq-hide-below-600">{t.mods.colSize}</th>
+                    <th className="py-2.5 px-2.5 w-16 text-center">{t.mods.colAction}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-obsidian-border">
                   {paginatedMods.map((mod) => {
                     const updateInfo = updates[mod.fileName];
+                    const pendingOp = pendingByFile.get(mod.fileName.replace(/\\/g, '/').toLowerCase());
+                    const isQueuedRemove = pendingOp?.action === 'remove';
+                    const isQueuedDisable = pendingOp?.action === 'toggle' && pendingOp.enable === false;
 
                     return (
                       <tr
                         key={mod.fileName}
-                        className="hover:bg-obsidian-hover/50 transition-colors"
+                        className={`transition-colors ${
+                          isQueuedRemove
+                            ? 'bg-red-500/5 hover:bg-red-500/10'
+                            : isQueuedDisable
+                            ? 'bg-amber-500/5 hover:bg-amber-500/10'
+                            : 'hover:bg-obsidian-hover/50'
+                        }`}
                       >
                         <td className="py-2 px-3 text-center">
                           <button
                             onClick={() => handleToggle(mod)}
-                            className={`w-7 h-4 rounded-full transition-colors relative cursor-pointer ${
-                              mod.enabled ? 'bg-emerald-primary' : 'bg-nordic-muted/30'
+                            disabled={isQueuedRemove}
+                            className={`w-7 h-4 rounded-full transition-colors relative cursor-pointer disabled:opacity-40 ${
+                              isQueuedDisable
+                                ? 'bg-amber-500/60'
+                                : mod.enabled
+                                ? 'bg-emerald-primary'
+                                : 'bg-nordic-muted/30'
                             }`}
-                            title={mod.enabled ? t.mods.toggleDisable : t.mods.toggleEnable}
+                            title={
+                              isQueuedDisable
+                                ? t.relaunchQueue.toggleCancelDisableTooltip
+                                : mod.enabled
+                                ? t.mods.toggleDisable
+                                : t.mods.toggleEnable
+                            }
                           >
                             <div
                               className={`w-3 h-3 rounded-full bg-white absolute top-0.5 transition-transform ${
-                                mod.enabled ? 'left-3.5' : 'left-0.5'
+                                mod.enabled && !isQueuedDisable ? 'left-3.5' : 'left-0.5'
                               }`}
                             />
                           </button>
                         </td>
 
-                        <td className="py-2 px-3">
-                          <div className="flex flex-col">
-                            <div className="flex items-center space-x-2">
+                        <td className="py-2 px-2.5 min-w-0">
+                          <div className="flex flex-col min-w-0">
+                            <div className="flex items-center flex-wrap gap-1.5 min-w-0">
                               <span
-                                className={`font-medium ${
-                                  mod.enabled ? 'text-nordic-text' : 'text-nordic-muted line-through'
+                                className={`font-medium truncate max-w-full ${
+                                  isQueuedRemove
+                                    ? 'text-red-300 line-through'
+                                    : isQueuedDisable
+                                    ? 'text-amber-200 line-through'
+                                    : mod.enabled
+                                    ? 'text-nordic-text'
+                                    : 'text-nordic-muted line-through'
                                 }`}
                               >
                                 {mod.name}
@@ -682,15 +915,38 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
                                   {mod.subfolder}
                                 </span>
                               )}
+                              {isQueuedRemove && (
+                                <span className="px-1.5 py-0.5 rounded bg-red-500/15 border border-red-500/40 text-[10px] font-mono text-red-300 shrink-0">
+                                  {t.relaunchQueue.badgeQueuedRemove}
+                                </span>
+                              )}
+                              {isQueuedDisable && (
+                                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-[10px] font-mono text-amber-300 shrink-0">
+                                  {t.relaunchQueue.badgeQueuedDisable}
+                                </span>
+                              )}
                             </div>
-                            <span className="text-[11px] font-mono text-nordic-muted truncate max-w-md">
+                            <span className="text-[11px] font-mono text-nordic-muted truncate">
                               {mod.fileName}
                             </span>
+                            <div className="cq-show-below-600 items-center flex-wrap gap-1.5 mt-1 text-[10px] font-mono text-nordic-muted">
+                              <span>{mod.formattedSize}</span>
+                              {updateInfo && !isModpackMode && !isQueuedRemove && (
+                                <button
+                                  onClick={() => handleApplyUpdate(updateInfo)}
+                                  disabled={updatingAll}
+                                  className="px-1.5 py-0.5 rounded bg-status-warning/20 border border-status-warning/40 text-status-warning hover:bg-status-warning hover:text-obsidian-bg text-[10px] font-mono font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                                  title={t.mods.updateTo.replace('{version}', updateInfo.nextFileName)}
+                                >
+                                  ⬆ {updateInfo.nextVersion}
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </td>
 
-                        <td className="py-2 px-3 text-center">
-                          {updateInfo && !isModpackMode ? (
+                        <td className="py-2 px-2.5 text-center cq-hide-below-600">
+                          {updateInfo && !isModpackMode && !isQueuedRemove ? (
                             <button
                               onClick={() => handleApplyUpdate(updateInfo)}
                               disabled={updatingAll}
@@ -704,18 +960,29 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
                           )}
                         </td>
 
-                        <td className="py-2 px-3 text-right font-mono text-nordic-muted">
+                        <td className="py-2 px-2.5 text-right font-mono text-nordic-muted cq-hide-below-600">
                           {mod.formattedSize}
                         </td>
 
                         <td className="py-2 px-3 text-center">
-                          <button
-                            onClick={() => initiateDelete(mod.fileName)}
-                            className="p-1 rounded text-nordic-muted hover:text-status-danger hover:bg-status-danger/10 transition-colors cursor-pointer"
-                            title={t.mods.deleteTooltip}
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {pendingOp ? (
+                            <button
+                              onClick={() => handleCancelPendingOp(pendingOp)}
+                              className="px-1.5 py-1 rounded text-amber-300 hover:text-white hover:bg-amber-500/20 text-[10px] font-mono inline-flex items-center gap-1 transition-colors cursor-pointer"
+                              title={t.relaunchQueue.cancelTooltip}
+                            >
+                              <Undo2 className="w-3 h-3" />
+                              <span>{t.common.cancel}</span>
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => initiateDelete(mod.fileName)}
+                              className="p-1 rounded text-nordic-muted hover:text-status-danger hover:bg-status-danger/10 transition-colors cursor-pointer"
+                              title={t.mods.deleteTooltip}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -737,19 +1004,19 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
               </span>
             </div>
           ) : (
-            <div className="border border-obsidian-border rounded overflow-hidden bg-obsidian-card">
-              <table className="w-full text-left border-collapse text-xs">
+            <div className="border border-obsidian-border rounded overflow-x-auto bg-obsidian-card">
+              <table className="w-full table-fixed text-left border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-obsidian-border bg-obsidian-surface text-nordic-muted font-mono uppercase text-[10px]">
                     <th className="py-2.5 px-3">{t.mods.colPackFile}</th>
-                    <th className="py-2.5 px-3 w-28 text-right">{t.mods.colSize}</th>
-                    <th className="py-2.5 px-3 w-20 text-center">{t.mods.colAction}</th>
+                    <th className="py-2.5 px-3 w-24 text-right">{t.mods.colSize}</th>
+                    <th className="py-2.5 px-3 w-16 text-center">{t.mods.colAction}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-obsidian-border">
                   {paginatedPacks.map((pack) => (
                     <tr key={pack.fileName} className="hover:bg-obsidian-hover/50 transition-colors">
-                      <td className="py-2 px-3 font-medium text-nordic-text font-mono">
+                      <td className="py-2 px-3 font-medium text-nordic-text font-mono truncate" title={pack.fileName}>
                         {pack.fileName}
                       </td>
                       <td className="py-2 px-3 text-right font-mono text-nordic-muted">
@@ -775,7 +1042,7 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
 
       {/* Pagination Controls */}
       {totalItems > 0 && (
-        <div className="px-4 py-2 border-t border-obsidian-border bg-obsidian-surface/60 flex items-center justify-between text-xs">
+        <div className="px-4 py-2 border-t border-obsidian-border bg-obsidian-surface/60 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center space-x-2 text-nordic-muted font-mono text-[11px]">
             <span>{t.mods.showingItems.replace('{start}', String(startItemIdx)).replace('{end}', String(endItemIdx)).replace('{total}', String(totalItems))}</span>
             <span>•</span>
@@ -804,7 +1071,7 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={safeCurrentPage <= 1}
               className="p-1 rounded bg-obsidian-card border border-obsidian-border text-nordic-muted hover:text-nordic-text hover:border-emerald-primary/40 transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-              title="Previous Page"
+              title={t.tour.prev}
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
@@ -815,7 +1082,7 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={safeCurrentPage >= totalPages}
               className="p-1 rounded bg-obsidian-card border border-obsidian-border text-nordic-muted hover:text-nordic-text hover:border-emerald-primary/40 transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-              title="Next Page"
+              title={t.tour.next}
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -824,7 +1091,7 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
       )}
 
       {/* Bottom Summary Bar */}
-      <div className="h-7 border-t border-obsidian-border bg-obsidian-surface px-4 flex items-center justify-between text-[11px] text-nordic-muted font-mono">
+      <div className="min-h-7 py-1 border-t border-obsidian-border bg-obsidian-surface px-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-nordic-muted font-mono">
         <div className="flex items-center space-x-3">
           {assetType === 'mods' ? (
             <>
@@ -844,9 +1111,46 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
         </div>
       </div>
 
+      {confirmUpdateAllOpen && createPortal(
+        <div className="fixed inset-0 z-[8000] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-obsidian-surface border border-obsidian-border rounded-xl shadow-2xl w-full max-w-sm p-5 space-y-4">
+            <div className="flex items-start space-x-3">
+              <div className="w-9 h-9 rounded-lg bg-emerald-tint border border-emerald-primary/30 flex items-center justify-center text-emerald-primary shrink-0 mt-0.5">
+                <ArrowUpCircle className="w-4 h-4" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-sm font-bold text-nordic-text">
+                  {t.mods.updateAll.replace('{count}', String(Object.keys(updates).length))}
+                </h3>
+                <p className="text-xs text-nordic-muted mt-1 leading-relaxed">
+                  {t.mods.updateAllConfirm.replace('{count}', String(Object.keys(updates).length))}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end space-x-2 pt-3 border-t border-obsidian-border">
+              <button
+                type="button"
+                onClick={() => setConfirmUpdateAllOpen(false)}
+                className="px-3 py-1.5 rounded text-xs text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover transition-colors cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={executeApplyAllUpdates}
+                className="px-4 py-1.5 rounded bg-emerald-primary hover:bg-emerald-active text-obsidian-bg font-semibold text-xs transition-colors cursor-pointer"
+              >
+                {t.mods.updateAll.replace('{count}', String(Object.keys(updates).length))}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
       {/* Non-blocking in-app Delete Confirmation Dialog (solves Chromium input freeze) */}
-      {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+      {deleteTarget && createPortal(
+        <div className="fixed inset-0 z-[8000] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
           <div className="bg-obsidian-surface border border-obsidian-border rounded-xl shadow-2xl w-full max-w-sm p-5 space-y-4">
             <div className="flex items-start space-x-3">
               <div className="w-9 h-9 rounded-lg bg-red-950/50 border border-red-500/30 flex items-center justify-center text-red-400 shrink-0 mt-0.5">
@@ -868,18 +1172,19 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
                 disabled={deletingFile}
                 className="px-3 py-1.5 rounded text-xs text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover transition-colors cursor-pointer"
               >
-                {t.common.cancel || 'Batal'}
+                {t.common.cancel}
               </button>
               <button
                 onClick={confirmDelete}
                 disabled={deletingFile}
                 className="px-4 py-1.5 rounded bg-red-600 hover:bg-red-500 text-white font-semibold text-xs transition-colors shadow-sm cursor-pointer disabled:opacity-50"
               >
-                {deletingFile ? (t.common.loading || 'Menghapus...') : (t.mods.deleteTooltip || 'Hapus')}
+                {deletingFile ? t.common.loading : t.mods.deleteTooltip}
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

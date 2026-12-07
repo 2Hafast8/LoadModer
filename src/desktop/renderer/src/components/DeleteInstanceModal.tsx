@@ -44,14 +44,24 @@ export const DeleteInstanceModal: React.FC<DeleteInstanceModalProps> = ({
   }, []);
 
   useEffect(() => {
-    if (isOpen) {
-      setVal1Checked(false);
-      setVal2Text('');
-      setDeleting(false);
-      setErrorMsg(null);
-      refreshCaptcha();
-    }
-  }, [isOpen, instance, refreshCaptcha]);
+    if (!isOpen) return;
+    setVal1Checked(false);
+    setVal2Text('');
+    setDeleting(false);
+    setErrorMsg(null);
+    refreshCaptcha();
+  }, [isOpen, instance?.id, refreshCaptcha]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !deleting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, deleting, onClose]);
 
   if (!isOpen || !instance) return null;
 
@@ -89,7 +99,7 @@ export const DeleteInstanceModal: React.FC<DeleteInstanceModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian-bg/85 backdrop-blur-sm p-4 animate-fade-in">
       <div className="bg-obsidian-card border border-red-500/50 rounded-lg shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-red-950/20">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-red-950/20 shrink-0">
           <div className="flex items-center space-x-2.5">
             <div className="w-8 h-8 rounded bg-red-900/40 border border-red-500/50 flex items-center justify-center text-red-400">
               <ShieldAlert className="w-4 h-4" />

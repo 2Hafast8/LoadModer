@@ -1,9 +1,9 @@
 {
   "name": "loadmoder",
-  "version": "2.12.1",
-  "description": "High-performance Minecraft mod & modpack manager CLI",
-  "license": "MIT",
-  "author": "Hafiz Noval rianto <https://github.com/2Hafast8>",
+  "version": "2.13.0",
+  "description": "High-performance Minecraft mod, modpack & fullscreen In-Game Overlay manager (CLI + Desktop)",
+  "license": "GPL-3.0-or-later",
+  "author": "Hafiz Noval Rianto (Hafast2008) <https://github.com/2Hafast8>",
   "homepage": "https://github.com/2Hafast8/LoadModer#readme",
   "repository": {
     "type": "git",
@@ -38,6 +38,7 @@
     "dist",
     "README.md",
     "LICENSE",
+    "NOTICE",
     "CHANGELOG.md"
   ],
   "engines": {

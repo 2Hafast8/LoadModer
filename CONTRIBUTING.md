@@ -4,7 +4,17 @@ Thank you for your interest in contributing to LoadModer (`lm`). We welcome bug 
 
 ---
 
-## 1. Prerequisites
+## 1. License, Attribution & Standard GPLv3 Fork Rules
+
+LoadModer and LoadModer Companion are licensed under **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** with Section 7 Additional Terms. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE) for full legal terms.
+
+- **Copyleft Open Source (Sections 4, 5, 6):** Anyone may fork, modify, and redistribute this project without prior permission, provided all distributed derivative works remain licensed under `GPL-3.0-or-later` with complete Corresponding Source Code available.
+- **Mandatory Attribution & Modification Notices (Sections 5(a), 7(b), 7(c)):** Forks and derivatives MUST preserve creator credit to **`Hafast2008` (Hafiz Noval Rianto / `@2Hafast8`)** and link back to <https://github.com/2Hafast8/LoadModer>, mark modified files with dates, and clearly distinguish themselves from official releases.
+- **Community Fork Sharing (Voluntary):** Without adding restrictions beyond GPLv3, fork maintainers are welcome to share their public repository link via [GitHub Discussions](https://github.com/2Hafast8/LoadModer/discussions) or [Issues](https://github.com/2Hafast8/LoadModer/issues).
+
+---
+
+## 2. Prerequisites
 
 - **Node.js:** `>= 20.0.0` (ESM native)
 - **Package Manager:** `npm` (bundled with Node.js)
@@ -67,8 +77,13 @@ npx tsc --noEmit
 # 2. Automated test suite (all tests must pass)
 npm test
 
-# 3. Production bundle validation
-npm run build
+# 3. Production bundle validation (CLI + Electron Desktop + Vite Renderer)
+npm run build:all
+```
+
+If modifying the **LoadModer Companion Mod** (`mc-mod` branch/worktree), verify all 8 Stonecutter targets:
+```bash
+./gradlew chiseledTest chiseledBuild
 ```
 
 ---

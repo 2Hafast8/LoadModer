@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { AlertTriangle, Home, Boxes, X, Check } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext.js';
 
@@ -23,15 +23,26 @@ export const SwitchModeModal: React.FC<SwitchModeModalProps> = ({
 }) => {
   const { t } = useLanguage();
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const isSwitchingToDefault = targetMode === 'default';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian-bg/85 backdrop-blur-sm p-4 animate-fade-in">
-      <div className="bg-obsidian-card border border-obsidian-border rounded-lg shadow-2xl w-full max-w-md overflow-hidden flex flex-col">
+      <div className="bg-obsidian-card border border-obsidian-border rounded-lg shadow-2xl w-full max-w-md max-h-[88vh] overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-obsidian-surface">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-obsidian-surface shrink-0">
           <div className="flex items-center space-x-2.5">
             <div className={`w-8 h-8 rounded border flex items-center justify-center ${
               isSwitchingToDefault
@@ -60,7 +71,7 @@ export const SwitchModeModal: React.FC<SwitchModeModalProps> = ({
         </div>
 
         {/* Content */}
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
           <div className="p-3.5 rounded bg-obsidian-surface border border-obsidian-border space-y-2">
             <div className="text-xs text-nordic-text">
               {isSwitchingToDefault ? (
@@ -95,7 +106,7 @@ export const SwitchModeModal: React.FC<SwitchModeModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 py-3.5 border-t border-obsidian-border bg-obsidian-surface flex items-center justify-end space-x-2.5">
+        <div className="px-5 py-3.5 border-t border-obsidian-border bg-obsidian-surface flex flex-wrap items-center justify-end gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onClose}

@@ -42,11 +42,16 @@ export const BisectView: React.FC = () => {
     setLoading(true);
     try {
       const res = await window.api.bisect.step(action);
-      setMessage(res.message);
+      setMessage(res.message || '');
+
+      if (res.success === false) {
+        return;
+      }
 
       if (action === 'start') {
         setActive(true);
-        setStep(1);
+        setStep(res.step ?? 1);
+        setRemaining(res.remaining ?? null);
         setCulprit(null);
       } else if (action === 'reset') {
         setActive(false);
@@ -69,9 +74,9 @@ export const BisectView: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-obsidian-bg p-6 overflow-y-auto">
+    <div className="flex flex-col h-full bg-obsidian-bg p-4 cq-pad-compact overflow-y-auto">
       <div className="max-w-3xl mx-auto w-full space-y-5">
-        <div data-tour="diagnostics-subtabs" className="flex items-center gap-2 border-b border-obsidian-border pb-3">
+        <div data-tour="diagnostics-subtabs" className="flex flex-wrap items-center gap-2 border-b border-obsidian-border pb-3">
           <button
             onClick={() => setSubTab('logs')}
             className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
@@ -130,7 +135,8 @@ export const BisectView: React.FC = () => {
                 <div className="pt-2">
                   <button
                     onClick={() => handleAction('reset')}
-                    className="px-4 py-2 rounded bg-emerald-primary text-obsidian-bg text-xs font-semibold hover:bg-emerald-active transition-colors cursor-pointer"
+                    disabled={loading}
+                    className="px-4 py-2 rounded bg-emerald-primary text-obsidian-bg text-xs font-semibold hover:bg-emerald-active transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {t.bisect.completeBtn}
                   </button>
@@ -138,7 +144,7 @@ export const BisectView: React.FC = () => {
               </div>
             ) : active ? (
               <div className="border border-emerald-primary/40 bg-obsidian-card rounded p-6 space-y-5">
-                <div className="flex items-center justify-between border-b border-obsidian-border pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-obsidian-border pb-4">
                   <div className="flex items-center space-x-2">
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-active animate-pulse" />
                     <span className="text-xs font-semibold text-nordic-text uppercase font-mono">
@@ -157,7 +163,7 @@ export const BisectView: React.FC = () => {
                   <p className="text-xs text-nordic-muted max-w-md mx-auto">{t.bisect.promptLine2}</p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 pt-2">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(180px,100%),1fr))] gap-3 pt-2">
                   <button
                     onClick={() => handleAction('good')}
                     disabled={loading}

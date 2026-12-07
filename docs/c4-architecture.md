@@ -38,9 +38,11 @@ title: Container Diagram - LoadModer
 flowchart TB
     subgraph ClientLayer["Runtime Environments"]
         CLI["CLI / TUI Runtime\n(Node.js / Commander.js / Clack)"]
-        ElectronMain["Electron Main Process\n(Node.js / IPC Handlers)"]
+        ElectronMain["Electron Main Process\n(IPC Handlers, Tray & Companion Installer)"]
+        OverlayOSR["Electron OSR Overlay Engine\n(Offscreen RGBA Stream + WebSocket Bridge)"]
+        CompanionMod["LoadModer Companion Mod\n(Fabric / Forge / NeoForge 1.20.1–26.3)"]
         ElectronPreload["Electron Preload Bridge\n(contextBridge / IPC Renderer)"]
-        DesktopRenderer["Desktop GUI Renderer\n(React 19 / Vite / Tailwind)"]
+        DesktopRenderer["Desktop & Overlay Renderer\n(React 19 / Vite / Tailwind / Frosted Glass)"]
     end
 
     subgraph CoreEngine["Core Domain Engine (Decoupled TypeScript)"]
@@ -166,22 +168,22 @@ flowchart TD
 ### 2. Modul Domain Utama
 
 #### `installLocalFiles(filePaths, instanceDir, modsDir, unpacker?)`
-- **Lokasi**: [src/core/instance/localInstaller.ts](file:///c:/Users/DELL/Downloads/LoadModer/src/core/instance/localInstaller.ts)
+- **Lokasi**: [src/core/instance/localInstaller.ts](file:///c:/Users/PERSONAL/LoadModer/src/core/instance/localInstaller.ts)
 - **Tanggung Jawab**: Memeriksa header dan entri berkas secara in-memory untuk menentukan klasifikasi asset (mod, shader, resourcepack, atau modpack), kemudian menyalin atau mengekstrak berkas secara aman tanpa risiko path traversal.
 - **Keluaran**: `Promise<InstalledLocalResult[]>`
 
 #### `ModpackExporter.exportModpack(opts)`
-- **Lokasi**: [src/core/modpack/exporter.ts](file:///c:/Users/DELL/Downloads/LoadModer/src/core/modpack/exporter.ts)
+- **Lokasi**: [src/core/modpack/exporter.ts](file:///c:/Users/PERSONAL/LoadModer/src/core/modpack/exporter.ts)
 - **Tanggung Jawab**: Mengompilasi mod yang aktif dan file konfigurasi menjadi bundle `.mrpack` (dengan `modrinth.index.json` dan hash SHA-512) atau `.zip` mandiri.
 - **Keluaran**: `Promise<ModpackExportResult>`
 
 #### `logAnalyzer.analyzeLog(logContent)`
-- **Lokasi**: [src/core/troubleshoot/logAnalyzer.ts](file:///c:/Users/DELL/Downloads/LoadModer/src/core/troubleshoot/logAnalyzer.ts)
+- **Lokasi**: [src/core/troubleshoot/logAnalyzer.ts](file:///c:/Users/PERSONAL/LoadModer/src/core/troubleshoot/logAnalyzer.ts)
 - **Tanggung Jawab**: Melakukan pattern-matching berbasis regex deterministik terhadap crash report atau latest.log Minecraft untuk mengidentifikasi penyebab kegagalan dan mod yang bermasalah.
 - **Keluaran**: `Promise<LogAnalysisResult>`
 
 #### `BisectRunner`
-- **Lokasi**: [src/core/troubleshoot/bisect.ts](file:///c:/Users/DELL/Downloads/LoadModer/src/core/troubleshoot/bisect.ts)
+- **Lokasi**: [src/core/troubleshoot/bisect.ts](file:///c:/Users/PERSONAL/LoadModer/src/core/troubleshoot/bisect.ts)
 - **Tanggung Jawab**: Binary search engine untuk membagi mod aktif menjadi subset uji guna mengisolasi mod penyebab crash dalam $\mathcal{O}(\log N)$ langkah.
 - **Keluaran**: State tracking dengan persistensi aman ke `bisect_state.json`.
 
@@ -203,6 +205,6 @@ flowchart LR
     DesktopDist --> Builder["electron-builder --win"]
     CliDist --> Builder
 
-    Builder --> NSIS["LoadModer-Setup-2.8.0.exe\n(NSIS Installer Wizard)"]
-    Builder --> Portable["LoadModer-2.8.0-Portable.exe\n(Standalone Portable Executable)"]
+    Builder --> NSIS["LoadModer-Setup-2.13.0.exe\n(NSIS Installer + Companion JARs)"]
+    Builder --> Portable["LoadModer-2.13.0-Portable.exe\n(Standalone Portable Executable)"]
 ```

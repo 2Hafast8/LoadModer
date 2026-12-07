@@ -1,367 +1,175 @@
 <div align="center">
 
-<img src="docs/assets/banner.png" alt="LoadModer Banner" width="100%" />
+```text
+  ██╗      ██████╗  █████╗ ██████╗ ███╗   ███╗ ██████╗ ██████╗ ███████╗██████╗
+  ██║     ██╔═══██╗██╔══██╗██╔══██╗████╗ ████║██╔═══██╗██╔══██╗██╔════╝██╔══██╗
+  ██║     ██║   ██║███████║██║  ██║██╔████╔██║██║   ██║██║  ██║█████╗  ██████╔╝
+  ██║     ██║   ██║██╔══██║██║  ██║██║╚██╔╝██║██║   ██║██║  ██║██╔══╝  ██╔══██╗
+  ███████╗╚██████╔╝██║  ██║██████╔╝██║ ╚═╝ ██║╚██████╔╝██████╔╝███████╗██║  ██║
+  ╚══════╝ ╚═════╝ ╚═╝  ╚═╝╚═════╝ ╚═╝     ╚═╝ ╚═════╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝
+```
 
-<br/>
-<br/>
+**Fast Package Manager, Desktop Client & Fullscreen In-Game Overlay for Minecraft Mods, Modpacks, Shaders & Resource Packs**
 
-<a href="https://loadmoder.crft.my.id">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="docs/assets/logo-light.png">
-    <img src="docs/assets/logo.png" alt="LoadModer Logo" width="280" />
-  </picture>
-</a>
-
-# LoadModer (`lm`)
-
-**High-Performance Minecraft Mod & Modpack Manager**  
-*Desktop GUI • Interactive TUI • Automated CLI*
-
-[![npm version](https://img.shields.io/npm/v/loadmoder?color=cb3837&logo=npm)](https://www.npmjs.com/package/loadmoder)
-[![npm downloads](https://img.shields.io/npm/dm/loadmoder?color=blue&logo=npm)](https://www.npmjs.com/package/loadmoder)
 [![Releases](https://img.shields.io/github/v/release/2Hafast8/LoadModer?color=a855f7&label=Windows%20App&logo=windows)](https://github.com/2Hafast8/LoadModer/releases)
 [![CI](https://github.com/2Hafast8/LoadModer/actions/workflows/ci.yml/badge.svg)](https://github.com/2Hafast8/LoadModer/actions/workflows/ci.yml)
-[![Vitest](https://img.shields.io/badge/tests-324%20passed-34d399.svg?logo=vitest)](https://vitest.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.5-3178c6.svg?logo=typescript)](https://www.typescriptlang.org/)
-[![License](https://img.shields.io/badge/license-MIT-34d399.svg)](https://github.com/2Hafast8/LoadModer/blob/main/LICENSE)
-[![Website](https://img.shields.io/badge/website-loadmoder.crft.my.id-0284c7)](https://loadmoder.crft.my.id)
+[![Vitest](https://img.shields.io/badge/tests-361%20passed-34d399.svg?logo=vitest)](https://vitest.dev/)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg?logo=node.js)](https://nodejs.org/)
+[![License](https://img.shields.io/badge/license-GPLv3%2B-34d399.svg)](LICENSE)
+[![Creator](https://img.shields.io/badge/creator-Hafast2008-10b981.svg)](https://github.com/2Hafast8)
 
-<p align="center">
-  <a href="#-tampilan-antarmuka--demo-showcase">Demo & Preview</a> •
-  <a href="#-fitur-unggulan">Fitur Unggulan</a> •
-  <a href="#-instalasi--memulai-cepat">Instalasi</a> •
-  <a href="#-ringkasan-perintah-cli">Perintah CLI</a> •
-  <a href="#-arsitektur-sistem">Arsitektur</a> •
-  <a href="#-dokumentasi-teknis">Dokumentasi</a> •
-  <a href="#-pengujian">Pengujian</a>
-</p>
-
----
+[English Overview](#what-is-loadmoder) • [In-Game Overlay](#-in-game-overlay--companion-mod) • [Instalasi](#-instalasi--unduhan) • [Perintah CLI](#-referensi-perintah-cli) • [Lisensi & Atribusi](#-lisensi-kredit-hafast2008--aturan-fork)
 
 </div>
 
-**LoadModer (`lm`)** adalah package manager mandiri berkinerja tinggi untuk mengelola mod, modpack (`.mrpack`), shaderpack, dan resource pack Minecraft berbasis **Modrinth API v2**.
+---
 
-Dirancang dengan arsitektur **Directed Acyclic Graph (DAG)** untuk resolusi dependensi otomatis, isolasi snapshot profil versi game, pendeteksi tanda tangan launcher lintas drive, serta pelindung proses disk terintegrasi. LoadModer hadir dalam bentuk aplikasi desktop native Windows (`.exe`), antarmuka terminal interaktif (TUI), dan perintah baris CLI langsung.
+## What is LoadModer?
+
+**LoadModer** is a standalone **Desktop Application (Electron + React)**, **Fullscreen In-Game Overlay (`Shift+Tab`)**, and **Terminal CLI/TUI (`lm`)** built to discover, install, organize, update, hot-swap, and troubleshoot Minecraft **mods**, **modpacks (`.mrpack`)**, **shaders**, and **resource packs** via the official Modrinth API v2.
+
+Designed with **atomic writes**, **streaming SHA-512 verification**, and **native WebSocket Companion bridge**, LoadModer works alongside Official Minecraft Launcher, Prism Launcher, MultiMC, Modrinth App, CurseForge, TLauncher, and Legacy Launcher.
 
 ---
 
-## 📸 Tampilan Antarmuka & Demo (Showcase)
+## ✨ Highlight Utama di v2.13.0
 
-LoadModer menghadirkan pengalaman visual ganda yang dirancang untuk kebutuhan berbeda: **Desktop GUI Modern** untuk eksplorasi visual interaktif, dan **Nordic Clean TUI / CLI** untuk efisiensi kecepatan di terminal.
+### 🎮 In-Game Overlay & Companion Mod (`Shift+Tab`)
+Kelola mod langsung di dalam Minecraft—bahkan saat mode **Fullscreen**—tanpa Alt+Tab:
+* **Electron Off-Screen Rendering (OSR):** Render panel overlay beresolusi tinggi ke buffer RGBA dan streaming langsung lewat `ws://127.0.0.1` ke Companion Mod tanpa window pop-up yang mengganggu fullscreen game.
+* **Frosted Dark Glass, Full Overlay Tour & Panduan Lengkap:** Multi-panel floating workspace (*Mods*, *Explore*, *Live Session*, *Diagnostics*, *Help*, *Settings*) dengan layout snap presets (`50/50`, `2x2`, `Freeform`), drag/resize 8 arah, skala tampilan `85%–115%`, **First-Run Welcome Modal + 10-Step Interactive Spotlight Full Tour** saat pertama kali membuka Overlay, serta panduan lengkap 5 langkah & 6 sistem Overlay di tab Help.
+* **Pinned In-Game HUD (2-Way Sync):** Sematkan telemetri FPS, koordinat XYZ, Biome, penggunaan RAM JVM, jam dunia, dan ping server ke sudut layar mana saja—sinkron dua arah antara In-Game Companion GUI dan Overlay Desktop (`auto-hide` saat `F1`/`F3`).
+* **8 Target Loader & Versi Minecraft (Stonecutter):** Mendukung **Fabric**, **Forge**, dan **NeoForge** pada **Minecraft 1.20.1, 1.21.1, 1.21.4, dan 26.3** dengan deteksi kompatibilitas Sodium, Iris, Embeddium, Oculus, serta layar pengaturan in-game 4-tab lengkap dengan logo dan kredit.
 
-### 🖥️ 1. Desktop GUI Application (Windows Standalone)
-Antarmuka visual native berbasis Electron 32 dan React 19. Dilengkapi penjelajah modpack dengan kartu responsif, *drag-and-drop installer* (`.jar`, `.zip`, `.mrpack`, atau tautan URL web), pemetaan folder kustom, dan penganalisis crash report visual.
+### ⚡ True Hot-Swap (3B) & Auto-Relaunch Queue (3A)
+* **Homescreen Hot-Swap (3B + JBR DCEVM):** Saat Minecraft berada di Title Screen, Companion Mod & PreLaunch HotSwap Agent mendukung pemasangan/aktif-nonaktif mod langsung dengan guard keselamatan `GameContextGuard`. Dukungan opsional JetBrains Runtime (JBR) DCEVM tersedia langsung di Pengaturan Desktop.
+* **In-World Safe Queue & 1-Click Auto-Relaunch (3A):** Saat sedang berada di dalam World/Server, perubahan mod otomatis masuk antrean aman dan dapat diterapkan melalui satu klik **Relaunch MC** dengan pembatasan argumen JVM yang ketat.
 
-<div align="center">
-  <img src="docs/assets/desktop-preview.png" alt="LoadModer Desktop GUI Preview" width="100%" />
-  <p><em>Tampilan Desktop GUI: Penjelajah Modpack, Status Instance Aktif, dan Live Operation Guard.</em></p>
-</div>
+### 🖥️ Desktop App, System Tray & Dwibahasa (EN / ID)
+* **System Tray & Background Mode:** Aplikasi dapat berjalan minim di System Tray Windows agar hotkey overlay `Shift+Tab` selalu siap saat Anda membuka Minecraft.
+* **Subfolder Mods Management:** Pindai, aktifkan/nonaktifkan, hapus, dan perbarui mod yang disimpan rapi dalam subfolder (`mods/<kategori>/`) tanpa merusak struktur folder.
+* **Bilingual Instant Switch (EN / ID):** Seluruh antarmuka Desktop, Overlay, Tooltip, dan System Tray mendukung Bahasa Indonesia dan English secara penuh (`language-change` sinkron real-time).
 
----
-
-### ⚡ 2. Interactive Terminal UI (TUI) Dashboard
-Dijalankan via perintah `lm` atau `lm home`. Menyajikan kontrol keyboard ergonomis (`↑`/`↓`/`Enter`), chip filter horizontal real-time, status box Nordic Cyber, dan indikator kapasitas disk tanpa perlu meninggalkan terminal.
-
-<div align="center">
-  <img src="docs/assets/tui-preview.png" alt="LoadModer Interactive TUI Preview" width="100%" />
-</div>
-
-```text
-  _                     _ __  __           _           
- | |    ___   __ _   __| |  \/  | ___   __| | ___ _ __ 
- | |   / _ \ / _` | / _` | |\/| |/ _ \ / _` |/ _ \ '__|
- | |__| (_) | (_| || (_| | |  | | (_) | (_| |  __/ |   
- |_____\___/ \__,_| \__,_|_|  |_|\___/ \__,_|\___|_|   
-  v2.12.1  •  Minecraft Mod & Modpack Manager  •  Nordic Clean TUI
-
-┌────────────────────────────────────────────────────────────────────────┐
-│  Instance Aktif : Prism Launcher (Fabric 1.21.1) • Modrinth API v2     │
-│  Wadah Modpack  : default (Active)               • Mod Terpasang: 48   │
-│  Penyimpanan    : 142.8 MB                       • Guard: javaw.exe OK │
-└────────────────────────────────────────────────────────────────────────┘
-
-? Pilih Operasi: (Gunakan tombol panah ↑/↓ dan Enter)
-❯ 🌐 Jelajahi Konten Baru (Mod, Modpack, Shader, Resource Pack)
-  📦 Kelola Mod Terpasang (Aktif / Nonaktif / Hapus)
-  🔄 Periksa & Perbarui Mod (Update All)
-  📁 Ganti Profil / Versi Game (Snapshot Manager)
-  🩺 Diagnostik & Analisis Crash (Bisect & Log Scanner)
-  ⚙️  Pengaturan & Konfigurasi Instance
-  🚪 Keluar
-```
+### 🔍 Paket Manager & Diagnostik Inti
+* **Smart Dependency Resolver (DAG):** Menyelesaikan dependensi mod otomatis, mendeteksi konflik versi, serta membersihkan orphan library yang tidak lagi terpakai.
+* **Streaming `.mrpack` & Local Drop Engine:** Ekstrak modpack Modrinth, seret-lepas berkas `.jar`/`.mrpack`/`.zip` ke Desktop, dan cek SHA-512 secara streaming sebelum menulis ke disk.
+* **Crash Analyzer & Binary Bisect (`lm bisect`):** Pindai `latest.log` atau `crash-reports` secara instan dan isolasi mod penyebab crash dalam $\mathcal{O}(\log N)$ langkah.
+* **Version Isolation & Snapshots (`lm profile`):** Buat backup snapshot cepat sebelum mencoba mod atau versi Minecraft baru.
 
 ---
 
-### 💻 3. Direct Headless CLI
-Eksekusi baris perintah langsung untuk otomasi skrip, terminal cepat, atau pipeline CI/CD:
+## ⚖️ Perbandingan dengan Launcher Lain
 
+| Fitur Utama | LoadModer v2.13.0 | Prism / MultiMC | Modrinth App |
+| :--- | :---: | :---: | :---: |
+| **Desktop App + TUI/CLI Cepat (`lm`)** | ✅ Keduanya | ❌ Hanya GUI | ❌ Hanya GUI |
+| **Fullscreen In-Game Overlay (`Shift+Tab`)** | ✅ Ya (OSR Bridge) | ❌ Tidak | ❌ Tidak |
+| **Pinned In-Game HUD + Live Shader/Pack Reload** | ✅ Ya (2-Way Sync) | ❌ Tidak | ❌ Tidak |
+| **Homescreen Hot-Swap + In-World Relaunch Queue** | ✅ Ya (3B + 3A) | ❌ Tidak | ❌ Tidak |
+| **Kelola Mod di Dalam Subfolder (`mods/*/`)** | ✅ Ya | ❌ Terbatas | ❌ Datar |
+| **Crash Log Analyzer & Automated Binary Bisect** | ✅ Ya ($\mathcal{O}(\log N)$) | ❌ Manual | ❌ Manual |
+| **Dukungan Multi-Launcher (Official, Prism, TLauncher, dll.)** | ✅ Auto-Scan | ❌ Eksklusif | ❌ Eksklusif |
+| **100% Open Source Copyleft (`GPL-3.0+`)** | ✅ Ya | ✅ Ya (GPLv3) | ✅ Ya |
+
+---
+
+## 📦 Instalasi & Unduhan
+
+### 1. Desktop App Windows (Direkomendasikan)
+Unduh rilis resmi dari **[GitHub Releases](https://github.com/2Hafast8/LoadModer/releases)**:
+* **`LoadModer-Setup-2.13.0.exe`** — Setup installer Windows dengan desktop shortcut, System Tray support, bundled Companion Mod JARs (8 target), dan auto-updater.
+* **`LoadModer-2.13.0-Portable.exe`** — Versi portabel mandiri yang langsung berjalan tanpa instalasi.
+
+### 2. CLI / TUI via npm
+Membutuhkan **Node.js >= 20.0.0**:
 ```bash
-# Pencarian cepat dengan filter tipe, loader, dan versi Minecraft:
-$ lm search sodium -t mod -l fabric -v 1.21.1
-✔ Ditemukan 12 hasil yang kompatibel di Modrinth API v2:
-┌─────────────────┬──────────┬──────────────┬─────────────┬─────────────┐
-│ Nama Mod        │ Slug     │ Versi Mod    │ Unduhan     │ Status      │
-├─────────────────┼──────────┼──────────────┼─────────────┼─────────────┤
-│ Sodium          │ sodium   │ mc1.21.1-0.6 │ 32.4M       │ [Terpasang] │
-│ Sodium Extra    │ extra    │ mc1.21.1-0.5 │ 14.1M       │ [Tersedia]  │
-└─────────────────┴──────────┴──────────────┴─────────────┴─────────────┘
-
-# Instalasi mod beserta resolusi dependensi otomatis (DAG):
-$ lm install iris
-✔ Mengunduh metadata dependensi...
-  ├─ iris (v1.8.0)
-  └─ fabric-api (v0.100.0) [Dependensi Wajib]
-✔ Memverifikasi checksum SHA-512... Selesai.
-✔ Memasang berkas ke .minecraft/mods... Sukses.
-```
-
----
-
-## ⚡ Fitur Unggulan
-
-### 🖥️ 1. Antarmuka Fleksibel (Dual-Mode Interface)
-* **Desktop GUI Modern**: Antarmuka grafis visual berbasis **Electron 32** dan **React 19** dengan Tailwind CSS Nordic theme, pencarian instan, dan live updates.
-* **Interactive TUI Dashboard**: Dashboard terminal keyboard-driven (`lm` / `lm home`) dengan Figlet ASCII header, Nordic Cyber status box, filter chips horizontal, dan navigasi panah (`↑`/`↓` atau `j`/`k`).
-* **Direct Scriptable CLI**: Perintah modular langsung (`lm install`, `lm update`, `lm remove`, `lm search`) yang dirancang untuk otomasi skrip terminal dan CI/CD.
-
-### 🧩 2. Resolusi Dependensi Otomatis & Lockfile DAG
-* **Directed Acyclic Graph (DAG)**: Menghitung pohon dependensi wajib secara rekursif langsung dari metadata Modrinth API v2.
-* **Integritas State (`loadmoder.lock.json`)**: Melacak relasi file, versi game, loader target, dan hash checksum SHA-512 dengan penyimpanan atomik (`write-file-atomic`).
-* **Orphan Pruning**: Mendeteksi dan membersihkan pustaka dependensi yatim secara otomatis saat mod induk dihapus melalui `lm remove <slug> --prune`.
-
-### 🎮 3. Deteksi Multi-Launcher Otomatis & Pemetaan Kustom
-* **Multi-Drive Auto-Discovery**: Memindai seluruh partisi drive Windows (`C:`, `D:`, `E:`, dll.) untuk mendeteksi instalasi launcher secara otomatis:
-  * Official Minecraft Launcher (`.minecraft`)
-  * Prism Launcher & MultiMC
-  * Modrinth App & CurseForge
-  * TLauncher & Legacy Launcher
-  * SKLauncher
-* **Content-Based Signature**: Pengenalan berbasis tanda tangan file unik (`tlauncher-2.0.properties`, `TlauncherProfiles.json`, dll.) tanpa bergantung pada asumsi path default.
-* **Custom Folder Paths**: Fleksibilitas memetakan folder kustom untuk `mods`, `resourcepacks`, `shaderpacks`, dan direktori wadah modpack.
-
-### 📦 4. Manajemen Modpack & Isolasi Profil
-* **Streaming `.mrpack` Engine**: Membaca, memvalidasi manifes dengan skema Zod, mengekstrak berkas overrides, dan mengunduh dependensi secara paralel dengan pembatas konkurensi (`p-limit`).
-* **Brankas Profil Terisolasi (`.loadmoder/profiles/`)**: Beralih antar-modpack secara instan tanpa perlu mengunduh ulang aset (`lm modpack switch`).
-* **One-Time Golden Baseline Snapshot**: Mengunci dan mencadangkan konfigurasi awal launcher (`options.txt`, dll.) sebelum modpack pertama dipasang, memastikan pemulihan bersih permanen (*Zero-Delete Policy*) saat modpack dinonaktifkan.
-
-### 🎯 5. Drag-and-Drop Cerdas & Dukungan Browser Web
-* **Inspeksi Arsip Otomatis**: Menyeret berkas langsung ke antarmuka mendeteksi tipe konten secara akurat:
-  * Berkas `.jar` -> langsung ke direktori `mods/`
-  * Berkas `.zip` berisi `shaders/` -> direktori `shaderpacks/`
-  * Berkas `.zip` berisi `pack.mcmeta` -> direktori `resourcepacks/`
-  * Berkas `.mrpack` -> ekstraksi modpack ke wadah terisolasi
-* **Web Blob & Direct URL Download**: Mendukung penarikan berkas virtual dari browser web dan penarikan tautan download URL langsung ke dalam aplikasi.
-
-### 🛡️ 6. Keamanan Operasi, Process Guard & Crash Diagnostics
-* **Anti-File Lock & Process Guard**: Mendeteksi proses aktif game (`javaw.exe`, `java.exe`) sebelum modifikasi disk dilakukan, mencegah galat `EBUSY`/`EPERM` dan korupsi berkas saat game berjalan.
-* **Crash Diagnostics & Bisect Engine**: Melacak mod penyebab crash menggunakan algoritma pencarian biner otomatis $O(\log_2 N)$ (`lm bisect`) dan penganalisis pola berkas log (`lm diagnose`).
-* **Auto-Updater 5-Layer Integrity Guard**: Sistem pembaruan aplikasi mandiri dengan verifikasi byte `Content-Length`, ukuran GitHub Release, threshold 30 MB, checksum SHA-256, dan validasi header PE binary Windows.
-
----
-
-## 📊 Matriks Perbandingan
-
-Perbandingan alur kerja pengelolaan mod dan modpack antara metode manual, launcher konvensional, dan LoadModer:
-
-| Kemampuan Utama | Manual (Explorer) | Launcher Konvensional | LoadModer (`lm`) |
-| :--- | :--- | :--- | :--- |
-| **Resolusi Dependensi** | ❌ Cari & unduh manual satu per satu | ⚠️ Terbatas pada modpack bawaan | ✅ **Otomatis rekursif (DAG & Lockfile)** |
-| **Pembersihan Dependensi (Pruning)** | ❌ Sering tertinggal (*orphaned files*) | ❌ Tidak didukung | ✅ **Otomatis terhapus (`--prune`)** |
-| **Cakupan Launcher** | ⚠️ Harus navigasi folder terpisah | ❌ Terkunci ke ekosistem launcher sendiri | ✅ **Universal lintas drive (`C:`, `D:`, `E:`)** |
-| **Efisiensi Ruang Disk** | ❌ Rawan penumpukan berkas ganda | ⚠️ Duplikasi penuh per instalasi (*heavy*) | ✅ **Brankas snapshot & Golden Baseline** |
-| **Investigasi Crash & Konflik** | ❌ Coba-coba uji mod satu per satu | ⚠️ Pembaca log teks mentah | ✅ **Binary search $O(\log_2 N)$ & Regex analyzer** |
-| **Proteksi Berkas Aktif (Anti-Lock)** | ❌ Rawan korupsi `EBUSY` saat game aktif | ⚠️ Peringatan dialog standar | ✅ **Process Guard `javaw.exe` & atomic write** |
-| **Pilihan Antarmuka** | Hanya File Manager | Hanya Desktop GUI | ✅ **Desktop GUI, Nordic TUI, & Direct CLI** |
-| **Dukungan Otomasi & CI/CD** | ❌ Tidak dapat diskrip | ❌ Tidak ada antarmuka baris perintah | ✅ **Headless CLI flags & format `--json`** |
-
----
-
-## 🚀 Instalasi & Memulai Cepat
-
-### Opsi 1: Aplikasi Desktop Windows Mandiri (`.exe`)
-Untuk pengguna yang menginginkan antarmuka grafis tanpa perlu memasang Node.js:
-1. Unduh installer resmi dari halaman **[GitHub Releases](https://github.com/2Hafast8/LoadModer/releases)**:
-   * **`LoadModer-Setup-2.12.1.exe`**: Setup installer lengkap dengan desktop shortcut dan auto-updater.
-   * **`LoadModer-2.12.1-Portable.exe`**: Versi portabel, langsung jalan tanpa instalasi.
-2. Jalankan aplikasi, pilih instance Minecraft yang terdeteksi, dan mulai kelola mod Anda.
-
-### Opsi 2: Instalasi Global via NPM (CLI & TUI)
-Bagi pengguna terminal, server administrator, atau developer:
-
-```bash
-# Instalasi global agar perintah "lm" dan "loadmoder" aktif di sistem:
 npm install -g loadmoder
-
-# Atau jalankan instan tanpa instalasi permanen:
-npx loadmoder
+lm
 ```
 
-### Opsi 3: Pemasangan dari Sumber (Development Mode)
+### 3. Build dari Source Code
 ```bash
-# 1. Clone repository
 git clone https://github.com/2Hafast8/LoadModer.git
 cd LoadModer
+npm install
 
-# 2. Instal seluruh dependensi
-npm ci
-
-# 3. Kompilasi bundle CLI & Desktop
-npm run build:all
-
-# 4. Jalankan Desktop GUI
+# Jalankan Desktop App dalam mode dev
 npm run desktop
 
-# Atau jalankan TUI Dashboard
-npm run dev
+# Build CLI, Desktop & Windows Installer (.exe)
+npm run build:all
+npm run desktop:dist
 ```
 
 ---
 
-## 🛠️ Ringkasan Perintah CLI
+## 💻 Referensi Perintah CLI
 
-Semua operasi dapat dijalankan melalui perintah `lm` atau `loadmoder`:
+| Perintah | Deskripsi & Flag Penting |
+| :--- | :--- |
+| `lm` / `lm home` | Membuka Dashboard TUI interaktif (Nordic Clean UI) |
+| `lm init` | Pindai otomatis launcher & atur instance aktif (`--scan`, `--path <dir>`) |
+| `lm search <query>` | Cari mod, modpack, shader, atau resourcepack (`-t`, `-v`, `-l`, `-s`, `--json`) |
+| `lm add <slug...>` | Pasang mod beserta dependensi otomatis & validasi SHA-512 |
+| `lm remove <slug>` | Hapus mod beserta deteksi & pembersihan orphan dependencies (`-y`) |
+| `lm list` | Tampilkan mod terpasang, status aktif/nonaktif, dan ukuran (`-r` subfolder, `--json`) |
+| `lm update [slug]` | Cek dan perbarui seluruh mod ke versi terbaru yang kompatibel (`-y`, `-r`) |
+| `lm enable` / `lm disable <mod>` | Aktifkan/nonaktifkan mod secara aman via ekstensi `.jar.disabled` |
+| `lm export [output]` | Ekspor instance aktif ke paket `.mrpack` atau `.zip` (`--with-overrides`, `-f`) |
+| `lm profile` | Kelola profil & isolasi snapshot (`save`, `switch`, `list`, `delete`) |
+| `lm diagnose` | Analisis crash log / `latest.log` secara otomatis (`--file <path>`) |
+| `lm bisect` | Pelacakan biner otomatis untuk mencari mod penyebab crash (`start`, `good`, `bad`, `reset`) |
+| `lm status` / `lm config` | Tampilkan ringkasan instance aktif atau kelola pengaturan (`--json`) |
+
+---
+
+## 🏗️ Arsitektur & Standar Mutu
 
 ```text
-Usage: lm [options] [command]
-
-High-performance Minecraft mod & modpack manager CLI
-
-Commands:
-  home | lm                      Buka TUI Dashboard interaktif
-  init                           Pindai launcher dan tentukan instance target
-  search <query>                 Cari konten di Modrinth dengan filter
-  install <targets...>           Pasang mod, berkas .mrpack, atau file lokal
-  list                           Tampilkan tabel status mod, kapasitas, dan lockfile
-  update                         Periksa dan perbarui mod ke versi kompatibel
-  remove <slugs...>              Hapus mod beserta dependensi yatim (--prune)
-  enable <mod>                   Aktifkan mod (.jar.disabled -> .jar)
-  disable <mod>                  Nonaktifkan mod (.jar -> .jar.disabled)
-  toggle <mod>                   Beralih status aktif/nonaktif mod
-  diagnose                       Pindai berkas log dan analisis mod penyebab crash
-  bisect <start|good|bad|reset>  Lacak mod penyebab crash dengan binary search
-  modpack <action>               Kelola profil modpack terisolasi (list|switch|disable)
-  profile <action>               Kelola snapshot versi game (list|switch)
-  watch                          Pantau folder mods secara real-time
-  config <show|set|get|path>     Kelola konfigurasi instance aktif
+LoadModer Workspace
+├── src/
+│   ├── api/                 # Modrinth API v2 client, rate-limit backoff & TTL cache
+│   ├── commands/            # Handler perintah CLI Commander.js
+│   ├── core/                # Domain engine murni (terpisah dari UI & atomik)
+│   ├── desktop/
+│   │   ├── main/            # Electron Main, IPC, Auto-Updater & Companion Mod Service
+│   │   ├── overlay/         # OSR Offscreen Window, WebSocket Bridge, JBR & Relaunch Manager
+│   │   ├── preload/         # Security contextBridge gateway
+│   │   └── renderer/        # React 19 UI (Desktop Views, Tray UI, Frosted Glass Overlay)
+│   ├── types/               # Skema Zod & kontrak TypeScript
+│   ├── ui/                  # Komponen terminal TUI (Nordic Clean)
+│   └── utils/               # Streaming SHA-1/512 hashing & utilities
+├── assets/companion-mods/   # 8 pre-built Companion Mod JARs (Fabric/Forge/NeoForge)
+├── docs/                    # Dokumentasi arsitektur C4, spesifikasi UX & panduan developer
+└── tests/                   # 49 file pengujian Vitest (361 unit & integration tests)
 ```
 
-### Contoh Penggunaan Nyata:
-
+Verifikasi kualitas lokal sebelum berkontribusi atau merilis:
 ```bash
-# Mencari mod Sodium untuk Fabric 1.21.1:
-lm search sodium -t mod -l fabric -v 1.21.1
-
-# Memasang Fabric API dan Iris Shader beserta seluruh dependensinya:
-lm install fabric-api iris
-
-# Memperbarui seluruh mod terpasang secara otomatis:
-lm update -y
-
-# Menghapus mod beserta pustaka dependensi yang tidak lagi digunakan:
-lm remove iris --prune
-
-# Mendiagnosis penyebab crash dari berkas crash-reports:
-lm diagnose
-
-# Mengisolasi mod penyebab crash menggunakan pencarian biner otomatis:
-lm bisect start
-lm bisect bad
-lm bisect good
-```
-
----
-
-## 🏗️ Arsitektur Sistem
-
-LoadModer mengadopsi prinsip pemisahan domain murni (*Domain-Driven Decoupling*). Modul logika domain di `src/core/` terisolasi sepenuhnya dari dependensi visual/UI sehingga dapat diuji secara deterministik.
-
-```text
-┌────────────────────────────────────────────────────────────────────────┐
-│                   PRESENTATION LAYER (MULTI-INTERFACE)                 │
-│  Desktop GUI (Electron 32 + React 19) │ Interactive TUI Dashboard (lm) │
-│  Commander CLI Router (Direct Args)   │ IPC Preload Security Gateway   │
-└───────────────────────────────────┬────────────────────────────────────┘
-                                    │
-┌───────────────────────────────────▼────────────────────────────────────┐
-│                    APPLICATION / ORCHESTRATION LAYER                   │
-│   Install Orchestrator │ Update Engine │ Bisect Runner │ Watch Engine  │
-│   Local Archive Router │ Log Analyzer  │ Modpack Export Coordinator    │
-└───────────────────┬───────────────────────────────┬────────────────────┘
-                    │                               │
-┌───────────────────▼───────────────┐   ┌───────────▼────────────────────┐
-│        CORE DOMAIN ENGINES        │   │    INSTANCE & STATE DOMAIN     │
-│ • Modpack Engine (Unpack/Export)  │   │ • Launcher Auto-Discovery      │
-│ • Dependency Resolver & DAG Graph │   │ • Lockfile Manager (.lock.json)│
-│ • Dynamic Minecraft Versions API  │   │ • Profile Snapshot Manager     │
-│ • Environment Filter (Client/Srv) │   │ • Mod Disabler (.disabled)     │
-│ • Local File Drag-Drop Installer  │   │ • Crash Log Pattern Analyzer   │
-└───────────────────┬───────────────┘   └───────────┬────────────────────┘
-                    │                               │
-┌───────────────────▼───────────────────────────────▼────────────────────┐
-│                  INFRASTRUCTURE & ADAPTER LAYER                        │
-│   Modrinth API Client (v2) │ Parallel Download Pool │ Streaming Crypto │
-│   (Node:Fetch + RateLimit) │ (p-limit Concurrency)  │ (Node:Crypto)    │
-└────────────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## ⚙️ Variabel Lingkungan
-
-| Variabel | Deskripsi | Nilai Default |
-| :--- | :--- | :--- |
-| `LOADMODER_HOME` | Menentukan lokasi folder konfigurasi dan penyimpanan profil global | `~/.loadmoder` |
-| `LOADMODER_CONTACT` | Informasi kontak pengembang yang disertakan pada header `User-Agent` HTTP ke Modrinth | Kosong |
-| `MODRINTH_API_URL` | Menimpa base endpoint API Modrinth (misal: pengujian staging API) | `https://api.modrinth.com/v2` |
-| `NO_COLOR` | Menonaktifkan format warna terminal sesuai standar open-source | `0` / Tidak aktif |
-| `ACCESSIBLE` | Mode aksesibilitas terminal (WCAG AA & preservasi scrollback buffer) | `false` |
-
----
-
-## 📚 Dokumentasi Teknis
-
-Dokumentasi arsitektur, panduan teknis, dan spesifikasi antarmuka tersedia di folder [`docs/`](docs/README.md):
-
-* [**01. Arsitektur dan Visi Sistem**](docs/01-architecture-and-vision.md): Struktur berlapis, alur data end-to-end, dan tata kelola kuota API.
-* [**02. Kurasi Tech Stack**](docs/02-tech-stack-and-libraries.md): Pemilihan dependensi runtime CLI dan Desktop GUI (Electron 32, React 19, Vite, Tailwind CSS).
-* [**03. Spesifikasi Perintah & UX**](docs/03-cli-commands-and-ux.md): Rincian opsi flag global, peluncuran desktop, dan tata letak Nordic TUI.
-* [**04. Mesin Modpack (.mrpack Engine)**](docs/04-modpack-engine.md): Ekstraksi streaming, Zod parsing, isolasi wadah, dan ekspor modpack.
-* [**05. Integrasi Multi-Launcher**](docs/05-multi-launcher-integration.md): Spesifikasi auto-discovery Vanilla, Prism, MultiMC, Modrinth, CurseForge, TLauncher, dan Legacy Launcher.
-* [**06. Dependency Graph & Lockfile**](docs/06-dependency-graph-and-lockfile.md): Resolusi dependensi otomatis, Directed Acyclic Graph (DAG), dan reference counting.
-* [**07. Diagnostik Crash & Bisect Engine**](docs/07-troubleshooting-and-bisect.md): Algoritma pencarian biner isolasi crash dan Crash Log Pattern Analyzer.
-* [**08. Panduan Pengembang & Binary Build**](docs/08-developer-guide-and-api.md): Struktur proyek, pengujian Vitest, kompilasi bundle, dan packaging NSIS Windows.
-* [**09. Spesifikasi Desain UI/UX (Nordic Clean)**](docs/09-ui-ux-design-specification.md): Palet warna Nordic Clean, aksesibilitas WCAG AA, dan arsitektur komponen visual.
-* [**C4 Architecture Model**](docs/c4-architecture.md): Dokumentasi C4 resmi (System Context, Container, Component, dan Data Flow Diagram).
-* [**Katalog Agent Skills**](docs/SKILL.md): Indeks 18 skill agen yang memandu kualitas kode dan standar rekayasa perangkat lunak.
-
----
-
-## 🧪 Pengujian & Jaminan Mutu
-
-LoadModer mengedepankan keandalan tinggi dengan cakupan pengujian unit dan integrasi yang komprehensif:
-
-```bash
-# 1. Validasi tipe statis TypeScript (0 errors)
 npx tsc --noEmit
-
-# 2. Eksekusi seluruh rangkaian pengujian unit & integrasi
 npm test
-
-# 3. Validasi bundle distribusi produksi
-npm run build
+npm run build:all
 ```
 
-**Metrik Pengujian Terverifikasi:**
-* **45 Test Files** lulus 100%
-* **324 Tests** lulus 100%
-* **Cakupan Pengujian**: Dependency Resolver DAG, Orphan Pruner, Drive Scanner Multi-Partition, Multi-Launcher Signatures, Legacy Dual-Path Isolation, TLauncher Profile Vault, Crash Log Analyzer, Bisect Binary Engine, Local Drag-and-Drop Archive Inspector, Process Guard Windows, dan Desktop IPC Security Gateway.
+> **Catatan Pengujian:** Pastikan jendela Minecraft sedang tertutup saat menjalankan `npm test` karena guard keamanan `assertMinecraftNotRunning` secara sengaja memblokir simulasi modifikasi berkas ketika proses game aktif.
 
 ---
 
-## 📄 Lisensi & Kontribusi
+## 🛡️ Lisensi, Atribusi (`Hafast2008`) & Ketentuan Fork (GNU GPL v3.0+)
 
-Proyek ini didistribusikan di bawah lisensi terbuka [MIT](LICENSE).
+Proyek **LoadModer** dan **LoadModer Companion** didistribusikan secara **100% Open Source** di bawah lisensi **[GNU General Public License v3.0 or later (`GPL-3.0-or-later`)](LICENSE)** beserta **Pasal 7 Ketentuan Atribusi Tambahan** (*Section 7 Additional Terms*). Detail hukum lengkap tersedia di [`LICENSE`](LICENSE) dan [`NOTICE`](NOTICE).
 
-Dikembangkan oleh **[Hafiz Noval Rianto](https://github.com/2Hafast8)**. Kontribusi berupa pelaporan isu, saran fitur, dan pull request selalu disambut dengan hangat melalui [GitHub Issues](https://github.com/2Hafast8/LoadModer/issues).
+### Ketentuan Fork & Distribusi Sesuai Peraturan GNU GPL v3.0 yang Berlaku:
+1. **Kebebasan Fork & Kewajiban Copyleft (Pasal 4, 5, 6):** Siapa pun bebas melakukan *fork*, memodifikasi, dan mendistribusikan ulang proyek ini tanpa izin awal—dengan syarat setiap *fork*, modifikasi, *re-build* JAR, atau installer yang didistribusikan **wajib tetap berlisensi `GPL-3.0-or-later`** dan menyediakan seluruh *Corresponding Source Code*-nya ke publik (dilarang mengubah menjadi *closed-source*).
+2. **Atribusi Pencipta Asli Wajib Dipertahankan (`Hafast2008`) (Pasal 7(b)):** Pemberitahuan hak cipta dan kredit pencipta asli **`Hafast2008` (Hafiz Noval Rianto / `@2Hafast8`)** serta tautan repositori asal (`https://github.com/2Hafast8/LoadModer`) **wajib tetap tercantum** pada `LICENSE`, `NOTICE`, dokumentasi, dan layar About/Credits aplikasi maupun mod.
+3. **Penandaan Perubahan & Larangan Menyesatkan Identitas (Pasal 5(a), 7(c), 7(e)):** Setiap *fork* atau modifikasi **wajib mencantumkan keterangan bahwa berkas telah diubah beserta tanggalnya**, serta membedakan identitasnya agar tidak disalahartikan sebagai rilis resmi `Hafast2008`.
+4. **Etika Komunitas (Sukarela):** Sesuai Pasal 7 & 10 GPLv3, tidak ada pembatasan tambahan di luar lisensi GPLv3; namun pengembang *fork* sangat dianjurkan membagikan tautan repositori publiknya di [GitHub Discussions](https://github.com/2Hafast8/LoadModer/discussions) atau [Issues](https://github.com/2Hafast8/LoadModer/issues).
+
+---
+
+<div align="center">
+
+Dikembangkan oleh **[Hafast2008 (Hafiz Noval Rianto)](https://github.com/2Hafast8)**  
+Website Resmi: **[loadmoder.crft.my.id](https://loadmoder.crft.my.id/)** • [Laporkan Bug / Daftarkan Fork](https://github.com/2Hafast8/LoadModer/issues)
+
+</div>

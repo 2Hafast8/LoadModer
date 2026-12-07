@@ -34,15 +34,25 @@ export const ConfigurePathsModal: React.FC<ConfigurePathsModalProps> = ({
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (instance) {
-      setModsDir(instance.modsDir || '');
-      setResourcepacksDir(instance.resourcepacksDir || '');
-      setShaderpacksDir(instance.shaderpacksDir || '');
-      setModpacksDir(instance.modpacksDir || '');
-      setErrorMessage(null);
-      setSuccessMessage(null);
-    }
-  }, [instance, isOpen]);
+    if (!isOpen || !instance) return;
+    setModsDir(instance.modsDir || '');
+    setResourcepacksDir(instance.resourcepacksDir || '');
+    setShaderpacksDir(instance.shaderpacksDir || '');
+    setModpacksDir(instance.modpacksDir || '');
+    setErrorMessage(null);
+    setSuccessMessage(null);
+  }, [isOpen, instance?.id]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !saving) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, saving, onClose]);
 
   if (!isOpen || !instance) return null;
 
@@ -113,7 +123,7 @@ export const ConfigurePathsModal: React.FC<ConfigurePathsModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian-bg/80 backdrop-blur-sm p-4 animate-fade-in">
       <div className="bg-obsidian-card border border-obsidian-border rounded-lg shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-obsidian-surface/60">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-obsidian-surface/60 shrink-0">
           <div className="flex items-center space-x-2.5">
             <div className="w-8 h-8 rounded bg-emerald-dark/30 border border-emerald-primary/40 flex items-center justify-center text-emerald-primary">
               <FolderOpen className="w-4 h-4" />

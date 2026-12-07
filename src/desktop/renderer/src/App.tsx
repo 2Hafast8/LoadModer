@@ -11,6 +11,7 @@ import { DownloadCenter } from './components/DownloadCenter.js';
 import { DropZoneOverlay } from './components/DropZoneOverlay.js';
 import { UpdateModal, type AppUpdateInfo } from './components/UpdateModal.js';
 import { OnboardingModal } from './components/OnboardingModal.js';
+import { CompanionOnboardingModal } from './components/CompanionOnboardingModal.js';
 import { TourOverlay, type TourStep } from './components/TourOverlay.js';
 import { useLanguage } from './i18n/LanguageContext.js';
 import { useTheme } from './theme/ThemeContext.js';
@@ -162,6 +163,7 @@ export const App: React.FC = () => {
   };
 
   const dragCounter = useRef(0);
+  const installResultTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     // Cek apakah pertama kali membuka aplikasi
@@ -198,6 +200,9 @@ export const App: React.FC = () => {
       }
     };
     fetchActive();
+    const unsubInstances = window.api.instances.onChanged?.(() => {
+      fetchActive();
+    });
 
     // Non-blocking auto check for updates 2.5s after launch
     const updateTimer = setTimeout(async () => {
@@ -214,7 +219,14 @@ export const App: React.FC = () => {
       }
     }, 2500);
 
-    return () => clearTimeout(updateTimer);
+    return () => {
+      clearTimeout(updateTimer);
+      unsubInstances?.();
+      if (installResultTimerRef.current) {
+        clearTimeout(installResultTimerRef.current);
+        installResultTimerRef.current = null;
+      }
+    };
   }, []);
 
   const handleCheckUpdate = async () => {
@@ -269,6 +281,10 @@ export const App: React.FC = () => {
       return;
     }
 
+    if (installResultTimerRef.current) {
+      clearTimeout(installResultTimerRef.current);
+      installResultTimerRef.current = null;
+    }
     setIsInstalling(true);
     setInstallResult(null);
 
@@ -335,8 +351,12 @@ export const App: React.FC = () => {
       });
     } finally {
       setIsInstalling(false);
-      setTimeout(() => {
+      if (installResultTimerRef.current) {
+        clearTimeout(installResultTimerRef.current);
+      }
+      installResultTimerRef.current = setTimeout(() => {
         setInstallResult(null);
+        installResultTimerRef.current = null;
       }, 3500);
     }
   };
@@ -360,7 +380,7 @@ export const App: React.FC = () => {
         isCheckingUpdate={isCheckingUpdate}
       />
 
-      <main className="flex-1 overflow-hidden relative">
+      <main className="flex-1 overflow-hidden relative panel-cq">
         {currentTab === 'mods' && (
           <ModsView onGoToExplore={() => setCurrentTab('explore')} />
         )}
@@ -374,6 +394,7 @@ export const App: React.FC = () => {
         {currentTab === 'help' && (
           <HelpView
             onStartTour={handleResetAndStartOnboardingTour}
+            onOpenDiagnostics={() => setCurrentTab('bisect')}
           />
         )}
         {currentTab === 'settings' && (
@@ -412,6 +433,11 @@ export const App: React.FC = () => {
         }}
       />
 
+      <CompanionOnboardingModal
+        deferOpen={isOnboardingOpen || isTourActive}
+        onOpenHelp={() => setCurrentTab('help')}
+      />
+
       <TourOverlay
         isOpen={isTourActive}
         page={activeTourPage}
@@ -421,7 +447,7 @@ export const App: React.FC = () => {
 
       {/* Floating Update Notification Banner */}
       {showUpdateBanner && updateInfo?.updateAvailable && !isUpdateModalOpen && (
-        <div className="fixed bottom-4 right-4 z-40 max-w-sm bg-obsidian-surface/95 border border-emerald-primary/40 rounded-xl shadow-2xl backdrop-blur-md p-4 animate-in slide-in-from-bottom-4 duration-300">
+        <div className="fixed bottom-16 right-4 z-40 max-w-[min(24rem,calc(100vw-32px))] bg-obsidian-surface/95 border border-emerald-primary/40 rounded-xl shadow-2xl backdrop-blur-md p-4 animate-fade-in">
           <div className="flex items-start space-x-3">
             <div className="w-8 h-8 rounded-lg bg-emerald-tint border border-emerald-primary/30 flex items-center justify-center text-emerald-primary shrink-0 mt-0.5">
               <Sparkles className="w-4 h-4" />
@@ -439,7 +465,7 @@ export const App: React.FC = () => {
                     setShowUpdateBanner(false);
                     setIsUpdateModalOpen(true);
                   }}
-                  className="px-3 py-1.5 bg-emerald-primary text-black font-bold text-xs rounded hover:bg-emerald-hover transition-colors cursor-pointer shadow-sm"
+                  className="px-3 py-1.5 bg-emerald-primary text-black font-bold text-xs rounded hover:bg-emerald-active transition-colors cursor-pointer shadow-sm"
                 >
                   {t.updater.bannerAction}
                 </button>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Layers,
   RefreshCw,
@@ -44,6 +45,11 @@ export const RestorePointsPanel: React.FC<RestorePointsPanelProps> = ({
   const [notice, setNotice] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE = 6;
+  const [pendingConfirm, setPendingConfirm] = useState<
+    | { type: 'switch'; loader: string; gameVersion: string; message: string }
+    | { type: 'delete'; snapshotId: string; label: string; message: string }
+    | null
+  >(null);
   const [panelBusy, setPanelBusy] = useState<{
     isOpen: boolean;
     title: string;
@@ -80,6 +86,15 @@ export const RestorePointsPanel: React.FC<RestorePointsPanelProps> = ({
     }
   }, [notice]);
 
+  useEffect(() => {
+    if (!pendingConfirm) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPendingConfirm(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingConfirm]);
+
   const handleSaveCurrent = async () => {
     if (!activeInstance) return;
     setSaving(true);
@@ -106,12 +121,14 @@ export const RestorePointsPanel: React.FC<RestorePointsPanelProps> = ({
     }
   };
 
-  const handleSwitchProfile = async (loader: string, gameVersion: string) => {
+  const handleSwitchProfile = (loader: string, gameVersion: string) => {
     const confirmMsg = t.snapshots.confirmSwitch
       .replace('{loader}', loader.toUpperCase())
       .replace('{version}', gameVersion);
-    if (!window.confirm(confirmMsg)) return;
+    setPendingConfirm({ type: 'switch', loader, gameVersion, message: confirmMsg });
+  };
 
+  const executeSwitchProfile = async (loader: string, gameVersion: string) => {
     const snapKey = `${loader}-${gameVersion}`;
     setSwitchingId(snapKey);
     setNotice(null);
@@ -141,17 +158,33 @@ export const RestorePointsPanel: React.FC<RestorePointsPanelProps> = ({
     }
   };
 
-  const handleDelete = async (snapshotId: string, label: string) => {
+  const handleDelete = (snapshotId: string, label: string) => {
     const confirmMsg = t.snapshots.confirmDelete.replace('{name}', label);
-    if (!window.confirm(confirmMsg)) return;
+    setPendingConfirm({ type: 'delete', snapshotId, label, message: confirmMsg });
+  };
+
+  const executeDelete = async (snapshotId: string) => {
     try {
       const res = await window.api.snapshots.delete(snapshotId);
       if (res.success) {
         setNotice({ text: t.snapshots.deleteSuccess, type: 'success' });
         loadSnapshots();
+      } else {
+        setNotice({ text: res.error || t.common.error, type: 'error' });
       }
     } catch (err: any) {
       setNotice({ text: err.message, type: 'error' });
+    }
+  };
+
+  const handleConfirmPendingAction = async () => {
+    const action = pendingConfirm;
+    if (!action) return;
+    setPendingConfirm(null);
+    if (action.type === 'switch') {
+      await executeSwitchProfile(action.loader, action.gameVersion);
+    } else {
+      await executeDelete(action.snapshotId);
     }
   };
 
@@ -159,8 +192,8 @@ export const RestorePointsPanel: React.FC<RestorePointsPanelProps> = ({
 
   return (
     <div className="border border-obsidian-border bg-obsidian-surface rounded p-4 space-y-3.5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-start gap-2.5 min-w-[200px] flex-1">
           <Layers className="w-4 h-4 text-emerald-primary shrink-0 mt-0.5" />
           <div>
             <h3 className="text-xs font-bold text-nordic-text uppercase tracking-wider font-mono">
@@ -172,7 +205,7 @@ export const RestorePointsPanel: React.FC<RestorePointsPanelProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleSaveCurrent}
@@ -216,7 +249,7 @@ export const RestorePointsPanel: React.FC<RestorePointsPanelProps> = ({
       {loading ? (
         <div className="py-6 flex items-center justify-center space-x-2 text-xs text-nordic-muted">
           <RefreshCw className="w-4 h-4 animate-spin text-emerald-primary" />
-          <span>Memuat profil versi...</span>
+          <span>{t.common.loading}</span>
         </div>
       ) : snapshots.length === 0 ? (
         <div className="py-4 text-center text-xs text-nordic-muted border border-dashed border-obsidian-border rounded">
@@ -260,7 +293,7 @@ export const RestorePointsPanel: React.FC<RestorePointsPanelProps> = ({
 
         return (
           <div className="space-y-3 pt-1">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-2.5">
               {pagedSnapshots.map((snap) => {
                 const snapLoader = (snap.loader || 'fabric').toLowerCase();
                 const snapVersion = snap.gameVersion || 'unknown';
@@ -276,7 +309,7 @@ export const RestorePointsPanel: React.FC<RestorePointsPanelProps> = ({
                 return (
                   <div
                     key={snap.snapshotId}
-                    className={`p-3 rounded border text-xs flex items-center justify-between transition-colors ${
+                    className={`p-3 rounded border text-xs flex flex-wrap items-center justify-between gap-2 transition-colors ${
                       isActive
                         ? 'bg-emerald-dark/20 border-emerald-primary/60 text-emerald-active shadow-sm'
                         : 'bg-obsidian-card border-obsidian-border text-nordic-muted hover:border-obsidian-hover'
@@ -336,7 +369,7 @@ export const RestorePointsPanel: React.FC<RestorePointsPanelProps> = ({
             </div>
 
             {totalPages > 1 && (
-              <div className="flex items-center justify-between pt-3 border-t border-obsidian-border text-xs text-nordic-muted">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-obsidian-border text-xs text-nordic-muted">
                 <span className="text-[11px]">
                   {(t.snapshots.pageOf || 'Halaman {current} dari {total} ({count} profil)')
                     .replace('{current}', String(validPage))
@@ -369,6 +402,57 @@ export const RestorePointsPanel: React.FC<RestorePointsPanelProps> = ({
           </div>
         );
       })()}
+
+      {pendingConfirm && createPortal(
+        <div className="fixed inset-0 z-[8000] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-obsidian-surface border border-obsidian-border rounded-xl shadow-2xl w-full max-w-sm p-5 space-y-4">
+            <div className="flex items-start space-x-3">
+              <div
+                className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
+                  pendingConfirm.type === 'delete'
+                    ? 'bg-red-950/50 border-red-500/30 text-red-400'
+                    : 'bg-emerald-tint border-emerald-primary/30 text-emerald-primary'
+                }`}
+              >
+                {pendingConfirm.type === 'delete' ? (
+                  <Trash2 className="w-4 h-4" />
+                ) : (
+                  <ArrowRightLeft className="w-4 h-4" />
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-sm font-bold text-nordic-text">
+                  {pendingConfirm.type === 'delete' ? t.snapshots.deleteBtn : t.snapshots.switchBtn}
+                </h3>
+                <p className="text-xs text-nordic-muted mt-1 leading-relaxed break-words">
+                  {pendingConfirm.message}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end space-x-2 pt-3 border-t border-obsidian-border">
+              <button
+                type="button"
+                onClick={() => setPendingConfirm(null)}
+                className="px-3 py-1.5 rounded text-xs text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover transition-colors cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmPendingAction()}
+                className={`px-4 py-1.5 rounded font-semibold text-xs transition-colors cursor-pointer ${
+                  pendingConfirm.type === 'delete'
+                    ? 'bg-red-600 hover:bg-red-500 text-white'
+                    : 'bg-emerald-primary hover:bg-emerald-active text-obsidian-bg'
+                }`}
+              >
+                {pendingConfirm.type === 'delete' ? t.snapshots.deleteBtn : t.snapshots.switchBtn}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
 
       <OperationLoadingOverlay
         {...panelBusy}

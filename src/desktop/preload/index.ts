@@ -259,6 +259,174 @@ export interface DesktopAPI {
     install: (filePath: string, silent?: boolean) => Promise<{ success: boolean; error?: string }>;
     onProgress: (callback: (payload: UpdateProgressPayload) => void) => () => void;
   };
+  overlay: {
+    getStatus: () => Promise<{
+      enabled: boolean;
+      running: boolean;
+      port: number;
+      connectedClients: number;
+      visible: boolean;
+      pauseOnOpen: boolean;
+      overlayScale: number;
+      hudConfig?: {
+        pinned: boolean;
+        position: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+        compact: boolean;
+        showFps: boolean;
+        showCoords: boolean;
+        showBiome: boolean;
+        showMemory: boolean;
+        showClock: boolean;
+        showPing: boolean;
+      };
+      pendingLockedOpsCount?: number;
+      pendingLockedOps?: Array<{
+        id: string;
+        action: 'toggle' | 'remove';
+        modsDir: string;
+        fileName: string;
+        enable?: boolean;
+        createdAt: string;
+      }>;
+      telemetry: {
+        fps: number;
+        screenWidth: number;
+        screenHeight: number;
+        updatedAt: string;
+      };
+      context: {
+        mode: 'homescreen' | 'in_world';
+        mcVersion?: string;
+        loader?: string;
+        worldName?: string;
+        updatedAt: string;
+      };
+      stagedQueue: Array<{
+        id: string;
+        action: 'install' | 'update' | 'toggle' | 'remove';
+        target: string;
+        targetPaths?: string[];
+        enable?: boolean;
+        createdAt: string;
+        reason: string;
+      }>;
+      recentHotswapResults: Array<{
+        actionId: string;
+        target?: string;
+        success: boolean;
+        requiresRestart?: boolean;
+        loadedModIds?: string[];
+        rolledBack?: boolean;
+        error?: string;
+        timestamp: string;
+      }>;
+    }>;
+    setEnabled: (enabled: boolean) => Promise<any>;
+    setPauseOnOpen: (enabled: boolean) => Promise<any>;
+    setScale: (scale: number) => Promise<any>;
+    setKeybind: (keybind: { key: string; shift: boolean; ctrl: boolean; alt: boolean }) => Promise<any>;
+    setHudConfig: (
+      hudConfig: Partial<{
+        pinned: boolean;
+        position: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+        compact: boolean;
+        showFps: boolean;
+        showCoords: boolean;
+        showBiome: boolean;
+        showMemory: boolean;
+        showClock: boolean;
+        showPing: boolean;
+      }>
+    ) => Promise<any>;
+    close: () => Promise<{ success: boolean }>;
+    relaunchMinecraft: () => Promise<{ success: boolean }>;
+    cancelPendingOp: (idOrFileName: string) => Promise<{ success: boolean; status: any }>;
+    getJbrStatus: (mcVersion?: string) => Promise<{
+      major: 21 | 25;
+      label: string;
+      installed: boolean;
+      javaExePath: string | null;
+      installDir: string;
+      approxSizeMb: number;
+      downloading: boolean;
+      progressPercent: number;
+      stage?: string;
+      enhancedHotSwapEnabled: boolean;
+      activeInMinecraft: boolean;
+    }>;
+    setEnhancedHotSwap: (enabled: boolean) => Promise<{ success: boolean; settings: any; status: any }>;
+    installJbr: (options?: { mcVersion?: string; switchNow?: boolean }) => Promise<{
+      success: boolean;
+      major?: 21 | 25;
+      javaExePath?: string;
+      relaunched?: boolean;
+      error?: string;
+      status?: any;
+    }>;
+    triggerAssetReload: (assetType: 'shader' | 'resourcepack' | 'all') => Promise<{ success: boolean }>;
+    dispatchModAction: (action: {
+      action: 'install' | 'update' | 'toggle' | 'remove';
+      target: string;
+      targetPaths?: string[];
+      enable?: boolean;
+      reason: string;
+    }) => Promise<{ appliedImmediately: boolean; entry: any }>;
+    onStatusChanged: (callback: (status: any) => void) => () => void;
+  };
+  companion: {
+    getStatus: () => Promise<{
+      installed: boolean;
+      installedFile?: string;
+      compatible: boolean;
+      instanceName?: string;
+      instanceVersion?: string;
+      instanceLoader?: string;
+      recommendedTarget: {
+        id: string;
+        mcVersion: string;
+        loader: string;
+        modVersion: string;
+        fileName: string;
+        source: 'bundled' | 'github';
+        supportedVersionNote: string;
+      } | null;
+      availableTargets: Array<{
+        id: string;
+        mcVersion: string;
+        loader: string;
+        modVersion: string;
+        fileName: string;
+        source: 'bundled' | 'github';
+        supportedVersionNote: string;
+      }>;
+      source: 'github' | 'bundled' | 'none';
+      appVersion: string;
+      onboardingDismissed: boolean;
+    }>;
+    install: (targetId?: string) => Promise<{ success: boolean; fileName?: string; installedPath?: string; error?: string }>;
+    exportZip: (targetId?: string) => Promise<{ success: boolean; canceled?: boolean; zipPath?: string; fileName?: string; error?: string }>;
+    dismissOnboarding: () => Promise<{ success: boolean }>;
+  };
+  app: {
+    getDesktopSettings: () => Promise<{
+      minimizeToTray: boolean;
+      overlayKeybind: { key: string; shift: boolean; ctrl: boolean; alt: boolean };
+      companionOnboardingDismissedVersion?: string;
+    }>;
+    setMinimizeToTray: (enabled: boolean) => Promise<{
+      minimizeToTray: boolean;
+      overlayKeybind: { key: string; shift: boolean; ctrl: boolean; alt: boolean };
+    }>;
+    showMainWindow: () => Promise<{ success: boolean }>;
+    hideTrayMenu: () => Promise<{ success: boolean }>;
+    quit: () => Promise<{ success: boolean }>;
+    onSettingsChanged: (
+      callback: (settings: {
+        minimizeToTray: boolean;
+        overlayKeybind: { key: string; shift: boolean; ctrl: boolean; alt: boolean };
+      }) => void
+    ) => () => void;
+  };
 }
 
 const api: DesktopAPI = {
@@ -404,6 +572,51 @@ const api: DesktopAPI = {
       ipcRenderer.on('updater:progress', listener);
       return () => {
         ipcRenderer.removeListener('updater:progress', listener);
+      };
+    },
+  },
+  overlay: {
+    getStatus: () => ipcRenderer.invoke('overlay:getStatus'),
+    setEnabled: (enabled: boolean) => ipcRenderer.invoke('overlay:setEnabled', enabled),
+    setPauseOnOpen: (enabled: boolean) => ipcRenderer.invoke('overlay:setPauseOnOpen', enabled),
+    setScale: (scale: number) => ipcRenderer.invoke('overlay:setScale', scale),
+    setKeybind: (keybind) => ipcRenderer.invoke('overlay:setKeybind', keybind),
+    setHudConfig: (hudConfig) => ipcRenderer.invoke('overlay:setHudConfig', hudConfig),
+    close: () => ipcRenderer.invoke('overlay:close'),
+    relaunchMinecraft: () => ipcRenderer.invoke('overlay:relaunchMinecraft'),
+    cancelPendingOp: (idOrFileName: string) => ipcRenderer.invoke('overlay:cancelPendingOp', idOrFileName),
+    getJbrStatus: (mcVersion?: string) => ipcRenderer.invoke('overlay:getJbrStatus', mcVersion),
+    setEnhancedHotSwap: (enabled: boolean) => ipcRenderer.invoke('overlay:setEnhancedHotSwap', enabled),
+    installJbr: (options?: { mcVersion?: string; switchNow?: boolean }) =>
+      ipcRenderer.invoke('overlay:installJbr', options),
+    triggerAssetReload: (assetType: 'shader' | 'resourcepack' | 'all') =>
+      ipcRenderer.invoke('overlay:triggerAssetReload', assetType),
+    dispatchModAction: (action) => ipcRenderer.invoke('overlay:dispatchModAction', action),
+    onStatusChanged: (callback: (status: any) => void) => {
+      const listener = (_event: any, data: any) => callback(data);
+      ipcRenderer.on('overlay:statusChanged', listener);
+      return () => {
+        ipcRenderer.removeListener('overlay:statusChanged', listener);
+      };
+    },
+  },
+  companion: {
+    getStatus: () => ipcRenderer.invoke('companion:getStatus'),
+    install: (targetId?: string) => ipcRenderer.invoke('companion:install', targetId),
+    exportZip: (targetId?: string) => ipcRenderer.invoke('companion:exportZip', targetId),
+    dismissOnboarding: () => ipcRenderer.invoke('companion:dismissOnboarding'),
+  },
+  app: {
+    getDesktopSettings: () => ipcRenderer.invoke('app:getDesktopSettings'),
+    setMinimizeToTray: (enabled: boolean) => ipcRenderer.invoke('app:setMinimizeToTray', enabled),
+    showMainWindow: () => ipcRenderer.invoke('app:showMainWindow'),
+    hideTrayMenu: () => ipcRenderer.invoke('app:hideTrayMenu'),
+    quit: () => ipcRenderer.invoke('app:quit'),
+    onSettingsChanged: (callback) => {
+      const listener = (_event: any, data: any) => callback(data);
+      ipcRenderer.on('app:settingsChanged', listener);
+      return () => {
+        ipcRenderer.removeListener('app:settingsChanged', listener);
       };
     },
   },

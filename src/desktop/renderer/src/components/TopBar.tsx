@@ -66,10 +66,10 @@ export const TopBar: React.FC<TopBarProps> = ({
             LoadModer
           </span>
           <span
-            className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-obsidian-card text-nordic-muted border border-obsidian-border select-none shrink-0"
+            className="hidden xl:inline text-[10px] font-mono px-1.5 py-0.5 rounded bg-obsidian-card text-nordic-muted border border-obsidian-border select-none shrink-0"
             title="LoadModer Standalone Desktop"
           >
-            v{updateInfo?.currentVersion || '2.12.1'}
+            v{updateInfo?.currentVersion || '2.13.0'}
           </span>
         </div>
       </div>
@@ -81,7 +81,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               key={tab.id}
               onClick={() => onTabChange(tab.id)}
-              className={`relative flex items-center space-x-1 sm:space-x-1.5 px-2 sm:px-2.5 lg:px-3 py-1 rounded text-[11px] sm:text-xs font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`relative flex items-center space-x-1 xl:space-x-1.5 px-2 xl:px-3 py-1 rounded text-[11px] xl:text-xs font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap shrink-0 ${
                 isActive
                   ? 'bg-emerald-tint text-emerald-active border border-emerald-primary/30'
                   : 'text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover'
@@ -109,7 +109,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <button
           onClick={onOpenInstances}
-          className="flex items-center space-x-1.5 px-2 sm:px-2.5 py-1 rounded bg-obsidian-card border border-obsidian-border text-xs text-nordic-muted hover:text-nordic-text hover:border-emerald-primary/40 transition-colors duration-150 cursor-pointer min-w-0 max-w-[110px] md:max-w-[150px] lg:max-w-[200px] shrink"
+          className="flex items-center space-x-1.5 px-2 py-1 rounded bg-obsidian-card border border-obsidian-border text-xs text-nordic-muted hover:text-nordic-text hover:border-emerald-primary/40 transition-colors duration-150 cursor-pointer min-w-0 max-w-[110px] xl:max-w-[180px] shrink"
           title={t.topbar.changeInstance}
         >
           <FolderGit2 className="w-3.5 h-3.5 text-emerald-primary shrink-0" />

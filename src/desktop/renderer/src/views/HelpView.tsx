@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   HelpCircle,
   BookOpen,
@@ -14,7 +14,17 @@ import {
   Wrench,
   CheckCircle2,
   Terminal,
+  FileArchive,
+  PackageCheck,
+  Monitor,
+  Loader2,
+  Keyboard,
+  LayoutGrid,
+  Cpu,
+  Gauge,
+  Zap,
 } from 'lucide-react';
+import { CustomSelect } from '../components/CustomSelect.js';
 import { useLanguage } from '../i18n/LanguageContext.js';
 
 interface LauncherGuide {
@@ -266,7 +276,7 @@ const LAUNCHER_GUIDES_EN: LauncherGuide[] = [
 
 interface FAQItem {
   id: string;
-  category: 'crash' | 'mods' | 'launcher' | 'antivirus';
+  category: 'overlay' | 'crash' | 'mods' | 'launcher' | 'antivirus';
   title: string;
   summary: string;
   solution: string;
@@ -313,6 +323,30 @@ const FAQ_LIST_ID: FAQItem[] = [
     summary: 'LoadModer mendukung pemasangan cepat hanya dengan menyeret berkas ke jendela aplikasi.',
     solution: 'Tarik berkas .jar (mod), .zip (shader / resourcepack), atau .mrpack langsung dari File Explorer dan lepaskan ke tab Mods atau Explore. LoadModer akan otomatis mendeteksi tipe berkas dan menempatkannya ke direktori yang tepat.',
     tags: ['drag', 'drop', 'install', 'shader', 'resourcepack'],
+  },
+  {
+    id: 'overlay-not-opening',
+    category: 'overlay',
+    title: 'In-Game Overlay Tidak Muncul Saat Tekan Shift + Tab',
+    summary: 'Hotkey Shift+Tab tidak memunculkan panel overlay di dalam Minecraft.',
+    solution: 'Pastikan 3 hal: (1) LoadModer Desktop masih aktif di jendela utama atau System Tray Windows, (2) LoadModer Companion Mod sudah terpasang di folder mods/ dengan versi MC & loader yang tepat, dan (3) tidak ada overlay lain (seperti Steam Overlay) yang mengambil tombol Shift+Tab — ubah keybind lewat Settings → Keybind Overlay.',
+    tags: ['overlay', 'shift+tab', 'keybind', 'companion', 'tray'],
+  },
+  {
+    id: 'overlay-hotswap-relaunch',
+    category: 'overlay',
+    title: 'Perbedaan Hot-Swap Homescreen (3B / JBR) dan Auto-Relaunch (3A)',
+    summary: 'Kapan mod langsung aktif tanpa restart dan kapan perlu klik Relaunch MC.',
+    solution: 'Shader & Resource Pack selalu reload langsung baik di Homescreen maupun In-World. Mod baru yang dipasang di Homescreen dicoba dimuat langsung (aktifkan JBR DCEVM di tab Live/Settings untuk mod Mixin berat seperti JEI/Litematica). Jika Anda berada di dalam World atau menghapus/menonaktifkan mod yang file-nya terkunci Windows, perubahan otomatis masuk antrean aman dan diterapkan lewat 1-Klik Relaunch MC.',
+    tags: ['overlay', 'hotswap', 'jbr', 'dcevm', 'relaunch', 'live'],
+  },
+  {
+    id: 'overlay-black-screen',
+    category: 'overlay',
+    title: 'Overlay Layar Hitam atau Berkedip dengan Sodium / Iris / Oculus',
+    summary: 'Tampilan overlay tampak gelap atau berkedip pada pipeline shader tertentu.',
+    solution: 'Buka pengaturan mod LoadModer Companion di dalam Minecraft (Sodium → LoadModer, Mod Menu, atau Options → LoadModer...) lalu masuk ke tab Grafis & Performa dan ubah mode upload GPU ke Safe Full Upload.',
+    tags: ['overlay', 'sodium', 'iris', 'oculus', 'embeddium', 'flicker', 'black'],
   },
   {
     id: 'launcher-mode-difference',
@@ -366,6 +400,30 @@ const FAQ_LIST_EN: FAQItem[] = [
     tags: ['drag', 'drop', 'install', 'shader', 'resourcepack'],
   },
   {
+    id: 'overlay-not-opening',
+    category: 'overlay',
+    title: 'In-Game Overlay Does Not Open When Pressing Shift + Tab',
+    summary: 'Pressing Shift+Tab inside Minecraft does not display the overlay workspace.',
+    solution: 'Verify 3 items: (1) LoadModer Desktop is running (check the Windows System Tray), (2) LoadModer Companion Mod is installed in mods/ matching your exact Minecraft version and loader, and (3) no other overlay (such as Steam Overlay) conflicts with Shift+Tab — rebind anytime in Settings → Overlay Keybind.',
+    tags: ['overlay', 'shift+tab', 'keybind', 'companion', 'tray'],
+  },
+  {
+    id: 'overlay-hotswap-relaunch',
+    category: 'overlay',
+    title: 'Homescreen Hot-Swap (3B / JBR) vs 1-Click Auto-Relaunch (3A)',
+    summary: 'When mods apply immediately without restarting versus using the Relaunch queue.',
+    solution: 'Shaders and Resource Packs always live-reload both at the Homescreen and In-World. Mods added at the Homescreen attempt live hot-swap (enable JBR DCEVM in Live/Settings for heavy structural Mixin mods like JEI/Litematica). While In-World or deleting/disabling Windows-locked JARs, changes stage safely until you click 1-Click Relaunch MC.',
+    tags: ['overlay', 'hotswap', 'jbr', 'dcevm', 'relaunch', 'live'],
+  },
+  {
+    id: 'overlay-black-screen',
+    category: 'overlay',
+    title: 'Overlay Black Screen or Flickering with Sodium / Iris / Oculus',
+    summary: 'Overlay texture flickers or renders dark under certain shader or GPU pipelines.',
+    solution: 'Open LoadModer Companion Config inside Minecraft (Sodium → LoadModer, Mod Menu, or Options → LoadModer...), open the Graphics & Performance tab, and switch GPU Upload mode to Safe Full Upload.',
+    tags: ['overlay', 'sodium', 'iris', 'oculus', 'embeddium', 'flicker', 'black'],
+  },
+  {
     id: 'launcher-mode-difference',
     category: 'launcher',
     title: 'Standard Mode (.minecraft) vs Modpack Container Mode',
@@ -377,15 +435,113 @@ const FAQ_LIST_EN: FAQItem[] = [
 
 interface HelpViewProps {
   onStartTour?: () => void;
+  onOpenDiagnostics?: () => void;
 }
 
-export const HelpView: React.FC<HelpViewProps> = ({ onStartTour }) => {
+export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnostics }) => {
   const { t, language } = useLanguage();
-  const [activeTab, setActiveTab] = useState<'faq' | 'launcher' | 'quicktools'>('faq');
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [activeTab, setActiveTab] = useState<'overlay' | 'faq' | 'launcher' | 'quicktools'>('overlay');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLauncherId, setSelectedLauncherId] = useState<string>('official');
   const [expandedFaqId, setExpandedFaqId] = useState<string | null>('crash-oom');
+  const [expandedOverlaySystemId, setExpandedOverlaySystemId] = useState<string | null>('sys1');
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [companionStatus, setCompanionStatus] = useState<{
+    installed: boolean;
+    installedFile?: string;
+    compatible: boolean;
+    instanceName?: string;
+    instanceVersion?: string;
+    instanceLoader?: string;
+    recommendedTarget: {
+      id: string;
+      mcVersion: string;
+      loader: string;
+      modVersion: string;
+      fileName: string;
+      source: 'bundled' | 'github';
+      supportedVersionNote: string;
+    } | null;
+    availableTargets: Array<{
+      id: string;
+      mcVersion: string;
+      loader: string;
+      modVersion: string;
+      fileName: string;
+      source: 'bundled' | 'github';
+      supportedVersionNote: string;
+    }>;
+    source: 'github' | 'bundled' | 'none';
+  } | null>(null);
+  const [selectedCompanionTargetId, setSelectedCompanionTargetId] = useState<string>('');
+  const [installingCompanion, setInstallingCompanion] = useState(false);
+  const [exportingCompanion, setExportingCompanion] = useState(false);
+
+  const loadCompanionStatus = async () => {
+    try {
+      const res = await window.api.companion?.getStatus?.();
+      if (!res) return;
+      setCompanionStatus(res);
+      setSelectedCompanionTargetId((prev) => {
+        if (prev && res.availableTargets.some((item: { id: string }) => item.id === prev)) return prev;
+        return res.recommendedTarget?.id || res.availableTargets[0]?.id || '';
+      });
+    } catch {}
+  };
+
+  useEffect(() => {
+    void loadCompanionStatus();
+    const unsubInst = window.api.instances?.onChanged?.(() => {
+      void loadCompanionStatus();
+    });
+    const unsubMods = window.api.mods?.onChanged?.(() => {
+      void loadCompanionStatus();
+    });
+    return () => {
+      unsubInst?.();
+      unsubMods?.();
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+        noticeTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleInstallCompanion = async () => {
+    if (installingCompanion) return;
+    setInstallingCompanion(true);
+    try {
+      const res = await window.api.companion.install(selectedCompanionTargetId || undefined);
+      if (res.success) {
+        showNotice(t.helpOverlay.installSuccessNotice.replace('{file}', res.fileName || ''));
+        await loadCompanionStatus();
+      } else {
+        showNotice(res.error || t.helpOverlay.installFailedNotice);
+      }
+    } catch (err: any) {
+      showNotice(err?.message || t.helpOverlay.installFailedNotice);
+    } finally {
+      setInstallingCompanion(false);
+    }
+  };
+
+  const handleExportCompanionZip = async () => {
+    if (exportingCompanion) return;
+    setExportingCompanion(true);
+    try {
+      const res = await window.api.companion.exportZip(selectedCompanionTargetId || undefined);
+      if (res.success) {
+        showNotice(t.helpOverlay.exportSuccessNotice.replace('{file}', res.fileName || ''));
+      } else if (!res.canceled) {
+        showNotice(res.error || t.helpOverlay.exportFailedNotice);
+      }
+    } catch (err: any) {
+      showNotice(err?.message || t.helpOverlay.exportFailedNotice);
+    } finally {
+      setExportingCompanion(false);
+    }
+  };
 
   const launcherGuides = language === 'en' ? LAUNCHER_GUIDES_EN : LAUNCHER_GUIDES_ID;
   const faqList = language === 'en' ? FAQ_LIST_EN : FAQ_LIST_ID;
@@ -408,7 +564,11 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour }) => {
       if (res.success) {
         showNotice(t.help?.openActiveFolderSuccess || 'Direktori game aktif berhasil dibuka.');
       } else {
-        showNotice(res.error || t.help?.openActiveFolderFailed.replace('{error}', '') || 'Gagal membuka direktori game.');
+        showNotice(
+          res.error ||
+            t.help?.openActiveFolderFailed.replace('{error}', t.common.error) ||
+            'Gagal membuka direktori game.'
+        );
       }
     } catch (err: any) {
       showNotice(err.message || t.common.error);
@@ -416,8 +576,14 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour }) => {
   };
 
   const showNotice = (msg: string) => {
+    if (noticeTimerRef.current) {
+      clearTimeout(noticeTimerRef.current);
+    }
     setActionNotice(msg);
-    setTimeout(() => setActionNotice(null), 3000);
+    noticeTimerRef.current = setTimeout(() => {
+      setActionNotice(null);
+      noticeTimerRef.current = null;
+    }, 3000);
   };
 
   return (
@@ -437,12 +603,18 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour }) => {
         </div>
 
         {/* Search Bar */}
-        <div data-tour="help-search-box" className="relative shrink-0 w-full sm:w-64">
+        <div data-tour="help-search-box" className="relative flex-1 min-w-[180px] max-w-xs">
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-nordic-muted pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setSearchQuery(val);
+              if (val.trim() && activeTab !== 'faq') {
+                setActiveTab('faq');
+              }
+            }}
             placeholder={t.help?.searchPlaceholder || 'Cari solusi kendala & panduan...'}
             className="pl-8 pr-3 py-1.5 bg-obsidian-card border border-obsidian-border rounded text-xs text-nordic-text placeholder-nordic-muted focus:outline-none focus:border-emerald-primary/60 w-full transition-colors"
           />
@@ -459,6 +631,18 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour }) => {
 
       {/* Navigation Sub-Tabs */}
       <div data-tour="help-subtabs" className="px-4 pt-3 border-b border-obsidian-border bg-obsidian-surface/60 flex items-center space-x-1 sm:space-x-2 overflow-x-auto no-scrollbar">
+        <button
+          onClick={() => setActiveTab('overlay')}
+          className={`flex items-center space-x-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            activeTab === 'overlay'
+              ? 'border-emerald-primary text-emerald-active'
+              : 'border-transparent text-nordic-muted hover:text-nordic-text'
+          }`}
+        >
+          <Monitor className="w-3.5 h-3.5 shrink-0" />
+          <span>{t.helpOverlay.tabLabel}</span>
+        </button>
+
         <button
           onClick={() => setActiveTab('faq')}
           className={`flex items-center space-x-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
@@ -498,6 +682,306 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour }) => {
 
       {/* Main Content Area */}
       <div data-tour="help-content-card" className="flex-1 overflow-y-auto p-4 space-y-4">
+        {/* TAB 0: In-Game Overlay & Companion Mod (.zip / 1-Click Installer + Full Guide) */}
+        {activeTab === 'overlay' && (
+          <div className="space-y-4">
+            {/* Companion Mod Status & Installer Card */}
+            <section className="border border-emerald-primary/35 bg-obsidian-card rounded-xl p-4 space-y-3.5 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-obsidian-border pb-3">
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-bold text-nordic-text">
+                      {t.helpOverlay.cardTitle}
+                    </h3>
+                    <span
+                      className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                        companionStatus?.installed
+                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                          : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                      }`}
+                    >
+                      {companionStatus?.installed
+                        ? t.helpOverlay.badgeInstalled
+                        : t.helpOverlay.badgeNotInstalled}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-nordic-muted leading-relaxed">
+                    {t.helpOverlay.cardDescPrefix}{' '}
+                    <strong className="text-nordic-text">{t.helpOverlay.cardDescLoaders}</strong>
+                    {t.helpOverlay.cardDescCompatPrefix}{' '}
+                    <strong className="text-nordic-text">{t.helpOverlay.cardDescCompatHighlight}</strong>.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+                      Fabric / Quilt: 1.20.1 • 1.21.1 • 1.21.4 • 26.3
+                    </span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/30 text-sky-300">
+                      NeoForge: 1.21.1 • 1.21.4 • 26.3
+                    </span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300">
+                      Forge: 1.20.1
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void loadCompanionStatus()}
+                  className="px-2.5 py-1.5 rounded bg-obsidian-surface hover:bg-obsidian-hover border border-obsidian-border text-[11px] text-nordic-muted hover:text-nordic-text flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  <span>{t.helpOverlay.refreshBtn}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-2.5 text-xs">
+                <div className="p-2.5 rounded-lg bg-obsidian-surface border border-obsidian-border">
+                  <div className="text-[10px] text-nordic-muted">{t.helpOverlay.activeInstanceLabel}</div>
+                  <div className="font-semibold text-nordic-text truncate mt-0.5">
+                    {companionStatus?.instanceName || t.helpOverlay.notSelected}
+                  </div>
+                  <div className="text-[10px] font-mono text-emerald-400 mt-0.5">
+                    MC {companionStatus?.instanceVersion || '?'} • {(companionStatus?.instanceLoader || 'fabric').toUpperCase()}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-obsidian-surface border border-obsidian-border">
+                  <div className="text-[10px] text-nordic-muted">{t.helpOverlay.modFileStatusLabel}</div>
+                  <div className="font-mono text-[11px] text-nordic-text truncate mt-0.5">
+                    {companionStatus?.installedFile || t.helpOverlay.notFoundInMods}
+                  </div>
+                  <div className="text-[10px] text-nordic-muted mt-0.5">
+                    {t.helpOverlay.sourceLabel.replace(
+                      '{source}',
+                      companionStatus?.source === 'github'
+                        ? t.helpOverlay.sourceGithub
+                        : t.helpOverlay.sourceBundled
+                    )}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-obsidian-surface border border-obsidian-border">
+                  <div className="text-[10px] text-nordic-muted mb-1">{t.helpOverlay.selectTargetLabel}</div>
+                  {companionStatus && companionStatus.availableTargets.length > 0 ? (
+                    <CustomSelect
+                      value={selectedCompanionTargetId}
+                      options={companionStatus.availableTargets.map((item) => ({
+                        value: item.id,
+                        label: `${item.supportedVersionNote} (v${item.modVersion})`,
+                      }))}
+                      onChange={setSelectedCompanionTargetId}
+                      className="w-full"
+                    />
+                  ) : (
+                    <div className="text-[11px] text-amber-300">{t.helpOverlay.packageUnavailable}</div>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={installingCompanion || !selectedCompanionTargetId}
+                  onClick={handleInstallCompanion}
+                  className="px-3.5 py-2 rounded-lg bg-emerald-primary hover:bg-emerald-active disabled:opacity-50 text-black font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  {installingCompanion ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <PackageCheck className="w-3.5 h-3.5" />}
+                  <span>
+                    {installingCompanion
+                      ? t.helpOverlay.installingBtn
+                      : companionStatus?.installed
+                      ? t.helpOverlay.reinstallBtn
+                      : t.helpOverlay.installOneClickBtn}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={exportingCompanion || !selectedCompanionTargetId}
+                  onClick={handleExportCompanionZip}
+                  className="px-3.5 py-2 rounded-lg bg-obsidian-surface hover:bg-obsidian-hover border border-obsidian-border text-nordic-text font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  {exportingCompanion ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileArchive className="w-3.5 h-3.5 text-emerald-400" />}
+                  <span>{t.helpOverlay.exportZipBtn}</span>
+                </button>
+
+                {onStartTour && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onStartTour();
+                      showNotice(t.help?.tourStartedNotice || 'Tur interaktif dimulai.');
+                    }}
+                    className="px-3.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                    title={t.helpOverlay.replayTourDesc}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{t.helpOverlay.replayTourBtn}</span>
+                  </button>
+                )}
+              </div>
+            </section>
+
+            {/* Full 5-Step Quick Start Flow */}
+            <section className="border border-obsidian-border bg-obsidian-card rounded-xl p-4 space-y-3 shadow-sm">
+              <div className="border-b border-obsidian-border pb-2.5">
+                <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase tracking-wider">
+                  <Monitor className="w-4 h-4 shrink-0" />
+                  <span>{t.helpOverlay.quickStartTitle}</span>
+                </div>
+                <p className="text-[11px] text-nordic-muted mt-0.5 leading-relaxed">
+                  {t.helpOverlay.quickStartSubtitle}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(220px,100%),1fr))] gap-2.5">
+                {[
+                  { num: '01', title: t.helpOverlay.quickStep1Title, desc: t.helpOverlay.quickStep1Desc },
+                  { num: '02', title: t.helpOverlay.quickStep2Title, desc: t.helpOverlay.quickStep2Desc },
+                  { num: '03', title: t.helpOverlay.quickStep3Title, desc: t.helpOverlay.quickStep3Desc },
+                  { num: '04', title: t.helpOverlay.quickStep4Title, desc: t.helpOverlay.quickStep4Desc },
+                  { num: '05', title: t.helpOverlay.quickStep5Title, desc: t.helpOverlay.quickStep5Desc },
+                ].map((step) => (
+                  <div
+                    key={step.num}
+                    className="p-3 rounded-lg bg-obsidian-surface border border-obsidian-border space-y-1"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 shrink-0">
+                        {step.num}
+                      </span>
+                      <span className="text-xs font-bold text-nordic-text leading-snug">
+                        {step.title}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-nordic-muted leading-relaxed">
+                      {step.desc}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Complete Guide to All 6 Overlay Subsystems */}
+            <section className="space-y-2.5">
+              <div className="px-0.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-nordic-text">
+                  {t.helpOverlay.systemsTitle}
+                </h3>
+                <p className="text-[11px] text-nordic-muted mt-0.5">
+                  {t.helpOverlay.systemsSubtitle}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                {[
+                  {
+                    id: 'sys1',
+                    icon: Cpu,
+                    badge: t.helpOverlay.sys1Badge,
+                    title: t.helpOverlay.sys1Title,
+                    summary: t.helpOverlay.sys1Summary,
+                    details: [t.helpOverlay.sys1Detail1, t.helpOverlay.sys1Detail2, t.helpOverlay.sys1Detail3],
+                  },
+                  {
+                    id: 'sys2',
+                    icon: LayoutGrid,
+                    badge: t.helpOverlay.sys2Badge,
+                    title: t.helpOverlay.sys2Title,
+                    summary: t.helpOverlay.sys2Summary,
+                    details: [t.helpOverlay.sys2Detail1, t.helpOverlay.sys2Detail2, t.helpOverlay.sys2Detail3],
+                  },
+                  {
+                    id: 'sys3',
+                    icon: Gauge,
+                    badge: t.helpOverlay.sys3Badge,
+                    title: t.helpOverlay.sys3Title,
+                    summary: t.helpOverlay.sys3Summary,
+                    details: [t.helpOverlay.sys3Detail1, t.helpOverlay.sys3Detail2, t.helpOverlay.sys3Detail3],
+                  },
+                  {
+                    id: 'sys4',
+                    icon: Zap,
+                    badge: t.helpOverlay.sys4Badge,
+                    title: t.helpOverlay.sys4Title,
+                    summary: t.helpOverlay.sys4Summary,
+                    details: [t.helpOverlay.sys4Detail1, t.helpOverlay.sys4Detail2, t.helpOverlay.sys4Detail3],
+                  },
+                  {
+                    id: 'sys5',
+                    icon: Keyboard,
+                    badge: t.helpOverlay.sys5Badge,
+                    title: t.helpOverlay.sys5Title,
+                    summary: t.helpOverlay.sys5Summary,
+                    details: [t.helpOverlay.sys5Detail1, t.helpOverlay.sys5Detail2, t.helpOverlay.sys5Detail3],
+                  },
+                  {
+                    id: 'sys6',
+                    icon: ShieldAlert,
+                    badge: t.helpOverlay.sys6Badge,
+                    title: t.helpOverlay.sys6Title,
+                    summary: t.helpOverlay.sys6Summary,
+                    details: [t.helpOverlay.sys6Detail1, t.helpOverlay.sys6Detail2, t.helpOverlay.sys6Detail3],
+                  },
+                ].map((sys) => {
+                  const Icon = sys.icon;
+                  const isOpen = expandedOverlaySystemId === sys.id;
+                  return (
+                    <div
+                      key={sys.id}
+                      className={`border rounded-xl overflow-hidden transition-colors shadow-sm ${
+                        isOpen
+                          ? 'border-emerald-primary/50 bg-obsidian-card'
+                          : 'border-obsidian-border bg-obsidian-card/90'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setExpandedOverlaySystemId(isOpen ? null : sys.id)}
+                        className="w-full p-3.5 text-left flex items-start justify-between gap-3 hover:bg-obsidian-hover transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                          <div className="w-7 h-7 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0 mt-0.5">
+                            <Icon className="w-3.5 h-3.5" />
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/30 text-emerald-300">
+                                {sys.badge}
+                              </span>
+                              <h4 className="text-xs font-bold text-nordic-text">
+                                {sys.title}
+                              </h4>
+                            </div>
+                            <p className="text-[11px] text-nordic-muted leading-relaxed">
+                              {sys.summary}
+                            </p>
+                          </div>
+                        </div>
+                        <ChevronRight
+                          className={`w-4 h-4 text-nordic-muted shrink-0 mt-1 transition-transform ${
+                            isOpen ? 'rotate-90 text-emerald-primary' : ''
+                          }`}
+                        />
+                      </button>
+
+                      {isOpen && (
+                        <div className="px-4 pb-3.5 pt-2.5 border-t border-obsidian-border/70 bg-obsidian-surface/65 space-y-2 animate-fade-in">
+                          <ul className="space-y-1.5 text-[11px] text-nordic-text leading-relaxed">
+                            {sys.details.map((line, idx) => (
+                              <li key={idx} className="flex items-start gap-2">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-primary shrink-0 mt-1.5" />
+                                <span>{line}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        )}
+
         {/* TAB 1: FAQ & Troubleshooting */}
         {activeTab === 'faq' && (
           <div className="space-y-3">
@@ -580,9 +1064,9 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour }) => {
 
         {/* TAB 2: Launcher Structure Guide */}
         {activeTab === 'launcher' && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="flex flex-wrap items-start gap-4">
             {/* Sidebar Daftar Launcher */}
-            <div className="space-y-2">
+            <div className="flex-[1_1_200px] min-w-0 space-y-2">
               <div className="text-[11px] font-bold text-nordic-muted uppercase tracking-wider px-1">
                 {t.help?.selectLauncher || 'Pilih Launcher Minecraft'}
               </div>
@@ -611,9 +1095,9 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour }) => {
             </div>
 
             {/* Detail Struktur Direktori Launcher */}
-            <div className="md:col-span-2 border border-obsidian-border bg-obsidian-card rounded-lg p-4 space-y-4 shadow-sm">
+            <div className="flex-[2_1_300px] min-w-0 border border-obsidian-border bg-obsidian-card rounded-lg p-4 space-y-4 shadow-sm">
               <div className="border-b border-obsidian-border pb-3">
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                   <h3 className="text-sm font-bold text-nordic-text">{activeLauncher.name}</h3>
                   <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-950/40 text-emerald-400 border border-emerald-500/30">
                     {activeLauncher.badge}
@@ -657,7 +1141,7 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour }) => {
 
         {/* TAB 3: Quick Tools & Emergency Actions */}
         {activeTab === 'quicktools' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(220px,100%),1fr))] gap-3.5">
             <div className="p-4 rounded-lg bg-obsidian-card border border-obsidian-border space-y-2.5 flex flex-col justify-between">
               <div className="space-y-1.5">
                 <div className="flex items-center space-x-2 text-emerald-primary font-bold text-xs">
@@ -677,29 +1161,29 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour }) => {
               </button>
             </div>
 
-            <div className="p-4 rounded-lg bg-obsidian-card border border-obsidian-border space-y-2.5 flex flex-col justify-between">
-              <div className="space-y-1.5">
-                <div className="flex items-center space-x-2 text-emerald-primary font-bold text-xs">
-                  <Sparkles className="w-4 h-4" />
-                  <span>{t.help?.restartTourTitle || 'Mulai Ulang Tur Interaktif'}</span>
+            {onStartTour && (
+              <div className="p-4 rounded-lg bg-obsidian-card border border-obsidian-border space-y-2.5 flex flex-col justify-between">
+                <div className="space-y-1.5">
+                  <div className="flex items-center space-x-2 text-emerald-primary font-bold text-xs">
+                    <Sparkles className="w-4 h-4" />
+                    <span>{t.help?.restartTourTitle || 'Mulai Ulang Tur Interaktif'}</span>
+                  </div>
+                  <p className="text-[11px] text-nordic-muted leading-relaxed">
+                    {t.help?.restartTourDesc || 'Jalankan ulang tur panduan interaktif spotlight untuk mempelajari fungsi setiap fitur aplikasi.'}
+                  </p>
                 </div>
-                <p className="text-[11px] text-nordic-muted leading-relaxed">
-                  {t.help?.restartTourDesc || 'Jalankan ulang tur panduan interaktif spotlight untuk mempelajari fungsi setiap fitur aplikasi.'}
-                </p>
-              </div>
-              <button
-                onClick={() => {
-                  if (onStartTour) {
+                <button
+                  onClick={() => {
                     onStartTour();
                     showNotice(t.help?.tourStartedNotice || 'Tur interaktif dimulai.');
-                  }
-                }}
-                className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 rounded bg-emerald-500/15 border border-emerald-500/40 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/25 transition-colors cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{t.help?.startAppTour || 'Mulai Tur Aplikasi'}</span>
-              </button>
-            </div>
+                  }}
+                  className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 rounded bg-emerald-500/15 border border-emerald-500/40 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/25 transition-colors cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{t.help?.startAppTour || 'Mulai Tur Aplikasi'}</span>
+                </button>
+              </div>
+            )}
 
             <div className="p-4 rounded-lg bg-obsidian-card border border-obsidian-border space-y-2.5 flex flex-col justify-between">
               <div className="space-y-1.5">
@@ -711,16 +1195,19 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour }) => {
                   {t.help?.diagnosticsCenterDesc || 'Periksa file crash report terbaru dan jalankan binary search bisect untuk menemukan mod bermasalah.'}
                 </p>
               </div>
-              <a
-                href="#diagnostics"
-                onClick={(e) => {
-                  e.preventDefault();
-                  showNotice(t.help?.openDiagnosticsHint || 'Gunakan tab Diagnostics di navigasi utama untuk analisis crash mendalam.');
+              <button
+                type="button"
+                onClick={() => {
+                  if (onOpenDiagnostics) {
+                    onOpenDiagnostics();
+                  } else {
+                    showNotice(t.help?.openDiagnosticsHint || 'Gunakan tab Diagnostics di navigasi utama untuk analisis crash mendalam.');
+                  }
                 }}
                 className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 rounded bg-obsidian-surface border border-obsidian-border hover:border-amber-500/40 text-xs font-semibold text-nordic-text hover:text-amber-400 transition-colors cursor-pointer"
               >
                 <span>{t.help?.openDiagnosticsTab || 'Buka Tab Diagnostics'}</span>
-              </a>
+              </button>
             </div>
           </div>
         )}

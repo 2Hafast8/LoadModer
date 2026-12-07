@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Layers,
   Folder,
@@ -107,6 +108,11 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
   const [pathsModalOpen, setPathsModalOpen] = useState(false);
   const [pathsInstance, setPathsInstance] = useState<InstanceItem | null>(null);
   const [instanceToDelete, setInstanceToDelete] = useState<InstanceItem | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<
+    | { type: 'restoreBaseline'; title: string; message: string; confirmLabel: string; danger: boolean }
+    | { type: 'deleteProfile'; profileId: string; title: string; message: string; confirmLabel: string; danger: boolean }
+    | null
+  >(null);
   const [savingTLMods, setSavingTLMods] = useState(false);
   const [containerSearch, setContainerSearch] = useState('');
   const [modpackPage, setModpackPage] = useState(1);
@@ -388,8 +394,26 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
     }
   };
 
-  const handleRestoreBaseline = async () => {
-    if (!window.confirm(t.instances.confirmRestoreBaseline)) return;
+  useEffect(() => {
+    if (!confirmDialog) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setConfirmDialog(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmDialog]);
+
+  const handleRestoreBaseline = () => {
+    setConfirmDialog({
+      type: 'restoreBaseline',
+      title: t.instances.restoreBaseline,
+      message: t.instances.confirmRestoreBaseline,
+      confirmLabel: t.instances.restoreBaseline,
+      danger: false,
+    });
+  };
+
+  const executeRestoreBaseline = async () => {
     setOperationBusy({
       isOpen: true,
       title: t.loadingOverlay?.restoringBaselineTitle || '',
@@ -416,8 +440,18 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
     }
   };
 
-  const handleRemoveModpackProfile = async (profileId: string, profileName: string) => {
-    if (!window.confirm(t.instances.confirmDeleteProfile.replace('{name}', profileName))) return;
+  const handleRemoveModpackProfile = (profileId: string, profileName: string) => {
+    setConfirmDialog({
+      type: 'deleteProfile',
+      profileId,
+      title: t.instances.deleteProfile,
+      message: t.instances.confirmDeleteProfile.replace('{name}', profileName),
+      confirmLabel: t.instances.deleteProfile,
+      danger: true,
+    });
+  };
+
+  const executeRemoveModpackProfile = async (profileId: string) => {
     try {
       const res = await window.api.modpack.removeProfile(profileId);
       if (res.success) {
@@ -431,6 +465,17 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
       }
     } catch (err: any) {
       setNotification({ text: err.message, type: 'error' });
+    }
+  };
+
+  const handleConfirmDialogAction = async () => {
+    const dlg = confirmDialog;
+    if (!dlg) return;
+    setConfirmDialog(null);
+    if (dlg.type === 'restoreBaseline') {
+      await executeRestoreBaseline();
+    } else {
+      await executeRemoveModpackProfile(dlg.profileId);
     }
   };
 
@@ -524,45 +569,43 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
         {/* ❖ STATUS INSTANCE (CLI Parity Box) */}
         {instanceStatus && (
           <div data-tour="instances-status-card" className="border border-emerald-primary/40 bg-obsidian-card/90 rounded-md p-3.5 space-y-2.5 shadow-sm font-sans">
-            <div className="flex items-center justify-between border-b border-obsidian-border/80 pb-2">
-              <div className="flex items-center space-x-2">
-                <span className="text-emerald-primary font-bold text-xs font-mono tracking-wider flex items-center space-x-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-obsidian-border/80 pb-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span className="text-emerald-primary font-bold text-xs font-mono tracking-wider flex items-center space-x-1.5 shrink-0">
                   <span className="text-sm">❖</span>
                   <span>STATUS INSTANCE</span>
                 </span>
-                <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-dark/30 border border-emerald-primary/40 text-emerald-active font-mono uppercase font-semibold">
+                <span className="text-[10px] px-2 py-0.5 rounded bg-emerald-dark/30 border border-emerald-primary/40 text-emerald-active font-mono uppercase font-semibold truncate max-w-[260px]">
                   {instanceStatus.mode === 'modpack' ? `Modpack (${instanceStatus.activeContainer ?? t.instances.containerFallback})` : 'Default'}
                 </span>
               </div>
-              <span className="text-[11px] font-mono text-nordic-muted">
+              <span className="text-[11px] font-mono text-nordic-muted shrink-0">
                 CLI Parity
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
-              <div className="flex items-center space-x-1.5">
-                <span className="text-nordic-muted">Instance :</span>
-                <span className="font-bold text-emerald-primary">{instanceStatus.instanceName}</span>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+              <div className="flex items-center space-x-1.5 min-w-0">
+                <span className="text-nordic-muted shrink-0">Instance :</span>
+                <span className="font-bold text-emerald-primary truncate">{instanceStatus.instanceName}</span>
               </div>
-              <span className="text-nordic-muted hidden md:inline">•</span>
-              <div className="flex items-center space-x-1.5">
-                <span className="text-nordic-muted">Mode :</span>
-                <span className="font-semibold text-nordic-text">
+              <div className="flex items-center space-x-1.5 min-w-0">
+                <span className="text-nordic-muted shrink-0">Mode :</span>
+                <span className="font-semibold text-nordic-text truncate">
                   {instanceStatus.mode === 'modpack'
                     ? `modpack (${instanceStatus.activeContainer ?? t.instances.containerFallback})`
                     : 'default'}
                 </span>
               </div>
-              <span className="text-nordic-muted hidden md:inline">•</span>
               <div className="flex items-center space-x-1.5">
-                <span className="text-nordic-muted">Loader :</span>
+                <span className="text-nordic-muted shrink-0">Loader :</span>
                 <span className="font-semibold text-emerald-muted capitalize">
                   {instanceStatus.loader} {instanceStatus.gameVersion}
                 </span>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs border-t border-obsidian-border/40 pt-2">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs border-t border-obsidian-border/40 pt-2">
               <div className="flex items-center space-x-1.5">
                 <span className="text-nordic-muted">Mods :</span>
                 <span className="font-bold text-emerald-primary font-mono">
@@ -570,12 +613,10 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
                 </span>
                 <span className="text-nordic-muted font-mono">/ {instanceStatus.modsCount} Total</span>
               </div>
-              <span className="text-nordic-muted hidden md:inline">•</span>
               <div className="flex items-center space-x-1.5">
                 <span className="text-nordic-muted">Storage :</span>
                 <span className="font-mono text-nordic-text font-semibold">{instanceStatus.storageUsage}</span>
               </div>
-              <span className="text-nordic-muted hidden md:inline">•</span>
               <div className="flex items-center space-x-1.5">
                 <span className="text-emerald-active font-semibold">
                   {instanceStatus.statusText}
@@ -658,7 +699,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
               }
 
               return (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-2.5">
                   {visibleContainers.map((c) => {
                     const isSelected =
                       activeInstance.mode === 'modpack' && activeInstance.activeContainer === c.containerName;
@@ -764,7 +805,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
         )}
 
         {baselineInfo?.exists && (
-          <div className="border border-emerald-500/30 bg-emerald-950/20 rounded p-3 flex items-center justify-between gap-3">
+          <div className="border border-emerald-500/30 bg-emerald-950/20 rounded p-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center space-x-2.5">
               <Shield className="w-4 h-4 text-emerald-400 shrink-0" />
               <div className="text-xs">
@@ -803,7 +844,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
 
         {(modpackProfiles.length > 0 || activeInstance?.capabilities?.isTLMods) && (
           <div className="border border-obsidian-border bg-obsidian-surface rounded p-4 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center space-x-2">
                 <PackageCheck className="w-4 h-4 text-emerald-primary" />
                 <span className="text-xs font-bold text-nordic-text uppercase font-mono">
@@ -841,7 +882,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
 
             {modpackProfiles.length === 0 ? (
               <div className="py-4 text-center text-xs text-nordic-muted border border-dashed border-obsidian-border rounded">
-                Belum ada arsip profil tersimpan di wadah ini. Klik &quot;Simpan Profil Manual&quot; untuk mengamankan seluruh isi modpack.
+                {t.uiExtras.emptyProfileArchive}
               </div>
             ) : (() => {
               const totalModpackPages = Math.max(1, Math.ceil(modpackProfiles.length / MODPACK_PAGE_SIZE));
@@ -853,11 +894,11 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
 
               return (
                 <div className="space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(min(300px,100%),1fr))] gap-2.5">
                     {pagedProfiles.map((prof) => (
                       <div
                         key={prof.id}
-                        className={`p-2.5 rounded border text-xs flex items-center justify-between ${
+                        className={`p-2.5 rounded border text-xs flex flex-wrap items-center justify-between gap-2 ${
                           prof.isActive
                             ? 'bg-emerald-dark/20 border-emerald-primary/60 text-emerald-active'
                             : 'bg-obsidian-card border-obsidian-border text-nordic-muted'
@@ -919,7 +960,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
                   </div>
 
                   {totalModpackPages > 1 && (
-                    <div className="flex items-center justify-between pt-3 border-t border-obsidian-border text-xs text-nordic-muted">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-obsidian-border text-xs text-nordic-muted">
                       <span className="text-[11px]">
                         {(t.instances.pageOf || 'Halaman {current} dari {total} ({count} item)')
                           .replace('{current}', String(validModpackPage))
@@ -966,7 +1007,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
             <span className="text-xs">{t.instances.noInstancesFound}</span>
           </div>
         ) : (
-          <div data-tour="instances-list-grid" className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div data-tour="instances-list-grid" className="grid grid-cols-[repeat(auto-fill,minmax(min(360px,100%),1fr))] gap-3">
             {instances.map((inst) => {
               const isActive =
                 activeInstance?.id === inst.id ||
@@ -1075,7 +1116,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-obsidian-border flex items-center justify-between gap-2">
+                  <div className="pt-3 border-t border-obsidian-border flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => handleOpenFolder(inst.rootDir)}
@@ -1220,6 +1261,51 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
             await loadInstances();
           }}
         />
+      )}
+
+      {confirmDialog && createPortal(
+        <div className="fixed inset-0 z-[8000] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-obsidian-surface border border-obsidian-border rounded-xl shadow-2xl w-full max-w-sm p-5 space-y-4">
+            <div className="flex items-start space-x-3">
+              <div
+                className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
+                  confirmDialog.danger
+                    ? 'bg-red-950/50 border-red-500/30 text-red-400'
+                    : 'bg-emerald-tint border-emerald-primary/30 text-emerald-primary'
+                }`}
+              >
+                {confirmDialog.danger ? <Trash2 className="w-4 h-4" /> : <Undo2 className="w-4 h-4" />}
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-sm font-bold text-nordic-text">{confirmDialog.title}</h3>
+                <p className="text-xs text-nordic-muted mt-1 leading-relaxed break-words">
+                  {confirmDialog.message}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end space-x-2 pt-3 border-t border-obsidian-border">
+              <button
+                type="button"
+                onClick={() => setConfirmDialog(null)}
+                className="px-3 py-1.5 rounded text-xs text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover transition-colors cursor-pointer"
+              >
+                {t.common.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmDialogAction()}
+                className={`px-4 py-1.5 rounded font-semibold text-xs transition-colors cursor-pointer ${
+                  confirmDialog.danger
+                    ? 'bg-red-600 hover:bg-red-500 text-white'
+                    : 'bg-emerald-primary hover:bg-emerald-active text-obsidian-bg'
+                }`}
+              >
+                {confirmDialog.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
 
       <OperationLoadingOverlay

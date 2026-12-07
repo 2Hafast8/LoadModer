@@ -86,6 +86,17 @@ export const ExportModpackModal: React.FC<ExportModpackModalProps> = ({
     }
   }, [errorMessage]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !loading) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, loading, onClose]);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -127,9 +138,9 @@ export const ExportModpackModal: React.FC<ExportModpackModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="w-full max-w-lg bg-obsidian-card border border-obsidian-border rounded-xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-obsidian-surface">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in">
+      <div className="w-full max-w-lg max-h-[88vh] flex flex-col bg-obsidian-card border border-obsidian-border rounded-xl shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-obsidian-surface shrink-0">
           <div className="flex items-center gap-2.5">
             <Package className="w-5 h-5 text-emerald-400" />
             <h3 className="text-sm font-semibold text-nordic-text">{t.export.modalTitle}</h3>
@@ -143,7 +154,7 @@ export const ExportModpackModal: React.FC<ExportModpackModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
           {resultMessage && (
             <div className="p-3 bg-emerald-950/40 border border-emerald-500/30 rounded-lg text-xs text-emerald-300 flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
@@ -168,7 +179,7 @@ export const ExportModpackModal: React.FC<ExportModpackModalProps> = ({
                 .ZIP Archive
               </span>
             </div>
-            <div className="flex items-center justify-between text-[11px] text-nordic-muted">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-nordic-muted">
               <span>
                 {isProfileExport
                   ? (t.export.scopeFull || 'Cakupan: Full Profile Modpack')
@@ -198,8 +209,8 @@ export const ExportModpackModal: React.FC<ExportModpackModalProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-3 gap-3">
-            <div className="col-span-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2 min-w-0">
               <label className="block text-xs font-medium text-nordic-text mb-1">{t.export.packName}</label>
               <input
                 type="text"
