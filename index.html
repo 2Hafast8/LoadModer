@@ -131,7 +131,7 @@
         <div class="flex items-center space-x-2">
           <span class="font-bold tracking-tight text-sm text-nordic-text">LoadModer</span>
           <span class="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-obsidian-elevated text-nordic-muted border border-obsidian-border">
-            v2.12.1
+            v2.13.0
           </span>
         </div>
       </a>
@@ -194,16 +194,16 @@
 
       <!-- Precise Subtitle -->
       <p class="mt-5 max-w-2xl mx-auto text-sm sm:text-base text-nordic-muted leading-relaxed">
-        Discover, install, and update mods, modpacks (<span class="font-mono text-emerald-brandLight">.mrpack</span>), shaders, and resource packs across your launchers. Features automated dependency resolution, crash bisect diagnostics, and profile snapshots in both a desktop app and a fast CLI.
+        Discover, install, hot-swap, and update mods, modpacks (<span class="font-mono text-emerald-brandLight">.mrpack</span>), shaders, and resource packs across your launchers — now featuring a <span class="font-semibold text-nordic-text">Fullscreen In-Game Overlay (<span class="font-mono text-emerald-brandLight">Shift+Tab</span>)</span> powered by our multi-loader Companion Mod.
       </p>
 
       <!-- Action Bar -->
       <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5">
-        <a href="https://github.com/2Hafast8/LoadModer/releases/latest/download/LoadModer-Setup-2.12.1.exe" class="w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-5 py-3 rounded-xl bg-emerald-brand text-black font-semibold text-xs hover:bg-emerald-brandLight transition-all glow-brand-subtle">
+        <a href="https://github.com/2Hafast8/LoadModer/releases/latest/download/LoadModer-Setup-2.13.0.exe" class="w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-5 py-3 rounded-xl bg-emerald-brand text-black font-semibold text-xs hover:bg-emerald-brandLight transition-all glow-brand-subtle">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
           </svg>
-          <span>Download Windows Setup (v2.12.1)</span>
+          <span>Download Windows Setup (v2.13.0)</span>
         </a>
 
         <!-- Copyable CLI Command -->
@@ -228,7 +228,7 @@
         <span>•</span>
         <span>Fabric, Forge, NeoForge, Quilt</span>
         <span>•</span>
-        <span>324 Tests Passing</span>
+        <span>361 Tests Passing</span>
       </div>
 
     </section>
@@ -572,26 +572,26 @@
       <div class="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4">
         
         <div class="p-5 rounded-2xl bg-obsidian-surface border border-obsidian-border space-y-2.5">
-          <div class="text-xs font-mono text-emerald-brand font-semibold">01 / Modpack Management</div>
-          <h4 class="text-sm font-bold text-nordic-text">Native .mrpack Support</h4>
+          <div class="text-xs font-mono text-emerald-brand font-semibold">01 / In-Game Overlay (Shift+Tab)</div>
+          <h4 class="text-sm font-bold text-nordic-text">Fullscreen OSR &amp; Frosted Glass</h4>
           <p class="text-xs text-nordic-muted leading-relaxed">
-            Export and import official Modrinth modpack archives (.mrpack) with full overrides, config sync, and capability mapping across launchers.
+            Control mods, shaders, and telemetry directly inside Exclusive Fullscreen Minecraft via Electron Off-Screen Rendering, Snap Layouts, and Pinned 2-way HUD.
           </p>
         </div>
 
         <div class="p-5 rounded-2xl bg-obsidian-surface border border-obsidian-border space-y-2.5">
-          <div class="text-xs font-mono text-emerald-brand font-semibold">02 / Non-Destructive Storage</div>
-          <h4 class="text-sm font-bold text-nordic-text">Golden Baseline Snapshots</h4>
+          <div class="text-xs font-mono text-emerald-brand font-semibold">02 / Live Actions &amp; Companion Mod</div>
+          <h4 class="text-sm font-bold text-nordic-text">Hot-Swap 3B &amp; 1-Click Relaunch</h4>
           <p class="text-xs text-nordic-muted leading-relaxed">
-            Back up clean vanilla states into permanent baselines. Revert any instance to its initial condition with zero accidental file deletions.
+            Bundled multi-loader Companion Mod (Fabric, Forge, NeoForge 1.20.1–26.3) supports Homescreen hot-swap, JBR DCEVM, and safe In-World relaunch queues.
           </p>
         </div>
 
         <div class="p-5 rounded-2xl bg-obsidian-surface border border-obsidian-border space-y-2.5">
-          <div class="text-xs font-mono text-emerald-brand font-semibold">03 / Dual Interface</div>
-          <h4 class="text-sm font-bold text-nordic-text">Desktop GUI & Headless CLI</h4>
+          <div class="text-xs font-mono text-emerald-brand font-semibold">03 / Desktop, Tray &amp; CLI</div>
+          <h4 class="text-sm font-bold text-nordic-text">Bilingual App, Subfolders &amp; .mrpack</h4>
           <p class="text-xs text-nordic-muted leading-relaxed">
-            Use the modern Electron desktop app with live filesystem watchers, or execute scriptable <code class="text-emerald-brandLight">lm</code> commands in headless CI and server environments.
+            Includes System Tray background mode, instant EN/ID switching, recursive <code class="text-emerald-brandLight">mods/</code> subfolder support, baseline snapshots, and scriptable <code class="text-emerald-brandLight">lm</code> CLI.
           </p>
         </div>
 
@@ -665,8 +665,8 @@
       
       <div class="text-center mb-10">
         <span class="text-xs font-mono font-semibold text-emerald-brand uppercase tracking-wider">Official Distribution Hub</span>
-        <h2 class="text-3xl font-extrabold text-nordic-text mt-1.5">Download LoadModer v2.12.1</h2>
-        <p class="text-xs sm:text-sm text-nordic-muted mt-2">Zero advertising, no third-party telemetry, 100% open-source under the MIT License.</p>
+        <h2 class="text-3xl font-extrabold text-nordic-text mt-1.5">Download LoadModer v2.13.0</h2>
+        <p class="text-xs sm:text-sm text-nordic-muted mt-2">Zero advertising, no third-party telemetry, 100% open-source under GNU GPL v3.0+ with attribution to creator Hafast2008.</p>
       </div>
 
       <!-- Download Console Box -->
@@ -690,12 +690,12 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div class="flex items-center space-x-2">
-                <span class="font-bold text-sm text-nordic-text">LoadModer-Setup-2.12.1.exe</span>
+                <span class="font-bold text-sm text-nordic-text">LoadModer-Setup-2.13.0.exe</span>
                 <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-subtle text-emerald-brand font-semibold">Recommended</span>
               </div>
-              <p class="text-xs text-nordic-muted mt-1">Standard Windows NSIS setup wizard with desktop shortcut and clean uninstaller.</p>
+              <p class="text-xs text-nordic-muted mt-1">Standard Windows NSIS setup wizard with desktop shortcut, System Tray, bundled Companion Mod JARs, and clean uninstaller.</p>
             </div>
-            <a href="https://github.com/2Hafast8/LoadModer/releases/latest/download/LoadModer-Setup-2.12.1.exe" class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 rounded-xl bg-emerald-brand text-black font-semibold text-xs hover:bg-emerald-brandLight transition-colors">
+            <a href="https://github.com/2Hafast8/LoadModer/releases/latest/download/LoadModer-Setup-2.13.0.exe" class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 rounded-xl bg-emerald-brand text-black font-semibold text-xs hover:bg-emerald-brandLight transition-colors">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
               </svg>
@@ -707,7 +707,7 @@
           <div class="p-3.5 rounded-xl bg-obsidian border border-obsidian-border text-xs font-mono space-y-1.5">
             <div class="flex items-center justify-between text-nordic-dim text-[11px]">
               <span>SHA-256 Checksum:</span>
-              <button onclick="copyCommand('LoadModer-Setup-2.12.1.exe', 'copy-hash-btn')" id="copy-hash-btn" class="text-emerald-brand hover:underline">
+              <button onclick="copyCommand('LoadModer-Setup-2.13.0.exe', 'copy-hash-btn')" id="copy-hash-btn" class="text-emerald-brand hover:underline">
                 Copy Filename
               </button>
             </div>
@@ -722,12 +722,12 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div class="flex items-center space-x-2">
-                <span class="font-bold text-sm text-nordic-text">LoadModer-2.12.1-Portable.exe</span>
+                <span class="font-bold text-sm text-nordic-text">LoadModer-2.13.0-Portable.exe</span>
                 <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-obsidian-elevated text-nordic-muted">Portable</span>
               </div>
               <p class="text-xs text-nordic-muted mt-1">Single standalone executable requiring no installation. Run directly from USB drives or any directory.</p>
             </div>
-            <a href="https://github.com/2Hafast8/LoadModer/releases/latest/download/LoadModer-2.12.1-Portable.exe" class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 rounded-xl bg-obsidian-elevated border border-obsidian-borderStrong text-nordic-text font-semibold text-xs hover:border-emerald-borderSubtle transition-colors">
+            <a href="https://github.com/2Hafast8/LoadModer/releases/latest/download/LoadModer-2.13.0-Portable.exe" class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 rounded-xl bg-obsidian-elevated border border-obsidian-borderStrong text-nordic-text font-semibold text-xs hover:border-emerald-borderSubtle transition-colors">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
               </svg>
@@ -757,17 +757,17 @@
         <!-- Changelog Expander -->
         <div class="mt-8 pt-6 border-t border-obsidian-border">
           <button onclick="toggleChangelogDrawer()" class="w-full flex items-center justify-between text-xs font-mono text-nordic-muted hover:text-nordic-text transition-colors">
-            <span>Official Release Notes (v2.12.1)</span>
+            <span>Official Release Notes (v2.13.0)</span>
             <span id="changelog-indicator" class="transition-transform duration-200">&darr;</span>
           </button>
           
           <div id="changelog-drawer" class="hidden mt-4 p-4 rounded-xl bg-obsidian border border-obsidian-border text-xs font-mono space-y-3 text-nordic-muted">
-            <div class="font-bold text-nordic-text">Release Highlights in Version 2.12.1:</div>
+            <div class="font-bold text-nordic-text">Release Highlights in Version 2.13.0:</div>
             <ul class="list-disc list-inside space-y-1.5 text-[11px] leading-relaxed">
-              <li><strong class="text-nordic-text">Subfolder Mods Management &amp; Updates</strong>: Added recursive <code>mods/</code> subfolder scanning with a persistent Subfolder toggle in Desktop ModsView, subfolder badges, in-place toggle/delete/update inside original subfolders, and CLI <code>-r, --subfolders</code> flag.</li>
-              <li><strong class="text-nordic-text">Cached Installer Verification</strong>: Added <code>findCachedReleaseAsset</code> and <code>updater:checkCached</code> to reuse verified latest-version installers on disk without forcing re-downloads before restart.</li>
-              <li><strong class="text-nordic-text">Fixed Settings Update Hub</strong>: Resolved <code>window.api.updater.downloadUpdate is not a function</code> by wiring <code>download</code>, <code>onProgress</code>, <code>install</code>, and safe parent-folder opening.</li>
-              <li><strong class="text-nordic-text">Verified Quality</strong>: All 45 test suites passing (324/324 tests).</li>
+              <li><strong class="text-nordic-text">Fullscreen In-Game Overlay (Shift+Tab) &amp; 10-Step Full Tour</strong>: Electron Off-Screen Rendering (OSR) with local WebSocket bridge, Frosted Dark Glass panels, container-query responsiveness, Snap Layouts, first-run Overlay Welcome Modal + 10-step spotlight tour, full 6-system Help guide, and fixed search input/focus forwarding.</li>
+              <li><strong class="text-nordic-text">Companion Mod (v0.1.0, 8 Targets)</strong>: Bundled Fabric, Forge &amp; NeoForge JARs across Minecraft 1.20.1–26.3 featuring a 4-tab in-game settings screen, Pinned HUD (2-way sync), Homescreen Hot-Swap (3B / JBR DCEVM), and 1-Click Auto-Relaunch Queue (3A).</li>
+              <li><strong class="text-nordic-text">System Tray &amp; Bilingual EN/ID</strong>: Background tray menu, complete EN/ID i18n coverage, and bundled Companion Mod resources in Windows builds.</li>
+              <li><strong class="text-nordic-text">GNU GPL v3.0+ &amp; Attribution (Hafast2008)</strong>: Migrated from MIT to GPL-3.0-or-later with Section 7 attribution &amp; standard GPLv3 copyleft fork rules; all 49 test suites passing (361/361 tests).</li>
             </ul>
           </div>
         </div>
@@ -784,11 +784,12 @@
       <div class="flex items-center space-x-2">
         <span class="font-bold text-nordic-text">LoadModer</span>
         <span>•</span>
-        <span>Authored by <a href="https://github.com/2Hafast8" target="_blank" rel="noopener noreferrer" class="text-emerald-brand hover:underline">Hafiz Noval Rianto (@2Hafast8)</a></span>
+        <span>Created by <a href="https://github.com/2Hafast8" target="_blank" rel="noopener noreferrer" class="text-emerald-brand hover:underline">Hafast2008 / Hafiz Noval Rianto (@2Hafast8)</a></span>
       </div>
 
       <div class="flex items-center space-x-6">
-        <a href="https://github.com/2Hafast8/LoadModer/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="hover:text-nordic-text transition-colors">MIT License</a>
+        <a href="https://github.com/2Hafast8/LoadModer/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="hover:text-nordic-text transition-colors">GPL-3.0+ License</a>
+        <a href="https://github.com/2Hafast8/LoadModer/blob/main/NOTICE" target="_blank" rel="noopener noreferrer" class="hover:text-nordic-text transition-colors">Fork &amp; Attribution Notice</a>
         <a href="https://github.com/2Hafast8/LoadModer/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" class="hover:text-nordic-text transition-colors">Changelog</a>
         <a href="https://github.com/2Hafast8/LoadModer" target="_blank" rel="noopener noreferrer" class="hover:text-nordic-text transition-colors">GitHub Repository</a>
       </div>
