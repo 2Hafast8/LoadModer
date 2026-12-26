@@ -3,19 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LoadModer v2.14.0 — Mod Manager &amp; In-Game Overlay Minecraft</title>
-  <meta name="description" content="Manajer mod, modpack (.mrpack), shader, resource pack, Flashback replay, dan Fullscreen In-Game Overlay Minecraft untuk Desktop GUI, TUI, dan CLI. Mendukung MC 1.20.1 sampai 26.4.1.">
+  <title>LoadModer — Mod, Modpack &amp; In-Game Overlay Manager untuk Minecraft</title>
+  <meta name="description" content="Kelola mod, modpack (.mrpack), shader, resource pack, dan In-Game Overlay Minecraft dengan mudah lewat Desktop GUI, CLI, dan TUI.">
   <meta name="theme-color" content="#090d0b">
   <link rel="canonical" href="https://loadmoder.crft.my.id/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://loadmoder.crft.my.id/">
-  <meta property="og:title" content="LoadModer v2.14.0 — Mod Manager &amp; In-Game Overlay Minecraft">
-  <meta property="og:description" content="Desktop GUI, CLI/TUI, Ultra-Light In-Game Overlay (Shift+Tab), dan Companion Mod v2.0.0 untuk 10 target Minecraft 1.20.1–26.4.1.">
-  <meta property="og:image" content="https://loadmoder.crft.my.id/assets/media/hero-bg.jpg">
+  <meta property="og:title" content="LoadModer — Mod, Modpack &amp; In-Game Overlay Manager">
+  <meta property="og:description" content="Pasang mod dengan dependensi otomatis, pindah modpack tanpa hapus file asli, cari mod crash dalam hitungan detik, dan atur semuanya langsung dari dalam game.">
+  <meta property="og:image" content="https://loadmoder.crft.my.id/assets/media/app-desktop.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="LoadModer v2.14.0 — Mod Manager &amp; In-Game Overlay Minecraft">
-  <meta name="twitter:description" content="Desktop GUI, CLI/TUI, Ultra-Light In-Game Overlay, dan Companion Mod v2.0.0.">
-  <meta name="twitter:image" content="https://loadmoder.crft.my.id/assets/media/hero-bg.jpg">
+  <meta name="twitter:image" content="https://loadmoder.crft.my.id/assets/media/app-desktop.png">
   <link rel="icon" href="assets/favicon.ico" sizes="32x32">
   <link rel="icon" type="image/png" href="assets/favicon-32x32.png" sizes="32x32">
   <link rel="icon" type="image/png" href="assets/favicon-16x16.png" sizes="16x16">
@@ -23,7 +21,7 @@
   <link rel="manifest" href="assets/site.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Pixelify+Sans:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -32,18 +30,45 @@
 
   <header class="site-header">
     <div class="container nav">
-      <a class="brand" href="#" aria-label="LoadModer Home">
-        <img class="brand-wordmark" src="assets/logo-dark.png" alt="LoadModer" width="140" height="30">
+      <a class="brand" href="#" aria-label="LoadModer Beranda">
+        <span class="brand-icon-wrap">
+          <img class="brand-icon" src="assets/icon.png" alt="Logo LoadModer" width="30" height="30">
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">LoadModer</span>
+          <span class="brand-ver">v2.14.0</span>
+        </span>
       </a>
+
       <nav aria-label="Navigasi utama">
         <ul class="nav-links">
+          <li><a href="#demo">Demo</a></li>
           <li><a href="#features">Fitur</a></li>
-          <li><a href="#compat">Kompatibilitas</a></li>
+          <li><a href="#launchers">Launcher</a></li>
           <li><a href="#install">Instalasi</a></li>
           <li><a href="#faq">FAQ</a></li>
         </ul>
       </nav>
-      <a class="btn btn--accent nav-action" href="#install">Unduh</a>
+
+      <div class="nav-right">
+        <a class="nav-gh" href="https://github.com/2Hafast8/LoadModer" target="_blank" rel="noopener noreferrer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+          <span>GitHub</span>
+        </a>
+        <a class="btn btn--accent nav-action" href="#install">Unduh</a>
+        <button type="button" class="mobile-toggle" id="mobile-toggle" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="mobile-nav">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-nav" id="mobile-nav">
+      <a href="#demo">Coba Demo</a>
+      <a href="#features">Fitur Utama</a>
+      <a href="#launchers">Launcher &amp; Kompatibilitas</a>
+      <a href="#install">Instalasi &amp; Unduhan</a>
+      <a href="#faq">Tanya Jawab</a>
+      <a href="https://github.com/2Hafast8/LoadModer" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
     </div>
   </header>
 
@@ -52,61 +77,66 @@
       <div class="hero-grid-bg" aria-hidden="true"></div>
       <div class="container hero-grid">
         <div>
-          <p class="hero-pill">
+          <p class="hero-pill hero-stagger" style="--d:40ms">
             <span class="hero-pill-dot" aria-hidden="true"></span>
-            v2.14.0 · Desktop + CLI + Overlay
+            v2.14.0 · Desktop, CLI &amp; In-Game Overlay
           </p>
-          <h1>Mod manager <span class="accent">tanpa repot</span></h1>
-          <p class="lead">Kelola mod, modpack .mrpack, shader, resource pack, Flashback replay, dan Fullscreen In-Game Overlay dari satu aplikasi Desktop, TUI, dan CLI.</p>
-          <div class="hero-actions">
-            <a class="btn btn--accent" href="https://github.com/2Hafast8/LoadModer/releases/tag/v2.14.0" target="_blank" rel="noopener noreferrer">Unduh v2.14.0</a>
-            <a class="btn btn--quiet" href="#features">Fitur &amp; CLI</a>
+          <h1 class="hero-stagger" style="--d:110ms">Kelola mod Minecraft <span class="accent">tanpa ribet</span></h1>
+          <p class="lead hero-stagger" style="--d:180ms">Cari dan pasang mod, modpack <code class="cmd">.mrpack</code>, shader, sampai resource pack langsung dari Modrinth. Dependensi dipasang otomatis, launcher terdeteksi sendiri, dan tersedia In-Game Overlay ringan saat kamu sedang main.</p>
+          <div class="hero-actions hero-stagger" style="--d:250ms">
+            <a class="btn btn--accent" href="https://github.com/2Hafast8/LoadModer/releases/download/v2.14.0/LoadModer-Setup-2.14.0.exe">Unduh Windows Setup</a>
+            <a class="btn btn--quiet" href="#demo">Coba Demo</a>
+          </div>
+          <div class="hero-specs hero-stagger" style="--d:320ms">
+            <span>Windows 10/11 &amp; Node.js CLI</span>
+            <span>·</span>
+            <span>Modrinth API v2</span>
+            <span>·</span>
+            <span>Fabric, Forge, NeoForge, Quilt</span>
+            <span>·</span>
+            <span>Gratis &amp; Open Source</span>
           </div>
         </div>
 
-        <div class="hero-panel">
+        <div class="hero-panel hero-stagger" style="--d:220ms">
           <aside class="address-card" aria-label="Pasang cepat LoadModer">
             <p class="address-label">Pasang cepat</p>
             <div class="address-list">
               <div class="address-row">
                 <div class="address-line">
                   <span class="address-edition">CLI via NPM</span>
-                  <button type="button" class="copy" data-copy="npm install -g loadmoder" aria-label="Salin npm install -g loadmoder">
-                    <span>Salin</span>
-                  </button>
+                  <button type="button" class="copy" data-copy="npm install -g loadmoder"><span>Salin</span></button>
                 </div>
                 <span class="address-value">npm install -g loadmoder</span>
               </div>
               <div class="address-row">
                 <div class="address-line">
                   <span class="address-edition">Windows Desktop</span>
-                  <a class="copy" href="https://github.com/2Hafast8/LoadModer/releases/download/v2.14.0/LoadModer-Setup-2.14.0.exe">
-                    <span>Unduh</span>
-                  </a>
+                  <a class="copy" href="https://github.com/2Hafast8/LoadModer/releases/download/v2.14.0/LoadModer-Setup-2.14.0.exe"><span>Unduh</span></a>
                 </div>
                 <span class="address-value">LoadModer-Setup-2.14.0.exe</span>
               </div>
             </div>
             <dl class="address-meta">
               <div>
-                <dt>Versi rilis</dt>
+                <dt>Versi terbaru</dt>
                 <dd>v2.14.0 (Mod v2.0.0)</dd>
               </div>
               <div>
-                <dt>Minecraft</dt>
+                <dt>Dukungan MC</dt>
                 <dd>1.20.1 – 26.4.1</dd>
               </div>
             </dl>
-            <p class="address-hint">Otomatis mendeteksi Official Launcher, Prism, MultiMC, Modrinth App, CurseForge, TLauncher, dan Legacy Launcher lintas drive.</p>
+            <p class="address-hint">Langsung mengenali folder Official Launcher, Prism, MultiMC, Modrinth App, CurseForge, TLauncher, dan Legacy Launcher tanpa perlu pindah-pindah file.</p>
           </aside>
 
           <a class="discord-card" href="https://github.com/2Hafast8/LoadModer" target="_blank" rel="noopener noreferrer">
-            <img class="discord-avatar" src="assets/icon.png" alt="" width="44" height="44">
+            <img class="discord-avatar" src="assets/icon.png" alt="" width="40" height="40">
             <span class="discord-body">
               <span class="discord-name">GitHub Repository</span>
               <span class="discord-meta">
                 <span class="discord-dot" aria-hidden="true"></span>
-                Open Source · GPL-3.0+ · 438 Tests
+                GPL-3.0-or-later · 438 Tests Lulus
               </span>
             </span>
             <span class="discord-cta" aria-hidden="true">Buka</span>
@@ -120,171 +150,218 @@
     <section class="section section--tight band-2">
       <div class="container figures">
         <div class="figure" data-reveal>
-          <p class="figure-value">10 target</p>
-          <p>Companion Mod v2.0.0 untuk MC 1.20.1 sampai 26.4.1 lintas Fabric, Forge, dan NeoForge.</p>
+          <p class="figure-value">8+ launcher</p>
+          <p>Otomatis terdeteksi lintas drive, lengkap dengan opsi mapping folder kustom kalau kamu punya setup sendiri.</p>
         </div>
         <div class="figure" data-reveal>
           <p class="figure-value" data-count="438">438</p>
-          <p>Pengujian otomatis lulus pada 57 file test suite TypeScript &amp; Vitest.</p>
+          <p>Tes otomatis lulus di 57 file suite untuk memastikan fitur dan file Minecraft kamu tetap aman.</p>
         </div>
         <div class="figure" data-reveal>
-          <p class="figure-value figure-value--frost">0% idle</p>
-          <p>Mode Ultra-Light dengan Native Overlay, auto-hibernate launcher, dan Master Kill Switch.</p>
+          <p class="figure-value figure-value--frost">10 target</p>
+          <p>Companion Mod v2.0.0 siap dipakai dari Minecraft 1.20.1 sampai 26.4.1 di Fabric, Forge, dan NeoForge.</p>
         </div>
       </div>
     </section>
 
-    <section class="section" id="features">
+    <!-- 01 Interactive Stage -->
+    <section class="section" id="demo">
+      <div class="container">
+        <div class="section-head-split" data-reveal>
+          <div>
+            <p class="eyebrow">
+              <span class="eyebrow-num">01</span>
+              <span class="eyebrow-sep" aria-hidden="true">&gt;</span>
+              <span>Coba langsung</span>
+            </p>
+            <h2>Intip cara kerjanya di browser</h2>
+          </div>
+          <div class="tab-switch" role="tablist" aria-label="Pilih mode simulasi">
+            <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-stage-tab="gui">Desktop Client</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-stage-tab="cli">Terminal CLI</button>
+          </div>
+        </div>
+
+        <div class="stage-window" data-reveal>
+          <div class="stage-titlebar">
+            <div class="stage-dots" aria-hidden="true">
+              <span style="background:#ef4444"></span>
+              <span style="background:#f59e0b"></span>
+              <span style="background:#10b981"></span>
+            </div>
+            <span class="stage-title" id="stage-title">LoadModer — Instance: Fabulously Optimized (Fabric 1.21.1)</span>
+            <span class="stage-badge">SIMULASI</span>
+          </div>
+
+          <div class="stage-panel" id="stage-gui">
+            <div class="stage-metrics">
+              <div class="stage-metric-group">
+                <span><span class="lbl">Mod aktif: </span><span class="val-em" id="sim-active-count">5</span> / 5</span>
+                <span><span class="lbl">Ukuran: </span><strong id="sim-storage">16.4 MB</strong></span>
+              </div>
+              <button type="button" class="mini-btn mini-btn--em" id="sim-update-btn">Update semua (1 baru)</button>
+            </div>
+            <div class="stage-bar"><div class="stage-bar-fill" id="sim-bar" style="width:41%"></div></div>
+
+            <div class="mod-list" id="sim-mod-list"></div>
+            <p class="stage-hint">Coba klik tombol Nonaktifkan/Aktifkan di atas untuk melihat hitungan mod dan ukuran storage berubah langsung.</p>
+          </div>
+
+          <div class="stage-panel" id="stage-cli" hidden>
+            <div class="cli-presets">
+              <span style="font-family:var(--font-mono);font-size:0.74rem;color:var(--color-muted)">Pilih contoh perintah:</span>
+              <button type="button" class="mini-btn mini-btn--em" data-cli="install">lm install sodium iris</button>
+              <button type="button" class="mini-btn" data-cli="diagnose">lm diagnose</button>
+              <button type="button" class="mini-btn" data-cli="switch">lm modpack switch "fabulously"</button>
+            </div>
+            <div class="cli-console" id="cli-console"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 Real Screenshots + Interactive Bisect/DAG + Core Features -->
+    <section class="section band-2" id="features">
       <div class="container">
         <div class="section-head" data-reveal>
           <p class="eyebrow">
-            <span class="eyebrow-num">01</span>
+            <span class="eyebrow-num">02</span>
             <span class="eyebrow-sep" aria-hidden="true">&gt;</span>
-            <span>Fitur dan command</span>
+            <span>Fitur utama</span>
           </p>
-          <h2>Sepuluh sistem, satu ekosistem</h2>
-          <p class="lead">Dari In-Game Overlay Ultra-Light, Flashback Replay Studio, hingga Crash Bisect otomatis. Tiap sistem punya pintasan dan command sendiri.</p>
+          <h2>Tampilan asli aplikasi &amp; alat harian pemain</h2>
+          <p class="lead">Tiga tangkapan layar berikut diambil langsung dari build LoadModer — bukan mockup atau ilustrasi. Klik gambar mana pun untuk memperbesar.</p>
+        </div>
+
+        <div class="showcase-list">
+          <article class="showcase-card spotlight" data-reveal>
+            <div class="showcase-media">
+              <img src="assets/media/app-desktop.png" alt="Tangkapan layar asli LoadModer Desktop GUI" loading="lazy" data-zoom>
+            </div>
+            <div class="showcase-body">
+              <span class="showcase-tag">Desktop GUI · Windows</span>
+              <h3>Satu jendela rapi untuk semua mod</h3>
+              <p>Kelola mod, modpack, subfolder, shader, dan resource pack tanpa pusing buka banyak folder. Seret file <code class="cmd">.jar</code>, <code class="cmd">.zip</code>, atau <code class="cmd">.mrpack</code> langsung ke aplikasi, dan LoadModer akan menaruhnya di tempat yang tepat.</p>
+              <ul class="bullet-list">
+                <li>Cek dan update mod sekaligus, plus dukungan subfolder <code class="cmd">mods/</code></li>
+                <li>Tersedia bahasa Indonesia &amp; Inggris dan bisa diminimalkan ke System Tray</li>
+                <li>Menjaga file agar tidak rusak kalau Minecraft masih berjalan</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="showcase-card showcase-card--flip spotlight" data-reveal>
+            <div class="showcase-body">
+              <span class="showcase-tag">In-Game Overlay · Shift + Tab</span>
+              <h3>Atur mod &amp; lihat info tanpa Alt+Tab</h3>
+              <p>Dengan Companion Mod terpasang, kamu bisa membuka panel transparan langsung di atas Minecraft — termasuk di mode Fullscreen. Geser, atur layout panel, sematkan FPS/koordinat ke sudut layar, atau akses cepat lewat roda radial <code class="cmd cmd--frost">Alt + Q</code>.</p>
+              <ul class="bullet-list">
+                <li>Ringan di laptop iGPU: bisa pakai mode hemat daya otomatis</li>
+                <li>Pengaturan cepat performa juga muncul di Video Settings Sodium</li>
+                <li>Bisa dimatikan total kapan saja lewat tombol Kill Switch</li>
+              </ul>
+            </div>
+            <div class="showcase-media">
+              <img src="assets/media/app-overlay.png" alt="Tangkapan layar asli LoadModer In-Game Overlay" loading="lazy" data-zoom>
+            </div>
+          </article>
+
+          <article class="showcase-card spotlight" data-reveal>
+            <div class="showcase-media">
+              <img src="assets/media/app-cli.png" alt="Tangkapan layar asli LoadModer CLI dan TUI Terminal" loading="lazy" data-zoom>
+            </div>
+            <div class="showcase-body">
+              <span class="showcase-tag">CLI &amp; Nordic Clean TUI</span>
+              <h3>Cepat di terminal, cocok untuk skrip</h3>
+              <p>Lebih suka kerja lewat keyboard? Ketik <code class="cmd cmd--frost">lm home</code> untuk dashboard interaktif di terminal, atau jalankan perintah langsung seperti <code class="cmd">lm install</code>, <code class="cmd">lm update</code>, dan <code class="cmd">lm bisect</code> untuk kebutuhan otomatis.</p>
+              <ul class="bullet-list">
+                <li>Mendukung output <code class="cmd">--json</code> untuk kebutuhan skrip &amp; CI</li>
+                <li>Berjalan ringan di Node.js 20+ tanpa butuh aplikasi tambahan</li>
+                <li>Tetap memakai mesin dependensi dan keamanan file yang sama</li>
+              </ul>
+            </div>
+          </article>
+        </div>
+
+        <div class="split-grid">
+          <div class="demo-box spotlight" data-reveal>
+            <div class="demo-head">
+              <div>
+                <span class="showcase-tag">Cari Mod Crash</span>
+                <h3>Crash Bisect otomatis</h3>
+              </div>
+              <button type="button" class="mini-btn mini-btn--em" id="bisect-btn">Uji langkah &rarr;</button>
+            </div>
+            <p>Daripada mematikan mod satu per satu sampai capek, LoadModer membagi daftar mod jadi dua secara berulang. 32 mod bisa ketemu biang crash-nya hanya dalam <strong>5 kali restart</strong>.</p>
+            <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:0.75rem;color:var(--color-muted)">
+              <span>Langkah: <strong id="bisect-step" style="color:var(--em-2)">1 / 5</strong></span>
+              <span>Sisa kandidat: <strong id="bisect-left" style="color:var(--color-ink)">32 mod</strong></span>
+            </div>
+            <div class="bisect-dots" id="bisect-dots"></div>
+            <div class="status-note" id="bisect-note">32 mod aktif dibagi dua. Coba jalankan game untuk melihat apakah masih crash.</div>
+          </div>
+
+          <div class="demo-box spotlight" data-reveal>
+            <div class="demo-head">
+              <div>
+                <span class="showcase-tag">Dependensi Otomatis</span>
+                <h3>Anti error library kurang</h3>
+              </div>
+            </div>
+            <p>Klik target di bawah untuk melihat bagaimana LoadModer melacak library wajib sebelum file apa pun ditulis ke folder game:</p>
+            <button type="button" class="dag-root" id="dag-trigger">
+              <span><strong>Iris Shaders</strong> <span style="display:block;font-size:0.76rem;color:var(--color-muted)">Mod yang ingin kamu pasang</span></span>
+              <span class="pill">Target</span>
+            </button>
+            <div class="dag-children">
+              <div class="dag-node" id="dag-sodium">
+                <span><strong style="color:var(--em-2)">&rarr; Sodium</strong> (engine render)</span>
+                <span class="pill pill--frost">Wajib</span>
+              </div>
+              <div class="dag-node" id="dag-fabric">
+                <span><strong style="color:var(--em-2)">&rarr; Fabric API</strong> (library inti)</span>
+                <span class="pill pill--frost">Wajib</span>
+              </div>
+            </div>
+            <div class="status-note">Semua file diunduh ke folder sementara, dicek checksum SHA-512, lalu dipindahkan secara aman.</div>
+          </div>
         </div>
 
         <div class="cards">
-          <article class="card card--wide" data-reveal>
-            <div class="card-media">
-              <img src="assets/media/card-overlay.jpg" alt="Ilustrasi In-Game Overlay Frosted Obsidian melayang di dunia Minecraft" loading="lazy">
-            </div>
-            <div class="card-body">
-              <img class="card-icon pixelated" src="assets/icons/overlay.svg" alt="" width="40" height="40" loading="lazy">
-              <h3>In-Game Overlay &amp; Hot-Swap</h3>
-              <p>Buka workspace multi-panel Frosted Obsidian Glass langsung di atas Minecraft (Native di Borderless/Windowed, OSR di Exclusive Fullscreen) lengkap dengan Snap Layouts, Pinned HUD 2-arah, Radial Quick Wheel, dan Hot-Swap JBR DCEVM.</p>
-              <ul class="card-cmds">
-                <li><code class="cmd">Shift + Tab</code><span class="desc">Buka atau tutup In-Game Overlay.</span></li>
-                <li><code class="cmd cmd--frost">Alt + Q</code><span class="desc">Radial Quick Wheel langsung di game.</span></li>
-                <li><code class="cmd">Homescreen 3B</code><span class="desc">Hot-swap mod tanpa restart game.</span></li>
-                <li><code class="cmd cmd--frost">In-World 3A</code><span class="desc">Antrekan perubahan &amp; 1-klik relaunch aman.</span></li>
-              </ul>
-            </div>
+          <article class="card spotlight" data-reveal>
+            <img class="card-icon pixelated" src="assets/icons/desktop.svg" alt="" width="38" height="38" loading="lazy">
+            <h3>Modpack (.mrpack) &amp; profil aman</h3>
+            <p>Ganti antar modpack dalam sekali klik tanpa harus unduh ulang aset. Konfigurasi awal kamu dicadangkan otomatis sekali di awal, jadi saat modpack dimatikan, folder Minecraft bisa balik bersih.</p>
           </article>
 
-          <article class="card card--wide" data-reveal>
-            <div class="card-media">
-              <img src="assets/media/card-desktop.jpg" alt="Ilustrasi bengkel obsidian dan emerald manajemen mod LoadModer" loading="lazy">
-            </div>
-            <div class="card-body">
-              <img class="card-icon pixelated" src="assets/icons/desktop.svg" alt="" width="40" height="40" loading="lazy">
-              <h3>Desktop GUI &amp; CLI Engine</h3>
-              <p>Satu mesin domain dengan resolusi dependensi DAG otomatis, lockfile atomik SHA-512, dukungan subfolder mods, drag-and-drop arsip (.jar/.zip/.mrpack), dan isolasi profil Golden Baseline.</p>
-              <div class="mini-term" aria-label="Contoh output CLI LoadModer">
-                <div><span class="t-prompt">$</span> <span class="t-cmd">lm install iris</span></div>
-                <div><span class="t-dim">  ├─</span> iris <span class="t-dim">(shader loader)</span> &amp; fabric-api <span class="t-dim">[DAG required]</span></div>
-                <div><span class="t-ok">  ✔ SHA-512 verified · atomic write complete</span></div>
-              </div>
-              <ul class="card-cmds">
-                <li><code class="cmd cmd--frost">lm home</code><span class="desc">Dashboard TUI interaktif berbasis keyboard.</span></li>
-                <li><code class="cmd">lm install &lt;mod&gt;</code><span class="desc">Pasang mod beserta dependensi wajib (DAG).</span></li>
-                <li><code class="cmd">lm update -y</code><span class="desc">Perbarui semua mod secara batch.</span></li>
-                <li><code class="cmd cmd--frost">lm remove --prune</code><span class="desc">Hapus mod beserta library yatim.</span></li>
-              </ul>
-            </div>
+          <article class="card spotlight" data-reveal>
+            <img class="card-icon pixelated" src="assets/icons/shader.svg" alt="" width="38" height="38" loading="lazy">
+            <h3>Mod menu, shader &amp; resource pack</h3>
+            <p>Atur file config mod langsung dari overlay, ganti preset shader Iris/Oculus/OptiFine tanpa reload manual, serta ubah urutan resource pack dan cek tombol keybind yang bentrok.</p>
           </article>
 
-          <article class="card" data-reveal>
-            <div class="card-body">
-              <img class="card-icon pixelated" src="assets/icons/flashback.svg" alt="" width="40" height="40" loading="lazy">
-              <h3>Flashback Replay Studio</h3>
-              <p>Saat mod Flashback terpasang, panel Recorder otomatis berganti menjadi kontrol Replay Studio penuh: rekam, playback, ekspor, atur TPS (manual=true), tambah marker 6 warna ARGB, jelajah pustaka replay streaming, hingga remote OBS opsional.</p>
-              <ul class="card-cmds">
-                <li><code class="cmd">Start / Finish</code><span class="desc">Kontrol rekaman replay langsung dari overlay.</span></li>
-                <li><code class="cmd cmd--frost">Markers ARGB</code><span class="desc">Tandai momen penting lengkap dengan dimensi.</span></li>
-                <li><code class="cmd">Library Browser</code><span class="desc">Inspeksi metadata.json &amp; ikon secara streaming.</span></li>
-              </ul>
-            </div>
+          <article class="card spotlight" data-reveal>
+            <img class="card-icon pixelated" src="assets/icons/flashback.svg" alt="" width="38" height="38" loading="lazy">
+            <h3>Flashback replay &amp; Litematica</h3>
+            <p>Kalau mod Flashback terpasang, panel rekam otomatis berubah jadi kontrol replay, marker, dan browser rekaman. Untuk builder, ada viewer schematic Litematica 2D/3D plus daftar bahan.</p>
           </article>
 
-          <article class="card" data-reveal>
-            <div class="card-body">
-              <img class="card-icon pixelated" src="assets/icons/shader.svg" alt="" width="40" height="40" loading="lazy">
-              <h3>Mod Menu &amp; Shader Live</h3>
-              <p>Panel Mod Menu overlay lengkap dengan thumbnail ikon, tombol buka config in-game, dan editor file config/ atomik. Pengaturan Shader 2-kolom untuk Iris, Oculus, dan OptiFine dengan live reload tanpa layar blank.</p>
-              <ul class="card-cmds">
-                <li><code class="cmd">config/*.json|toml</code><span class="desc">Validasi sintaks &amp; simpan atomik.</span></li>
-                <li><code class="cmd cmd--frost">Iris.reload()</code><span class="desc">Terapkan preset &amp; opsi shader live.</span></li>
-                <li><code class="cmd">Keybind Conflict</code><span class="desc">Deteksi bentrok tombol + Controlling.</span></li>
-              </ul>
-            </div>
+          <article class="card spotlight" data-reveal>
+            <img class="card-icon pixelated" src="assets/icons/ultralight.svg" alt="" width="38" height="38" loading="lazy">
+            <h3>Tetap enteng di laptop iGPU</h3>
+            <p>Tersedia profil hemat daya otomatis, mode tidur untuk jendela launcher saat kamu main, serta sakelar Kill Switch kalau kamu ingin mematikan overlay sepenuhnya sementara waktu.</p>
           </article>
 
-          <article class="card" data-reveal>
-            <div class="card-body">
-              <img class="card-icon pixelated" src="assets/icons/litematica.svg" alt="" width="40" height="40" loading="lazy">
-              <h3>Litematica &amp; Resource Pack</h3>
-              <p>Pratinjau .litematic/.schem/.schematic non-blocking di worker dengan 3 mode (2D slice X+/X-/Y+/Y-, 3D WebGL on-demand, atau List Only) plus checklist material. Kelola urutan Resource Pack dan apply live.</p>
-              <ul class="card-cmds">
-                <li><code class="cmd cmd--frost">2D / 3D / List</code><span class="desc">Otomatis 2D di profil Eco/iGPU.</span></li>
-                <li><code class="cmd">Apply Live</code><span class="desc">Sinkron options.txt &amp; urutan vanilla.</span></li>
-              </ul>
-            </div>
+          <article class="card spotlight" data-reveal>
+            <img class="card-icon pixelated" src="assets/icons/music.svg" alt="" width="38" height="38" loading="lazy">
+            <h3>Musik, lirik &amp; voice chat</h3>
+            <p>Putar koleksi musik lokal atau kontrol lagu yang sedang jalan di Windows (Spotify/browser), tampilkan lirik di layar atau dunia game, dan lihat status Simple Voice Chat tanpa keluar game.</p>
           </article>
 
-          <article class="card" data-reveal>
-            <div class="card-body">
-              <img class="card-icon pixelated" src="assets/icons/ultralight.svg" alt="" width="40" height="40" loading="lazy">
-              <h3>Ultra-Light &amp; Kill Switch</h3>
-              <p>Dirancang ringan untuk laptop iGPU &amp; RAM 8–16 GB. Auto-hibernate launcher saat bermain, lazy tray window, partial dirty-rect texture upload (&lt;26.1), Sodium Inline Performance Panel, dan Master Kill Switch total.</p>
-              <ul class="card-cmds">
-                <li><code class="cmd">overlayEnabled</code><span class="desc">Matikan total bridge, watcher &amp; Mixin hook.</span></li>
-                <li><code class="cmd cmd--frost">4 Power Profiles</code><span class="desc">Ultra-Light, Balanced, Full, atau Custom.</span></li>
-                <li><code class="cmd">Sodium Settings</code><span class="desc">Atur performa overlay langsung di video settings.</span></li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="card" data-reveal>
-            <div class="card-body">
-              <img class="card-icon pixelated" src="assets/icons/music.svg" alt="" width="40" height="40" loading="lazy">
-              <h3>Music, Lirik &amp; Voice Chat</h3>
-              <p>Pemutar audio lokal berbasis streaming, sinkron Windows SMTC tanpa polling PowerShell 3 detik, lirik pinned &amp; 3D floating lyrics di dunia game, auto-mute musik vanilla (Melody), dan kontrol Simple Voice Chat.</p>
-              <ul class="card-cmds">
-                <li><code class="cmd cmd--frost">SMTC Sync</code><span class="desc">Now Playing &amp; kontrol media ringan.</span></li>
-                <li><code class="cmd">3D Lyrics</code><span class="desc">Lirik mengambang mengikuti arah kamera.</span></li>
-                <li><code class="cmd">Voice Chat</code><span class="desc">Status mic, mute/deafen &amp; grup suara.</span></li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="card" data-reveal>
-            <div class="card-body">
-              <img class="card-icon pixelated" src="assets/icons/waypoint.svg" alt="" width="40" height="40" loading="lazy">
-              <h3>Waypoints &amp; Chat History</h3>
-              <p>Simpan koordinat waypoint secara atomik beserta Auto Death Pin dan kompas jarak di Pinned HUD. Waypoint dan riwayat chat dipisahkan ketat per-world dan per-server dengan sinkron dua arah Xaero's Map.</p>
-              <ul class="card-cmds">
-                <li><code class="cmd">Xaero Sync</code><span class="desc">Sinkron dua arah direktori waypoint Xaero.</span></li>
-                <li><code class="cmd cmd--frost">Mention Alert</code><span class="desc">Ring buffer maks 300 pesan + filter cari.</span></li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="card" data-reveal>
-            <div class="card-body">
-              <img class="card-icon pixelated" src="assets/icons/server.svg" alt="" width="40" height="40" loading="lazy">
-              <h3>Server Info &amp; Diagnostik</h3>
-              <p>Pantau nama, IP (auto-blur Privacy Guard), MOTD, versi, daftar pemain online, ping, dan estimasi TPS. Tab Performance Diagnostics 100% on-demand dengan Spark Bridge dan pencari entity/block-entity lag.</p>
-              <ul class="card-cmds">
-                <li><code class="cmd">Privacy Guard</code><span class="desc">Samarkan IP server otomatis saat merekam.</span></li>
-                <li><code class="cmd cmd--frost">Spark On-Demand</code><span class="desc">0 beban CPU/RAM selama tab ditutup.</span></li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="card" data-reveal>
-            <div class="card-body">
-              <img class="card-icon pixelated" src="assets/icons/bisect.svg" alt="" width="40" height="40" loading="lazy">
-              <h3>Crash Bisect &amp; Profil</h3>
-              <p>Lacak mod penyebab crash lewat algoritma binary search O(log N) dan regex analyzer crash-reports. Beralih modpack dan snapshot versi game dengan aman tanpa mengunduh ulang aset berkat Golden Baseline.</p>
-              <ul class="card-cmds">
-                <li><code class="cmd cmd--frost">lm diagnose</code><span class="desc">Pindai latest.log &amp; crash-reports.</span></li>
-                <li><code class="cmd">lm bisect start</code><span class="desc">Isolasi mod bermasalah otomatis.</span></li>
-                <li><code class="cmd">lm modpack switch</code><span class="desc">Ganti wadah modpack secara instan.</span></li>
-              </ul>
-            </div>
+          <article class="card spotlight" data-reveal>
+            <img class="card-icon pixelated" src="assets/icons/waypoint.svg" alt="" width="38" height="38" loading="lazy">
+            <h3>Waypoints, chat &amp; info server</h3>
+            <p>Simpan lokasi penting dan titik mati otomatis per-world/per-server (ikut sinkron dengan Xaero's Map), cari riwayat chat, pantau ping/pemain server, sampai cek sumber lag lewat Spark.</p>
           </article>
         </div>
       </div>
@@ -294,255 +371,288 @@
       <img src="assets/media/photo-band.jpg" alt="" loading="lazy">
     </div>
 
-    <section class="section band-3" id="compat">
-      <div class="container">
-        <div class="section-head" data-reveal>
-          <p class="eyebrow">
-            <span class="eyebrow-num">02</span>
-            <span class="eyebrow-sep" aria-hidden="true">&gt;</span>
-            <span>Kompatibilitas</span>
-          </p>
-          <h2>Auto-compat &amp; sepuluh target</h2>
-          <p class="lead">Semua integrasi mod eksternal bersifat zero-hard-dependency. Fitur mati total bila mod terkait belum terpasang di instance aktif.</p>
-        </div>
-
-        <div class="rank-rail" data-reveal>
-          <div class="rank-step">
-            <img class="pixelated" src="assets/icons/compat-modmenu.svg" alt="" width="34" height="34" loading="lazy">
-            <span>ModMenu</span>
-          </div>
-          <div class="rank-step">
-            <img class="pixelated" src="assets/icons/compat-iris.svg" alt="" width="34" height="34" loading="lazy">
-            <span>Iris/Oculus</span>
-          </div>
-          <div class="rank-step">
-            <img class="pixelated" src="assets/icons/compat-sodium.svg" alt="" width="34" height="34" loading="lazy">
-            <span>Sodium</span>
-          </div>
-          <div class="rank-step">
-            <img class="pixelated" src="assets/icons/compat-litematica.svg" alt="" width="34" height="34" loading="lazy">
-            <span>Litematica</span>
-          </div>
-          <div class="rank-step">
-            <img class="pixelated" src="assets/icons/compat-flashback.svg" alt="" width="34" height="34" loading="lazy">
-            <span>Flashback</span>
-          </div>
-          <div class="rank-step">
-            <img class="pixelated" src="assets/icons/compat-voicechat.svg" alt="" width="34" height="34" loading="lazy">
-            <span>Voice Chat</span>
-          </div>
-          <div class="rank-step">
-            <img class="pixelated" src="assets/icons/compat-xaero.svg" alt="" width="34" height="34" loading="lazy">
-            <span>Xaero Map</span>
-          </div>
-          <div class="rank-step">
-            <img class="pixelated" src="assets/icons/compat-spark.svg" alt="" width="34" height="34" loading="lazy">
-            <span>Spark</span>
-          </div>
-        </div>
-
-        <div class="table-wrap" data-reveal>
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Versi Minecraft</th>
-                <th>Fabric / Quilt</th>
-                <th>NeoForge</th>
-                <th>Forge</th>
-                <th>Java Toolchain</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>26.4 / 26.4.1 (Unified)</td>
-                <td>v2.0.0</td>
-                <td>v2.0.0</td>
-                <td>—</td>
-                <td>Java 25</td>
-              </tr>
-              <tr>
-                <td>26.3</td>
-                <td>v2.0.0</td>
-                <td>v2.0.0</td>
-                <td>—</td>
-                <td>Java 25</td>
-              </tr>
-              <tr>
-                <td>1.21.4</td>
-                <td>v2.0.0</td>
-                <td>v2.0.0</td>
-                <td>—</td>
-                <td>Java 21</td>
-              </tr>
-              <tr>
-                <td>1.21.1</td>
-                <td>v2.0.0</td>
-                <td>v2.0.0</td>
-                <td>—</td>
-                <td>Java 21</td>
-              </tr>
-              <tr>
-                <td>1.20.1</td>
-                <td>v2.0.0</td>
-                <td>—</td>
-                <td>v2.0.0</td>
-                <td>Java 17</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="table-note">Target <code class="cmd">26.4</code> terverifikasi 0 diff API terhadap <code class="cmd cmd--frost">26.4.1</code> sehingga satu berkas JAR melayani keduanya.</p>
-      </div>
-    </section>
-
-    <div class="strip strip--deepslate-ore" aria-hidden="true"></div>
-
-    <section class="section band-2" id="install">
+    <!-- 03 Multi-Launcher & Companion Mod -->
+    <section class="section band-3" id="launchers">
       <div class="container">
         <div class="section-head" data-reveal>
           <p class="eyebrow">
             <span class="eyebrow-num">03</span>
             <span class="eyebrow-sep" aria-hidden="true">&gt;</span>
-            <span>Mulai pakai</span>
+            <span>Launcher &amp; kompatibilitas</span>
           </p>
-          <h2>Cara instalasi</h2>
-          <p class="lead">Pilih Desktop App Windows atau CLI Terminal, lalu ikuti empat langkah singkat di bawah.</p>
+          <h2>Langsung cocok dengan launcher kamu</h2>
+          <p class="lead">Tidak perlu memindahkan folder Minecraft. LoadModer memindai lokasi instalasi secara otomatis dan menyesuaikan strategi profilnya.</p>
+        </div>
+
+        <div class="table-card" data-reveal>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Launcher</th>
+                  <th>Folder Engine</th>
+                  <th>Lokasi Mod</th>
+                  <th>Strategi Profil</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Official Mojang</strong></td>
+                  <td class="mono">.minecraft/versions/</td>
+                  <td class="mono">.minecraft/mods/</td>
+                  <td><span class="pill">Baseline Guard</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Prism / MultiMC</strong></td>
+                  <td class="mono">instances/&lt;name&gt;/</td>
+                  <td class="mono">instances/&lt;name&gt;/.minecraft/mods/</td>
+                  <td><span class="pill">Native Instance</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Legacy Launcher</strong></td>
+                  <td class="mono">game/versions/</td>
+                  <td class="mono">game/home/&lt;profile&gt;/mods/</td>
+                  <td><span class="pill pill--frost">tl.properties Sync</span></td>
+                </tr>
+                <tr>
+                  <td><strong>TLauncher</strong></td>
+                  <td class="mono">versions/&lt;name&gt;/</td>
+                  <td class="mono">.loadmoder/profiles/</td>
+                  <td><span class="pill">Profile Vault</span></td>
+                </tr>
+                <tr>
+                  <td><strong>Modrinth / Theseus</strong></td>
+                  <td class="mono">profiles/&lt;id&gt;/</td>
+                  <td class="mono">profiles/&lt;id&gt;/mods/</td>
+                  <td><span class="pill pill--frost">Direct Manifest</span></td>
+                </tr>
+                <tr>
+                  <td><strong>CurseForge</strong></td>
+                  <td class="mono">Instances/&lt;name&gt;/</td>
+                  <td class="mono">Instances/&lt;name&gt;/mods/</td>
+                  <td><span class="pill">Native Instance</span></td>
+                </tr>
+                <tr>
+                  <td><strong>SKLauncher</strong></td>
+                  <td class="mono">.minecraft/versions/</td>
+                  <td class="mono">.minecraft/mods/</td>
+                  <td><span class="pill">Baseline Guard</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <h3 class="sub-heading" data-reveal>Integrasi mod opsional (mati otomatis kalau tidak terpasang)</h3>
+        <div class="rank-rail" data-reveal>
+          <div class="rank-step"><img class="pixelated" src="assets/icons/compat-modmenu.svg" alt="" width="32" height="32" loading="lazy"><span>ModMenu</span></div>
+          <div class="rank-step"><img class="pixelated" src="assets/icons/compat-iris.svg" alt="" width="32" height="32" loading="lazy"><span>Iris/Oculus</span></div>
+          <div class="rank-step"><img class="pixelated" src="assets/icons/compat-sodium.svg" alt="" width="32" height="32" loading="lazy"><span>Sodium</span></div>
+          <div class="rank-step"><img class="pixelated" src="assets/icons/compat-litematica.svg" alt="" width="32" height="32" loading="lazy"><span>Litematica</span></div>
+          <div class="rank-step"><img class="pixelated" src="assets/icons/compat-flashback.svg" alt="" width="32" height="32" loading="lazy"><span>Flashback</span></div>
+          <div class="rank-step"><img class="pixelated" src="assets/icons/compat-voicechat.svg" alt="" width="32" height="32" loading="lazy"><span>Voice Chat</span></div>
+          <div class="rank-step"><img class="pixelated" src="assets/icons/compat-xaero.svg" alt="" width="32" height="32" loading="lazy"><span>Xaero Map</span></div>
+          <div class="rank-step"><img class="pixelated" src="assets/icons/compat-spark.svg" alt="" width="32" height="32" loading="lazy"><span>Spark</span></div>
+        </div>
+
+        <h3 class="sub-heading" data-reveal>Versi Companion Mod (v2.0.0 — 10 target)</h3>
+        <div class="table-card" data-reveal>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Versi Minecraft</th>
+                  <th>Fabric / Quilt</th>
+                  <th>NeoForge</th>
+                  <th>Forge</th>
+                  <th>Java</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>26.4 / 26.4.1</strong></td><td class="mono">v2.0.0</td><td class="mono">v2.0.0</td><td class="mono">—</td><td class="mono">Java 25</td></tr>
+                <tr><td><strong>26.3</strong></td><td class="mono">v2.0.0</td><td class="mono">v2.0.0</td><td class="mono">—</td><td class="mono">Java 25</td></tr>
+                <tr><td><strong>1.21.4</strong></td><td class="mono">v2.0.0</td><td class="mono">v2.0.0</td><td class="mono">—</td><td class="mono">Java 21</td></tr>
+                <tr><td><strong>1.21.1</strong></td><td class="mono">v2.0.0</td><td class="mono">v2.0.0</td><td class="mono">—</td><td class="mono">Java 21</td></tr>
+                <tr><td><strong>1.20.1</strong></td><td class="mono">v2.0.0</td><td class="mono">—</td><td class="mono">v2.0.0</td><td class="mono">Java 17</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="table-note">File untuk <code class="cmd">26.4</code> langsung kompatibel juga untuk <code class="cmd cmd--frost">26.4.1</code> — cukup satu download saja.</p>
+      </div>
+    </section>
+
+    <div class="strip strip--deepslate-ore" aria-hidden="true"></div>
+
+    <!-- 04 Install Steps (Fixed) + Download Hub -->
+    <section class="section band-2" id="install">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">
+            <span class="eyebrow-num">04</span>
+            <span class="eyebrow-sep" aria-hidden="true">&gt;</span>
+            <span>Instalasi &amp; unduhan</span>
+          </p>
+          <h2>Siap dipakai dalam hitungan menit</h2>
+          <p class="lead">Pilih versi Desktop Windows kalau mau tampilan visual lengkap, atau pakai CLI lewat terminal kalau suka yang ringkas.</p>
         </div>
 
         <div class="join-grid" data-reveal>
           <div class="join-col">
             <h3>Desktop App Windows</h3>
             <ol class="join-steps">
-              <li>Unduh <strong>LoadModer-Setup-2.14.0.exe</strong> (installer lengkap) atau versi Portable dari GitHub Releases.</li>
-              <li>Jalankan aplikasi; pemindai otomatis mendeteksi launcher dan instance Minecraft lintas drive.</li>
-              <li>Aktifkan profil daya (Ultra-Light otomatis disarankan untuk iGPU / RAM &le;16 GB) dan pasang Companion Mod 1-klik.</li>
-              <li>Buka Minecraft lalu tekan <code class="cmd">Shift + Tab</code> untuk membuka Overlay atau <code class="cmd cmd--frost">Alt + Q</code> untuk Radial Wheel.</li>
+              <li><div class="step-text">Unduh <strong>LoadModer-Setup-2.14.0.exe</strong> (installer lengkap) atau versi Portable dari panel unduhan di bawah.</div></li>
+              <li><div class="step-text">Buka aplikasi; LoadModer akan memindai launcher dan folder Minecraft kamu secara otomatis lintas drive.</div></li>
+              <li><div class="step-text">Pilih profil daya yang sesuai perangkatmu dan klik tombol pasang Companion Mod kalau ingin pakai overlay.</div></li>
+              <li><div class="step-text">Saat bermain Minecraft, tekan <code class="cmd">Shift + Tab</code> untuk membuka Overlay atau <code class="cmd cmd--frost">Alt + Q</code> untuk roda aksi cepat.</div></li>
             </ol>
           </div>
           <div class="join-col">
             <h3>CLI Terminal</h3>
             <ol class="join-steps">
-              <li>Pastikan Node.js 20.0.0 atau lebih baru sudah terpasang di sistem Anda.</li>
-              <li>Jalankan <code class="cmd">npm install -g loadmoder</code> atau langsung coba dengan <code class="cmd cmd--frost">npx loadmoder</code>.</li>
-              <li>Inisialisasi instance target dengan <code class="cmd">lm init</code> untuk menyimpan konfigurasi lokal secara atomik.</li>
-              <li>Jalankan <code class="cmd">lm home</code> untuk TUI interaktif atau perintah langsung seperti <code class="cmd">lm install sodium</code>.</li>
+              <li><div class="step-text">Pastikan Node.js versi <strong>20.0.0</strong> atau lebih baru sudah terpasang di komputermu.</div></li>
+              <li><div class="step-text">Jalankan <code class="cmd">npm install -g loadmoder</code> di terminal, atau coba langsung dengan <code class="cmd cmd--frost">npx loadmoder</code>.</div></li>
+              <li><div class="step-text">Jalankan <code class="cmd">lm init</code> untuk memilih instance Minecraft aktif dan menyimpan pengaturan secara aman.</div></li>
+              <li><div class="step-text">Buka dashboard TUI lewat <code class="cmd">lm home</code>, atau langsung pasang mod dengan <code class="cmd">lm install sodium</code>.</div></li>
             </ol>
           </div>
         </div>
 
-        <div class="join-after" data-reveal>
-          <div>
-            <h3>Sebelum mulai</h3>
-            <p><strong>Tutup Minecraft sebelum mengubah file mod lewat CLI/Desktop biasa</strong> agar Process Guard tidak memblokir operasi hapus atau pembaruan akibat file lock Windows (<code class="cmd">EBUSY</code>). Untuk modifikasi saat bermain, gunakan In-Game Overlay (3B Hot-Swap / 3A Auto-Relaunch).</p>
-            <p>Seluruh konfigurasi disimpan lokal sebagai JSON atomik di <code class="cmd cmd--frost">~/.loadmoder/</code> tanpa database eksternal atau daemon berat di latar belakang.</p>
+        <div class="dl-hub" data-reveal>
+          <div class="dl-tabs" role="tablist" aria-label="Pilih paket unduhan">
+            <button type="button" class="tab-btn is-active" role="tab" aria-selected="true" data-dl-tab="setup">Windows Setup (.exe)</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-dl-tab="portable">Portable Standalone</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-dl-tab="cli">Node.js CLI (npm)</button>
           </div>
-          <div>
-            <h3>Unduhan rilis v2.14.0</h3>
-            <ul class="channel-list">
-              <li>
-                <a href="https://github.com/2Hafast8/LoadModer/releases/download/v2.14.0/LoadModer-Setup-2.14.0.exe"><code class="cmd">Setup .exe</code></a>
-                <span>Installer NSIS Windows + 10 JAR Companion Mod</span>
-              </li>
-              <li>
-                <a href="https://github.com/2Hafast8/LoadModer/releases/download/v2.14.0/LoadModer-2.14.0-Portable.exe"><code class="cmd">Portable .exe</code></a>
-                <span>Langsung jalan tanpa instalasi (cocok untuk USB)</span>
-              </li>
-              <li>
-                <a href="https://github.com/2Hafast8/LoadModer/releases/tag/mod-v2.0.0" target="_blank" rel="noopener noreferrer"><code class="cmd cmd--frost">mod-v2.0.0</code></a>
-                <span>10 arsip Companion Mod &amp; companion-manifest.json</span>
-              </li>
-              <li>
-                <a href="https://github.com/2Hafast8/LoadModer/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer"><code class="cmd">CHANGELOG.md</code></a>
-                <span>Catatan perubahan lengkap v2.14.0</span>
-              </li>
-            </ul>
+
+          <div class="dl-panel" id="dl-setup">
+            <div class="dl-row">
+              <div>
+                <h4>LoadModer-Setup-2.14.0.exe <span class="pill" style="vertical-align:middle;margin-left:6px">Disarankan</span></h4>
+                <p>Installer NSIS Windows lengkap dengan shortcut desktop, mode System Tray, 10 file Companion Mod bawaan (v2.0.0), dan uninstaller bersih.</p>
+              </div>
+              <a class="btn btn--accent" href="https://github.com/2Hafast8/LoadModer/releases/download/v2.14.0/LoadModer-Setup-2.14.0.exe">Unduh Installer</a>
+            </div>
+            <div class="dl-meta-box">
+              <span>Verifikasi integritas lewat <code class="cmd">SHA256SUMS.txt</code> di halaman GitHub Release.</span>
+              <a href="https://github.com/2Hafast8/LoadModer/releases/tag/mod-v2.0.0" target="_blank" rel="noopener noreferrer" style="color:var(--frost);font-weight:600">Paket terpisah: mod-v2.0.0 &rarr;</a>
+            </div>
+          </div>
+
+          <div class="dl-panel" id="dl-portable" hidden>
+            <div class="dl-row">
+              <div>
+                <h4>LoadModer-2.14.0-Portable.exe <span class="pill pill--frost" style="vertical-align:middle;margin-left:6px">Tanpa Install</span></h4>
+                <p>Satu file mandiri yang langsung jalan tanpa proses instalasi. Cocok disimpan di flashdisk atau folder game portabel.</p>
+              </div>
+              <a class="btn btn--quiet" href="https://github.com/2Hafast8/LoadModer/releases/download/v2.14.0/LoadModer-2.14.0-Portable.exe">Unduh Portable</a>
+            </div>
+          </div>
+
+          <div class="dl-panel" id="dl-cli" hidden>
+            <div class="dl-row">
+              <div>
+                <h4>Paket Global NPM</h4>
+                <p>Pasang sekali di terminal untuk mengelola mod dan modpack dari mana saja, termasuk server atau skrip otomasi.</p>
+              </div>
+              <button type="button" class="btn btn--quiet" data-copy="npm install -g loadmoder">Salin Perintah</button>
+            </div>
+            <div class="dl-meta-box">
+              <span style="color:var(--em-2)">$ npm install -g loadmoder</span>
+              <span>Node.js &ge; 20.0.0</span>
+            </div>
+          </div>
+
+          <div class="changelog-wrap">
+            <button type="button" class="changelog-toggle" id="changelog-toggle" aria-expanded="false" aria-controls="changelog-body">
+              <span>Catatan rilis terbaru (v2.14.0 &amp; Companion Mod v2.0.0)</span>
+              <span id="changelog-arrow">&darr;</span>
+            </button>
+            <div class="changelog-body" id="changelog-body" hidden>
+              <strong>Yang baru di versi 2.14.0:</strong>
+              <ul>
+                <li><strong>Overlay lebih ringan:</strong> dukungan mode Native untuk Borderless/Windowed, auto-hibernate launcher saat bermain, profil daya otomatis, dan tombol Kill Switch.</li>
+                <li><strong>Fitur overlay lengkap:</strong> Mod Menu &amp; config editor, Shader Settings (Iris/Oculus/OptiFine), urutan Resource Pack, Litematica 2D/3D, Musik &amp; lirik, Simple Voice Chat, Waypoints Xaero, Info Server, dan cek lag Spark.</li>
+                <li><strong>Dukungan Flashback &amp; MC 26.4 / 26.4.1:</strong> panel rekam otomatis beralih ke kontrol Flashback saat mod terpasang, serta paket Companion Mod v2.0.0 kini mencakup 10 target Minecraft.</li>
+                <li><strong>Sodium Video Settings &amp; stabilitas:</strong> pintasan pengaturan performa overlay langsung di Sodium, plus 438 tes otomatis lulus.</li>
+              </ul>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
+    <!-- 05 FAQ -->
     <section class="section" id="faq">
       <div class="container">
         <div class="section-head" data-reveal>
           <p class="eyebrow">
-            <span class="eyebrow-num">04</span>
+            <span class="eyebrow-num">05</span>
             <span class="eyebrow-sep" aria-hidden="true">&gt;</span>
             <span>Tanya jawab</span>
           </p>
-          <h2>Pertanyaan umum</h2>
+          <h2>Yang sering ditanyakan</h2>
         </div>
 
         <div class="faq-grid" data-reveal>
           <div class="faq-item" data-open="true">
             <button type="button" class="faq-q" aria-expanded="true">
               <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Apakah LoadModer gratis dan open source?</span>
-              <span class="faq-icon" aria-hidden="true">–</span>
+              <span class="faq-icon" aria-hidden="true">&ndash;</span>
             </button>
-            <div class="faq-a-wrap">
-              <div class="faq-a-inner">
-                <p class="faq-a">Ya. LoadModer dan LoadModer Companion 100% open source di bawah lisensi GNU GPL v3.0 or later (GPL-3.0-or-later) dengan atribusi pencipta asli Hafast2008.</p>
-              </div>
-            </div>
+            <div class="faq-a-wrap"><div class="faq-a-inner">
+              <p class="faq-a">Ya, 100% gratis tanpa iklan dan open source di bawah lisensi GNU GPL v3.0 or later (<code class="cmd">GPL-3.0-or-later</code>) oleh Hafast2008.</p>
+            </div></div>
           </div>
 
           <div class="faq-item" data-open="false">
             <button type="button" class="faq-q" aria-expanded="false">
-              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Apakah berat untuk laptop iGPU dan RAM 8 GB?</span>
+              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Apakah aman dipakai di laptop iGPU / RAM 8 GB?</span>
               <span class="faq-icon" aria-hidden="true">+</span>
             </button>
-            <div class="faq-a-wrap">
-              <div class="faq-a-inner">
-                <p class="faq-a">Profil Ultra-Light otomatis aktif pada perangkat iGPU atau RAM &le;16 GB: menggunakan Native Overlay di Borderless/Windowed, auto-hibernate launcher, lazy tray window, dan fitur mod opsional mati total bila modnya tidak terpasang.</p>
-              </div>
-            </div>
+            <div class="faq-a-wrap"><div class="faq-a-inner">
+              <p class="faq-a">Aman. LoadModer punya profil hemat daya otomatis yang menidurkan jendela launcher saat kamu main dan mematikan fitur overlay yang mod-nya tidak kamu pasang.</p>
+            </div></div>
           </div>
 
           <div class="faq-item" data-open="false">
             <button type="button" class="faq-q" aria-expanded="false">
-              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Apa beda mod 26.4 dan 26.4.1?</span>
+              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Harus pasang mod lain seperti Iris atau Flashback?</span>
               <span class="faq-icon" aria-hidden="true">+</span>
             </button>
-            <div class="faq-a-wrap">
-              <div class="faq-a-inner">
-                <p class="faq-a">Tidak perlu unduh dua file. Hasil audit API menunjukkan 0 perbedaan antara Minecraft 26.4 dan 26.4.1, sehingga JAR Companion Mod v2.0.0 untuk 26.4 langsung kompatibel di keduanya.</p>
-              </div>
-            </div>
+            <div class="faq-a-wrap"><div class="faq-a-inner">
+              <p class="faq-a">Tidak wajib. Semua integrasi bersifat opsional — kalau kamu tidak memasang Litematica, Iris, Voice Chat, atau Flashback, bagian itu otomatis nonaktif tanpa makan FPS.</p>
+            </div></div>
           </div>
 
           <div class="faq-item" data-open="false">
             <button type="button" class="faq-q" aria-expanded="false">
-              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Harus pasang Litematica, Iris, atau Flashback?</span>
+              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Apa perlu unduh file terpisah untuk MC 26.4.1?</span>
               <span class="faq-icon" aria-hidden="true">+</span>
             </button>
-            <div class="faq-a-wrap">
-              <div class="faq-a-inner">
-                <p class="faq-a">Tidak wajib. Companion Mod menganut prinsip zero-hard-dependency. Jika mod kompatibel tidak terpasang, modul dan hook terkait mati otomatis tanpa menguras FPS atau RAM.</p>
-              </div>
-            </div>
+            <div class="faq-a-wrap"><div class="faq-a-inner">
+              <p class="faq-a">Tidak perlu. Satu file Companion Mod v2.0.0 untuk versi <code class="cmd">26.4</code> bisa langsung dipakai di Minecraft 26.4 maupun 26.4.1.</p>
+            </div></div>
           </div>
 
           <div class="faq-item" data-open="false">
             <button type="button" class="faq-q" aria-expanded="false">
-              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Bisa mematikan In-Game Overlay sepenuhnya?</span>
+              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Kalau saya cuma mau kelola mod tanpa overlay?</span>
               <span class="faq-icon" aria-hidden="true">+</span>
             </button>
-            <div class="faq-a-wrap">
-              <div class="faq-a-inner">
-                <p class="faq-a">Bisa. Aktifkan Master Kill Switch dari Desktop Settings, System Tray, atau layar pengaturan LoadModer in-game untuk menutup WebSocket bridge, watcher, dan menghentikan seluruh Mixin hook (~0% overhead).</p>
-              </div>
-            </div>
+            <div class="faq-a-wrap"><div class="faq-a-inner">
+              <p class="faq-a">Bisa banget. Cukup pakai Desktop App atau CLI tanpa memasang Companion Mod, atau aktifkan tombol Kill Switch di Settings/Tray untuk mematikan overlay sepenuhnya.</p>
+            </div></div>
           </div>
 
           <div class="faq-item" data-open="false">
             <button type="button" class="faq-q" aria-expanded="false">
-              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Launcher apa saja yang didukung?</span>
+              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Kenapa mod tidak bisa dihapus saat game masih buka?</span>
               <span class="faq-icon" aria-hidden="true">+</span>
             </button>
-            <div class="faq-a-wrap">
-              <div class="faq-a-inner">
-                <p class="faq-a">Official Minecraft Launcher, Prism Launcher, MultiMC, Modrinth App, CurseForge, TLauncher, Legacy Launcher, dan SKLauncher — termasuk pemetaan folder kustom lintas drive.</p>
-              </div>
-            </div>
+            <div class="faq-a-wrap"><div class="faq-a-inner">
+              <p class="faq-a">Windows mengunci file <code class="cmd">.jar</code> yang sedang dipakai Minecraft. LoadModer menjaga agar file tidak korup, dan mengizinkan perubahan antrean aman lewat In-Game Overlay.</p>
+            </div></div>
           </div>
         </div>
       </div>
@@ -552,17 +662,23 @@
   <footer class="site-footer">
     <div class="container footer-bar">
       <div>
-        <p>&copy; 2026 LoadModer oleh Hafast2008 (Hafiz Noval Rianto) · Lisensi GNU GPL v3.0+</p>
+        <p>&copy; 2026 LoadModer oleh <strong>Hafast2008</strong> (Hafiz Noval Rianto / @2Hafast8) · Lisensi GNU GPL v3.0+</p>
         <p class="footer-credit">Bukan produk resmi Mojang atau Microsoft. Tidak terafiliasi dengan Mojang Studios.</p>
       </div>
       <div class="footer-links">
         <a href="https://github.com/2Hafast8/LoadModer" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/2Hafast8/LoadModer/releases" target="_blank" rel="noopener noreferrer">Releases</a>
         <a href="https://github.com/2Hafast8/LoadModer/releases/tag/mod-v2.0.0" target="_blank" rel="noopener noreferrer">Companion Mod</a>
+        <a href="https://github.com/2Hafast8/LoadModer/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a>
+        <a href="https://github.com/2Hafast8/LoadModer/blob/main/NOTICE" target="_blank" rel="noopener noreferrer">NOTICE</a>
         <a href="https://github.com/2Hafast8/LoadModer/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
       </div>
     </div>
   </footer>
+
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Pratinjau gambar">
+    <img id="lightbox-img" src="" alt="">
+  </div>
 
   <script src="app.js" defer></script>
 </body>

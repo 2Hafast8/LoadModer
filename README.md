@@ -25,9 +25,9 @@ Branch **`gh-pages`** adalah *orphan branch* yang didedikasikan khusus untuk men
 ### Struktur Direktori Branch `gh-pages`
 ```text
 gh-pages/
-├── index.html          # Halaman utama (Hero, Fitur & CLI, Kompatibilitas, Instalasi, FAQ)
-├── styles.css          # Token warna, sudut piksel (clip-path), layout responsif
-├── app.js              # Progress bar scroll, tombol salin, count-up & reveal, FAQ accordion
+├── index.html          # Halaman utama (Hero, Demo Interaktif, Fitur, Launcher, Instalasi, FAQ)
+├── styles.css          # Token warna Obsidian/Emerald/Frost, layout responsif & animasi
+├── app.js              # Simulasi Desktop/CLI/Bisect/DAG, scrollspy, spotlight, lightbox & FAQ
 ├── CNAME               # Konfigurasi custom domain (loadmoder.crft.my.id)
 ├── .nojekyll           # Nonaktifkan pemrosesan Jekyll GitHub Pages
 ├── README.md           # Informasi branch & tutorial kustomisasi ini
@@ -36,7 +36,7 @@ gh-pages/
     ├── site.webmanifest      # Web app manifest
     ├── mc/                   # Tekstur SVG piksel prosedural (deepslate-moss, deepslate-ore, obsidian)
     ├── icons/                # 18 ikon SVG 16x16 (palet Obsidian, Emerald, & Frost Cyan)
-    └── media/                # 4 ilustrasi voxel Nordic twilight (hero-bg, photo-band, card-overlay, card-desktop)
+    └── media/                # Tangkapan layar asli (app-desktop, app-overlay, app-cli) & latar Nordic (hero-bg, photo-band)
 ```
 
 ---
