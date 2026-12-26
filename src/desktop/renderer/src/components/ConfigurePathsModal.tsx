@@ -122,7 +122,6 @@ export const ConfigurePathsModal: React.FC<ConfigurePathsModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian-bg/80 backdrop-blur-sm p-4 animate-fade-in">
       <div className="bg-obsidian-card border border-obsidian-border rounded-lg shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-obsidian-surface/60 shrink-0">
           <div className="flex items-center space-x-2.5">
             <div className="w-8 h-8 rounded bg-emerald-dark/30 border border-emerald-primary/40 flex items-center justify-center text-emerald-primary">
@@ -145,13 +144,11 @@ export const ConfigurePathsModal: React.FC<ConfigurePathsModalProps> = ({
           </button>
         </div>
 
-        {/* Form Body */}
         <form onSubmit={handleSave} className="p-5 overflow-y-auto space-y-4">
           <p className="text-xs text-nordic-muted">
             {t.modalPaths.subtitle}
           </p>
 
-          {/* 1. Mods Folder */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-nordic-text flex items-center justify-between">
               <span>{t.modalPaths.modsLabel}</span>
@@ -177,7 +174,6 @@ export const ConfigurePathsModal: React.FC<ConfigurePathsModalProps> = ({
             </div>
           </div>
 
-          {/* 2. Resource Packs Folder */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-nordic-text flex items-center justify-between">
               <span>{t.modalPaths.resourcepacksLabel}</span>
@@ -202,7 +198,6 @@ export const ConfigurePathsModal: React.FC<ConfigurePathsModalProps> = ({
             </div>
           </div>
 
-          {/* 3. Shader Packs Folder */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-nordic-text flex items-center justify-between">
               <span>{t.modalPaths.shaderpacksLabel}</span>
@@ -227,7 +222,6 @@ export const ConfigurePathsModal: React.FC<ConfigurePathsModalProps> = ({
             </div>
           </div>
 
-          {/* 4. Modpacks / Containers Folder */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-nordic-text flex items-center justify-between">
               <span>{t.modalPaths.modpacksLabel}</span>
@@ -252,7 +246,6 @@ export const ConfigurePathsModal: React.FC<ConfigurePathsModalProps> = ({
             </div>
           </div>
 
-          {/* Alert Messages */}
           {errorMessage && (
             <div className="p-3 rounded bg-red-900/30 border border-red-500/50 flex items-center space-x-2 text-xs text-red-300">
               <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
@@ -267,7 +260,6 @@ export const ConfigurePathsModal: React.FC<ConfigurePathsModalProps> = ({
             </div>
           )}
 
-          {/* Footer Actions */}
           <div className="pt-4 border-t border-obsidian-border flex items-center justify-between gap-3">
             <button
               type="button"

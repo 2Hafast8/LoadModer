@@ -19,6 +19,9 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     if (!isOpen) return;
     const handleKey = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') {
+        try {
+          localStorage.setItem('loadmoder_onboarding_welcomed', 'true');
+        } catch {}
         onClose();
       }
     };
@@ -49,7 +52,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian-bg/85 backdrop-blur-sm p-4 animate-fade-in">
       <div className="bg-obsidian-card border border-emerald-primary/40 rounded-xl shadow-2xl w-full max-w-lg max-h-[88vh] overflow-hidden flex flex-col">
-        {/* Banner Visual */}
         <div className="bg-gradient-to-r from-emerald-950/60 to-obsidian-card p-6 border-b border-obsidian-border text-center relative shrink-0">
           <button
             type="button"
@@ -71,7 +73,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           </p>
         </div>
 
-        {/* Feature Highlights */}
         <div className="p-5 space-y-3.5 overflow-y-auto flex-1 min-h-0">
           <div className="space-y-2 text-xs">
             <div className="flex items-start space-x-3 p-2.5 rounded bg-obsidian-surface border border-obsidian-border">
@@ -109,6 +110,18 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 </span>
               </div>
             </div>
+
+            <div className="flex items-start space-x-3 p-2.5 rounded bg-obsidian-surface border border-obsidian-border">
+              <CheckCircle2 className="w-4 h-4 text-emerald-primary shrink-0 mt-0.5" />
+              <div>
+                <span className="font-semibold text-nordic-text block">
+                  {t.onboarding?.feature4Title || 'In-Game Overlay 5 Hub & Ultra-Light Engine'}
+                </span>
+                <span className="text-[11px] text-nordic-muted">
+                  {t.onboarding?.feature4Desc || 'Kelola shader, mod, Litematica, waypoint, musik, rekaman, & profil daya Ultra-Light langsung di dalam game.'}
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="p-3 rounded bg-emerald-950/20 border border-emerald-500/30 text-center text-xs text-emerald-300">
@@ -116,7 +129,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           </div>
         </div>
 
-        {/* Action Buttons */}
         <div className="p-4 bg-obsidian-surface border-t border-obsidian-border flex items-center justify-between gap-3">
           <button
             onClick={handleSkip}

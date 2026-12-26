@@ -98,7 +98,6 @@ export const DeleteInstanceModal: React.FC<DeleteInstanceModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian-bg/85 backdrop-blur-sm p-4 animate-fade-in">
       <div className="bg-obsidian-card border border-red-500/50 rounded-lg shadow-2xl w-full max-w-xl overflow-hidden flex flex-col max-h-[92vh]">
-        {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-red-950/20 shrink-0">
           <div className="flex items-center space-x-2.5">
             <div className="w-8 h-8 rounded bg-red-900/40 border border-red-500/50 flex items-center justify-center text-red-400">
@@ -122,9 +121,7 @@ export const DeleteInstanceModal: React.FC<DeleteInstanceModalProps> = ({
           </button>
         </div>
 
-        {/* Form Body */}
         <form onSubmit={handleDelete} className="p-5 space-y-4 overflow-y-auto">
-          {/* Target Profile Card */}
           <div className="p-3 rounded bg-obsidian-surface border border-obsidian-border space-y-1.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-nordic-text truncate">
@@ -139,7 +136,6 @@ export const DeleteInstanceModal: React.FC<DeleteInstanceModalProps> = ({
             </p>
           </div>
 
-          {/* Safe Disk Warning */}
           <div className="p-3 rounded bg-amber-500/10 border border-amber-500/30 text-xs text-amber-300 flex items-start space-x-2">
             <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
             <span className="leading-relaxed">
@@ -147,7 +143,6 @@ export const DeleteInstanceModal: React.FC<DeleteInstanceModalProps> = ({
             </span>
           </div>
 
-          {/* 1. VALIDASI LANGKAH PERTAMA (Checkbox Persetujuan Sadar Risiko) */}
           <div className="pt-2 border-t border-obsidian-border/60">
             <div className="text-[11px] font-bold text-nordic-muted uppercase tracking-wider mb-2">
               {t.modalDeleteInstance?.validation1Title}
@@ -173,7 +168,6 @@ export const DeleteInstanceModal: React.FC<DeleteInstanceModalProps> = ({
             </label>
           </div>
 
-          {/* 2. VALIDASI LANGKAH KEDUA (Pengetikan Kode Captcha Acak) */}
           <div className="pt-2 border-t border-obsidian-border/60 space-y-2.5">
             <div className="flex items-center justify-between">
               <div className="text-[11px] font-bold text-red-400 uppercase tracking-wider">
@@ -194,7 +188,6 @@ export const DeleteInstanceModal: React.FC<DeleteInstanceModalProps> = ({
                 'Ketik kode verifikasi acak berikut secara manual:'}
             </p>
 
-            {/* Target Captcha Display Box */}
             <div className="flex items-center justify-between p-3 rounded bg-obsidian-bg border border-red-500/30 select-none">
               <div className="flex items-center space-x-2">
                 <span className="text-[10px] uppercase font-mono text-nordic-muted">
@@ -209,7 +202,6 @@ export const DeleteInstanceModal: React.FC<DeleteInstanceModalProps> = ({
               </span>
             </div>
 
-            {/* Input field with Paste disabled */}
             <div className="space-y-1.5">
               <input
                 type="text"
@@ -231,7 +223,6 @@ export const DeleteInstanceModal: React.FC<DeleteInstanceModalProps> = ({
                 autoFocus
               />
 
-              {/* Progress and Match Feedback */}
               <div className="flex items-center justify-between text-[11px] pt-0.5">
                 <span
                   className={
@@ -263,7 +254,6 @@ export const DeleteInstanceModal: React.FC<DeleteInstanceModalProps> = ({
             </div>
           )}
 
-          {/* Footer Actions */}
           <div className="pt-4 border-t border-obsidian-border flex items-center justify-end space-x-2.5">
             <button
               type="button"

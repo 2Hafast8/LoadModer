@@ -53,7 +53,6 @@ export function detectLauncherFromPath(targetPath: string): DetectedLauncherInfo
   const norm = path.resolve(targetPath);
   const sub = extractBasename(targetPath);
 
-  // 1. Jika di AppData/Roaming (analisis segmen setelah AppData/Roaming)
   const roamingMatch =
     targetPath.match(/[\\/]AppData[\\/]Roaming[\\/](.+)$/i) ??
     norm.match(/[\\/]AppData[\\/]Roaming[\\/](.+)$/i);
@@ -141,7 +140,6 @@ export function detectLauncherFromPath(targetPath: string): DetectedLauncherInfo
     }
   }
 
-  // 2. Jika selain AppData/Roaming (D:, E:, portable, linux/mac):
   const fullLower = targetPath.toLowerCase();
 
   // Prism Launcher
@@ -236,7 +234,6 @@ export function detectLauncherFromPath(targetPath: string): DetectedLauncherInfo
 export async function inspectFolderSignature(targetDir: string): Promise<LauncherType | null> {
   const norm = path.resolve(targetDir);
 
-  // 1. Cek Legacy Launcher (tl.properties atau struktur dual-path versions + home)
   try {
     const sTlProp = await stat(path.join(norm, "tl.properties"));
     if (sTlProp.isFile()) return "Legacy";
@@ -253,7 +250,6 @@ export async function inspectFolderSignature(targetDir: string): Promise<Launche
     }
   } catch {}
 
-  // 2. Cek TLauncher (tlauncher-2.0.properties, TlauncherProfiles.json, logs/tlauncher, exe, atau TLauncherAdditional.json)
   try {
     const s = await stat(path.join(norm, "tlauncher-2.0.properties"));
     if (s.isFile()) return "TLauncher";
@@ -293,7 +289,6 @@ export async function inspectFolderSignature(targetDir: string): Promise<Launche
     }
   } catch {}
 
-  // 3. Cek Prism & MultiMC
   try {
     const s = await stat(path.join(norm, "prismlauncher.cfg"));
     if (s.isFile()) return "Prism";
@@ -313,25 +308,21 @@ export async function inspectFolderSignature(targetDir: string): Promise<Launche
     }
   } catch {}
 
-  // 4. Cek CurseForge (minecraftinstance.json)
   try {
     const s = await stat(path.join(norm, "minecraftinstance.json"));
     if (s.isFile()) return "CurseForge";
   } catch {}
 
-  // 5. Cek Modrinth App (profile.json)
   try {
     const s = await stat(path.join(norm, "profile.json"));
     if (s.isFile()) return "Modrinth";
   } catch {}
 
-  // 6. Cek SKLauncher
   try {
     const s = await stat(path.join(norm, ".sklauncher"));
     if (s.isDirectory()) return "SKLauncher";
   } catch {}
 
-  // 7. Cek Vanilla / Official (launcher_profiles.json / launcher_settings.json)
   try {
     const s = await stat(path.join(norm, "launcher_profiles.json"));
     if (s.isFile()) return "Vanilla";
@@ -348,7 +339,6 @@ export async function detectLauncherFromFolder(targetPath: string): Promise<Dete
   const norm = path.resolve(targetPath);
   const sub = extractBasename(targetPath);
 
-  // 1. Prioritas utama: Cek file signature langsung di direktori
   const sig = await inspectFolderSignature(norm);
   if (sig) {
     if (sig === "Vanilla") {
@@ -421,7 +411,6 @@ export async function detectLauncherFromFolder(targetPath: string): Promise<Dete
     }
   }
 
-  // 2. Fallback ke deteksi berbasis pola path string
   return detectLauncherFromPath(targetPath);
 }
 
@@ -656,7 +645,6 @@ export class InstanceDetector {
       return null;
     }
 
-    // 1. Periksa apakah launcher third-party yang membagikan folder .minecraft (TLauncher atau SKLauncher)
     let isTLauncher = false;
     try {
       await stat(path.join(mcDir, "TLauncher.exe"));

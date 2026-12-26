@@ -40,7 +40,7 @@ flowchart TB
         CLI["CLI / TUI Runtime\n(Node.js / Commander.js / Clack)"]
         ElectronMain["Electron Main Process\n(IPC Handlers, Tray & Companion Installer)"]
         OverlayOSR["Electron OSR Overlay Engine\n(Offscreen RGBA Stream + WebSocket Bridge)"]
-        CompanionMod["LoadModer Companion Mod\n(Fabric / Forge / NeoForge 1.20.1–26.3)"]
+        CompanionMod["LoadModer Companion Mod\n(Fabric / Forge / NeoForge 1.20.1–26.4.1)"]
         ElectronPreload["Electron Preload Bridge\n(contextBridge / IPC Renderer)"]
         DesktopRenderer["Desktop & Overlay Renderer\n(React 19 / Vite / Tailwind / Frosted Glass)"]
     end
@@ -205,6 +205,6 @@ flowchart LR
     DesktopDist --> Builder["electron-builder --win"]
     CliDist --> Builder
 
-    Builder --> NSIS["LoadModer-Setup-2.13.1.exe\n(NSIS Installer + Companion JARs)"]
-    Builder --> Portable["LoadModer-2.13.1-Portable.exe\n(Standalone Portable Executable)"]
+    Builder --> NSIS["LoadModer-Setup-2.14.0.exe\n(NSIS Installer + Companion JARs)"]
+    Builder --> Portable["LoadModer-2.14.0-Portable.exe\n(Standalone Portable Executable)"]
 ```

@@ -134,7 +134,7 @@ export class ModpackUnpacker {
     let completedCount = 0;
     const failedFiles: MrpackFileEntry[] = [];
 
-    // FASE 1: Unduh paralel dengan Smart Resume (skip berkas yang sudah ada di disk)
+    // Parallel download pass, skipping files already verified on disk.
     const phase1Tasks = filesToDownload.map((modFile) =>
       limit(async () => {
         const fullDest = path.resolve(opts.instanceDir, modFile.path);
@@ -164,7 +164,7 @@ export class ModpackUnpacker {
 
     await Promise.all(phase1Tasks);
 
-    // FASE 2: Pemulihan Khusus untuk Berkas yang Gagal (Sequential 1 per 1 tanpa rebutan bandwidth)
+    // Sequential retry pass for failed downloads to avoid bandwidth contention.
     if (failedFiles.length > 0) {
       const stillFailed: string[] = [];
       for (const failedFile of failedFiles) {
@@ -262,7 +262,6 @@ export class ModpackUnpacker {
       throw new Error(`Path traversal terdeteksi pada berkas modpack: ${file.path}`);
     }
 
-    // Cek apakah berkas sudah valid di disk (Smart Resume)
     const alreadyValid = await this.isExistingFileValid(
       finalDest,
       file.hashes.sha512,
@@ -334,7 +333,7 @@ export class ModpackUnpacker {
         }
       }
 
-      // Jika mirror bawaan gagal, cari link segar via Modrinth API hash lookup
+      // Fallback to Modrinth hash lookup when bundled mirror URLs fail.
       if (attempt === 1) {
         try {
           const directVersion =
@@ -360,7 +359,6 @@ export class ModpackUnpacker {
         }
       }
 
-      // Backoff delay sebelum mencoba lagi
       if (attempt < maxRetries) {
         await new Promise((r) => setTimeout(r, attempt * 1500));
       }

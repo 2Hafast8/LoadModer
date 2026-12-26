@@ -19,7 +19,7 @@
 *Branch `dev` • For end-user installation & guides, switch to branch [`main`](https://github.com/2Hafast8/LoadModer/tree/main)*
 
 [![CI](https://github.com/2Hafast8/LoadModer/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/2Hafast8/LoadModer/actions/workflows/ci.yml)
-[![Vitest](https://img.shields.io/badge/tests-361%20passed%20(49%20files)-34d399.svg?logo=vitest)](tests/)
+[![Vitest](https://img.shields.io/badge/tests-438%20passed%20(57%20files)-34d399.svg?logo=vitest)](tests/)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg?logo=node.js)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6.svg?logo=typescript)](tsconfig.json)
 [![License](https://img.shields.io/badge/license-GPLv3%2B-34d399.svg)](LICENSE)
@@ -36,7 +36,7 @@ Repositori LoadModer menggunakan 4 branch terisolasi dengan peran yang jelas:
 | :--- | :--- | :--- | :--- |
 | **`dev`** *(aktif)* | Integrasi fitur, bugfix, pengujian, dan dokumentasi developer | `ci.yml` (Node 20.x & 22.x, Ubuntu & Windows) | `README.md` berisi rincian sistem internal untuk developer |
 | **`main`** | Rilis stabil untuk pengguna akhir | `ci.yml` + `release.yml` (pada tag `v*`) | `README.md` berisi panduan pengguna, showcase & link unduhan |
-| **`mc-mod`** | Sumber Java **LoadModer Companion Mod** (Stonecutter 8 target) | `build-mod.yml` (pada push `mc-mod` & tag `mod-v*`) | Dikelola via `git worktree` terpisah; hasil 8 JAR disalin ke `assets/companion-mods/` |
+| **`mc-mod`** | Sumber Java **LoadModer Companion Mod** (Stonecutter 10 target) | `build-mod.yml` (pada push `mc-mod` & tag `mod-v*`) | Dikelola via `git worktree` terpisah; hasil 10 JAR disalin ke `assets/companion-mods/` |
 | **`gh-pages`** | Orphan branch landing page resmi (`loadmoder.crft.my.id`) | GitHub Pages build & deploy | Terisolasi penuh dari kode sumber aplikasi |
 
 > **Catatan Sinkronisasi `dev` ↔ `main`:** `README.md` pada `dev` (Developer) dan `main` (Pengguna) sengaja berbeda. Saat memindahkan commit kode dari `dev` ke `main`, pertahankan `README.md` masing-masing branch agar panduan pengguna di `main` tidak tertimpa.
@@ -77,11 +77,11 @@ LoadModer/
 │   ├── types/               # Skema Zod & kontrak TypeScript (single source of truth)
 │   ├── ui/                  # Terminal TUI (Nordic Clean theme, WCAG 2.2 AA contrast)
 │   ├── utils/               # Streaming SHA-1/SHA-512 crypto, formatters, process guard
-│   └── constants.ts         # APP_NAME, APP_VERSION (2.13.1), API constants
-├── assets/companion-mods/   # 8 pre-built Companion Mod JARs (dibundel via electron-builder extraResources)
+│   └── constants.ts         # APP_NAME, APP_VERSION (2.14.0), API constants
+├── assets/companion-mods/   # 10 pre-built Companion Mod JARs (dibundel via electron-builder extraResources)
 ├── docs/                    # Dokumentasi teknis 01–09, C4 Architecture, Agent Skills catalog
 ├── scripts/                 # extract-release-notes.js (ekstraksi CHANGELOG.md untuk GitHub Release)
-└── tests/                   # 49 file pengujian Vitest (361 unit & integration tests)
+└── tests/                   # 57 file pengujian Vitest (438 unit & integration tests)
 ```
 
 ---
@@ -113,11 +113,11 @@ Dirancang untuk bekerja di **Exclusive Fullscreen**, **Borderless**, dan **Windo
 - **Auto-Relaunch & Locked File Queue (`relaunchManager.ts`, `ipcHandlers.ts`):** Menumpuk operasi hapus/nonaktif file yang terkunci handle Windows (`pendingLockedOps`), menutup Minecraft secara bersih, menerapkan perubahan disk, lalu meluncurkan ulang proses game dengan validasi argumen JVM yang ketat.
 
 ### C. Companion Mod Multi-Loader (`mc-mod` — Stonecutter `0.10.1`)
-- **8 Target Build Matrix:**
-  - Fabric: `1.20.1`, `1.21.1`, `1.21.4`, `26.3`
+- **10 Target Build Matrix (`v2.0.0`):**
+  - Fabric: `1.20.1`, `1.21.1`, `1.21.4`, `26.3`, `26.4 / 26.4.1`
   - Forge: `1.20.1`
-  - NeoForge: `1.21.1`, `1.21.4`, `26.3`
-- **Toolchain:** Gradle `9.x` + JDK 25 dengan target bytecode per-versi (`Java 17` untuk `1.20.1`, `Java 21` untuk `1.21.x`, `Java 25` untuk `26.3`).
+  - NeoForge: `1.21.1`, `1.21.4`, `26.3`, `26.4 / 26.4.1`
+- **Toolchain:** Gradle `9.x` + JDK 25 dengan target bytecode per-versi (`Java 17` untuk `1.20.1`, `Java 21` untuk `1.21.x`, `Java 25` untuk `26.3 / 26.4 / 26.4.1`).
 - **Komponen Inti Java:** `OverlayBridgeClient`, `OverlayRenderer` (*Direct Sub-Rect GPU Upload* vs *Safe Full Upload*), `GraphicsCompatDetector` (Sodium, Iris, Embeddium, Rubidium, Oculus, OptiFine, VulkanMod), `LoadModerConfigScreen` (4 tab + logo + kredit), `HotSwapAgent` / `HotSwapBytecodeRewriter` / `RuntimeModHotSwapper`, dan `RuntimeRelauncher`.
 
 ### D. Core Package Manager, Subfolder Scanner & Auto-Updater (`src/core/`)
@@ -158,11 +158,11 @@ npm run desktop:dist
 
 ### Build Companion Mod (Worktree `mc-mod`)
 ```bash
-# Jalankan unit test & build seluruh 8 target Stonecutter
+# Jalankan unit test & build seluruh 10 target Stonecutter
 ./gradlew chiseledTest chiseledBuild
 ```
 
-### Catatan Suite Pengujian (`49 files / 361 tests`)
+### Catatan Suite Pengujian (`57 files / 438 tests`)
 - **Tutup Minecraft sebelum `npm test`:** Guard `assertMinecraftNotRunning` (`tests/processGuard.test.ts` dkk.) secara sengaja menolak operasi mutasi saat `java.exe`/`javaw.exe` Minecraft aktif.
 - **Kompatibilitas Node 20.x:** `tests/overlayBridge.test.ts` memakai klien RFC 6455 zero-dependency (`TestWebSocketClient`) sehingga 100% kompatibel dengan Node 20.x maupun Node 22+.
 - **Paritas Dwibahasa (`tests/desktopI18n.test.ts`):** Secara otomatis memvalidasi kesamaan kunci dan placeholder `{...}` antara `translations.en` dan `translations.id` (termasuk `overlay`, `overlayTour`, `helpOverlay`, `tray`, `relaunchQueue`).
@@ -176,7 +176,7 @@ npm run desktop:dist
 | [`electron-builder.json`](electron-builder.json) | Membungkus `dist/`, `dist-desktop/`, `LICENSE`, `NOTICE`, serta `extraResources` (`assets/companion-mods` → `resources/companion-mods`) ke NSIS & Portable `.exe`. |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Matrix CI (`ubuntu-latest` & `windows-latest` × `Node 20.x` & `22.x`): `tsc --noEmit`, `build:all`, `npm test`, CLI smoke test. |
 | [`.github/workflows/release.yml`](.github/workflows/release.yml) | Dipicu tag `v*`: verifikasi penuh, kompilasi `.exe`, pembangkitan `SHA256SUMS.txt`, ekstraksi catatan rilis dari `CHANGELOG.md` via [`scripts/extract-release-notes.js`](scripts/extract-release-notes.js), dan publikasi GitHub Release. |
-| `mc-mod:.github/workflows/build-mod.yml` | Dipicu push `mc-mod` & tag `mod-v*`: `chiseledTest` + `chiseledBuild` 8 target JAR, `companion-manifest.json`, dan `SHA256SUMS.txt`. |
+| `mc-mod:.github/workflows/build-mod.yml` | Dipicu push `mc-mod` & tag `mod-v*`: `chiseledTest` + `chiseledBuild` 10 target JAR, `companion-manifest.json`, dan `SHA256SUMS.txt`. |
 
 ---
 

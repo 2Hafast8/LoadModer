@@ -181,7 +181,6 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
 
   return (
     <div className="space-y-4">
-      {/* Top Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs text-zinc-400">
           {report?.sourceFile ? (
@@ -228,7 +227,6 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
         </div>
       )}
 
-      {/* When NO crash detected */}
       {!hasIssues ? (
         <div className="p-8 bg-obsidian-card border border-obsidian-border rounded-xl flex flex-col items-center justify-center text-center space-y-2">
           <div className="w-12 h-12 rounded-full bg-emerald-950/40 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-2 shadow-lg">
@@ -270,7 +268,6 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
             </div>
           </div>
 
-          {/* Root Cause & Summary */}
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(210px,100%),1fr))] gap-3 text-xs">
             <div className="p-3 bg-obsidian-card border border-obsidian-border rounded-lg space-y-1">
               <span className="text-[10px] font-mono uppercase text-nordic-faint block font-semibold">
@@ -291,7 +288,6 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
             </div>
           </div>
 
-          {/* Explanation */}
           <div className="p-3 bg-red-950/20 border border-red-500/30 rounded-lg text-xs space-y-1">
             <span className="text-[11px] font-bold text-red-300 block">
               {t.logs?.whatHappened || 'Apa yang Terjadi:'}
@@ -301,7 +297,6 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
             </p>
           </div>
 
-          {/* Actionable Steps / Suggested Solution */}
           <div className="p-3.5 bg-emerald-950/20 border border-emerald-500/30 rounded-lg text-xs space-y-2">
             <div className="flex items-center gap-1.5 text-emerald-400 font-bold text-xs">
               <Wrench className="w-4 h-4" />
@@ -311,7 +306,6 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
               {report.solution || t.uiExtras.defaultCrashSolution}
             </p>
 
-            {/* Direct Action Buttons */}
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-emerald-500/20">
               {report.action && report.action.type === 'disable' && report.action.target && (
                 <button
@@ -359,7 +353,6 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
         </div>
       )}
 
-      {/* Raw Log Excerpt Viewer */}
       {rawLog && (
         <div className="bg-obsidian-card border border-obsidian-border rounded-xl overflow-hidden">
           <button

@@ -547,9 +547,7 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
 
   return (
     <div className="flex flex-col h-full bg-obsidian-bg">
-      {/* Top Toolbar */}
       <div className="p-3.5 cq-pad-compact border-b border-obsidian-border bg-obsidian-surface flex flex-wrap items-center justify-between gap-2.5">
-        {/* Asset Type Tabs */}
         <div className="flex items-center max-w-full">
           <div className="flex flex-wrap items-center bg-obsidian-card border border-obsidian-border rounded p-0.5 text-xs gap-0.5">
             <button
@@ -588,7 +586,6 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
           </div>
         </div>
 
-        {/* Search input */}
         <div data-tour="mods-search-input" className="relative flex-1 min-w-[160px]">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-nordic-muted pointer-events-none" />
           <input
@@ -601,7 +598,6 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
           />
         </div>
 
-        {/* Sort & Filter controls */}
         <div data-tour="mods-sort-pagination" className="flex flex-wrap items-center gap-2">
           <CustomSelect
             value={sortBy}
@@ -632,7 +628,6 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
                 <span>{t.mods.includeSubfolders}</span>
               </button>
 
-              {/* Status filter tabs */}
               <div className="flex flex-wrap items-center bg-obsidian-card border border-obsidian-border rounded p-0.5 text-xs gap-0.5 max-w-full">
                 <button
                   onClick={() => setStatusFilter('all')}
@@ -678,7 +673,6 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
                 )}
               </div>
 
-              {/* Modpack Mode Guard: Hide Check Updates if in modpack mode */}
               {isModpackMode ? (
                 <div
                   className="flex items-center space-x-1.5 px-2.5 py-1.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-mono font-medium cursor-help"
@@ -809,7 +803,6 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
         </div>
       )}
 
-      {/* Main Asset Table View */}
       <div data-tour="mods-card-list" className="flex-1 overflow-y-auto p-3.5 cq-pad-compact">
         {loading ? (
           <div className="flex flex-col items-center justify-center h-48 space-y-2 text-nordic-muted">
@@ -1040,7 +1033,6 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
         )}
       </div>
 
-      {/* Pagination Controls */}
       {totalItems > 0 && (
         <div className="px-4 py-2 border-t border-obsidian-border bg-obsidian-surface/60 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center space-x-2 text-nordic-muted font-mono text-[11px]">
@@ -1090,7 +1082,6 @@ export const ModsView: React.FC<ModsViewProps> = ({ onGoToExplore }) => {
         </div>
       )}
 
-      {/* Bottom Summary Bar */}
       <div className="min-h-7 py-1 border-t border-obsidian-border bg-obsidian-surface px-4 flex flex-wrap items-center justify-between gap-2 text-[11px] text-nordic-muted font-mono">
         <div className="flex items-center space-x-3">
           {assetType === 'mods' ? (

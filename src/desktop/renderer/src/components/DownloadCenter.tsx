@@ -499,10 +499,8 @@ export const DownloadCenter: React.FC<DownloadCenterProps> = ({ mode = 'floating
       style={containerStyle}
       className="relative select-none"
     >
-      {/* Tombol pemicu drag */}
       {triggerButton}
 
-      {/* Dropdown panel floating absolute (top-full or bottom-full) */}
       {dropdownPanel}
     </div>
   );

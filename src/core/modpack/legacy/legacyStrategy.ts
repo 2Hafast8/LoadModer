@@ -184,7 +184,6 @@ export async function resolveLegacyContainerForLoader(
 ): Promise<ResolvedContainer | null> {
   const containers = await discoverLegacyContainers(gameDir);
 
-  // 1. Cari wadah yang cocok loader dan game version
   const exactMatch = containers.find(
     (c) =>
       c.loader === targetLoader &&
@@ -198,7 +197,6 @@ export async function resolveLegacyContainerForLoader(
     };
   }
 
-  // 2. Cari wadah yang cocok dengan loader
   const loaderMatch = containers.find((c) => c.loader === targetLoader);
   if (loaderMatch) {
     return {
@@ -208,7 +206,6 @@ export async function resolveLegacyContainerForLoader(
     };
   }
 
-  // 3. Jika belum ada, buat wadah baru di home/<loader>-<version>
   const homeDir = path.join(gameDir, "home");
   const folderName = `${targetLoader.charAt(0).toUpperCase() + targetLoader.slice(1)}-${targetGameVersion ?? "Profile"}`;
   const newContainerDir = path.join(homeDir, folderName);

@@ -235,8 +235,6 @@ async function downloadReleaseAssetOnce(
     const nodeReadable = Readable.fromWeb(response.body as any);
     await pipeline(nodeReadable, progressTransform, writeStream);
 
-    // Multi-Layer Integrity Verifications:
-    // 1. Content-Length header verification
     if (headerLength > 0 && downloadedBytes !== headerLength) {
       await fs.unlink(partPath).catch(() => {});
       throw new Error(
@@ -244,7 +242,6 @@ async function downloadReleaseAssetOnce(
       );
     }
 
-    // 2. Authoritative metadata size verification (from GitHub Release API)
     if (expectedSize && downloadedBytes !== expectedSize) {
       await fs.unlink(partPath).catch(() => {});
       throw new Error(
@@ -252,7 +249,6 @@ async function downloadReleaseAssetOnce(
       );
     }
 
-    // 3. Minimum binary size threshold (reject truncated downloads or HTML error payloads)
     const isExe = fileName.toLowerCase().endsWith(".exe");
     const minBytes = options?.minBytes ?? (isExe ? MIN_EXE_BYTES : 0);
     if (minBytes > 0 && downloadedBytes < minBytes) {
@@ -262,7 +258,6 @@ async function downloadReleaseAssetOnce(
       );
     }
 
-    // 4. Windows PE Executable magic bytes sanity check (MZ = 0x4D, 0x5A)
     if (isExe) {
       const handle = await fs.open(partPath, "r");
       try {
@@ -276,7 +271,7 @@ async function downloadReleaseAssetOnce(
       }
     }
 
-    // 5. Post-Write On-Disk Re-verification (reads physical file on disk to catch disk write or antivirus desync)
+    // Re-read physical file on disk to catch write or antivirus desync.
     const onDisk = await calculateFileHashes(partPath);
     const calculatedSha256 = streamSha256.digest("hex").toLowerCase();
 
@@ -287,7 +282,6 @@ async function downloadReleaseAssetOnce(
       );
     }
 
-    // 6. SHA-256 hash verification
     if (options?.expectedSha256) {
       const cleanExpected = options.expectedSha256.trim().toLowerCase();
       if (onDisk.sha256 !== cleanExpected) {
@@ -298,7 +292,6 @@ async function downloadReleaseAssetOnce(
       }
     }
 
-    // 7. SHA-512 hash verification (supports hex or base64 from latest.yml)
     if (options?.expectedSha512) {
       const cleanExpected = options.expectedSha512.trim();
       const isBase64 = cleanExpected.endsWith("=") || cleanExpected.length === 88;

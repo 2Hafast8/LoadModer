@@ -248,23 +248,19 @@ export async function resolveManualMinecraftPath(
   const parentDir = path.dirname(resolved);
   const parentBase = path.basename(parentDir).toLowerCase();
 
-  // 1. Jika pengguna memilih folder "mods"
   if (baseName === "mods") {
     if (await isMinecraftGameDir(parentDir)) return {ok: true, rootDir: parentDir, adjusted: true};
   }
 
-  // 2. Jika pengguna memilih folder "versions"
   if (baseName === "versions") {
     if (await isMinecraftGameDir(parentDir)) return {ok: true, rootDir: parentDir, adjusted: true};
   }
 
-  // 3. Jika pengguna memilih subfolder wadah di dalam "versions" (misal: versions/mypack atau versions/TLModsPack)
   if (parentBase === "versions") {
     const grandParent = path.dirname(parentDir);
     if (await isMinecraftGameDir(grandParent)) return {ok: true, rootDir: grandParent, adjusted: true};
   }
 
-  // 4. Jika pengguna memilih folder "instances"
   if (baseName === "instances") {
     if (await isMinecraftGameDir(parentDir)) return {ok: true, rootDir: parentDir, adjusted: true};
   }

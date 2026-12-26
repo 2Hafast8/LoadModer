@@ -59,6 +59,11 @@ describe('Desktop i18n bilingual support', () => {
         'overlayTour',
         'relaunchQueue',
         'uiExtras',
+        'overlayHubs',
+        'overlayMedia',
+        'overlayPerf',
+        'overlayRadial',
+        'overlayStream',
       ])
     );
 

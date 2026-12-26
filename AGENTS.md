@@ -48,7 +48,7 @@ Setiap kali pengguna memberikan tugas (permintaan fitur baru, perbaikan bug, ref
 - **Wajib Buat Berkas Walkthrough (`walkthrough-*.md`):** Sebelum menulis baris kode pertama atau mengedit berkas apa pun, agen wajib menyusun dokumen walkthrough/rencana kerja terperinci yang mencakup:
   1. **Tujuan & Ruang Lingkup Pengerjaan:** Analisis akar masalah (untuk bug) atau spesifikasi kebutuhan (untuk fitur).
   2. **Rencana Arsitektur & Daftar Berkas:** Rincian berkas mana saja yang akan dibuat, diubah, atau dihapus beserta alasannya, dengan tetap mematuhi batasan modul (`core/` decoupled dari UI, atomic writes, dsb.).
-  3. **Rencana Pengujian & Verifikasi:** Strategi pengujian unit/integrasi untuk memastikan fungsi baru berjalan dan 361+ pengujian yang ada tidak mengalami regresi.
+  3. **Rencana Pengujian & Verifikasi:** Strategi pengujian unit/integrasi untuk memastikan fungsi baru berjalan dan 438+ pengujian yang ada tidak mengalami regresi.
 - **Standar Bahasa Walkthrough (Ramah Pengguna seperti ke Anak Kecil + Akurat untuk Agen):**
   - Setiap walkthrough **WAJIB** menggunakan struktur dua-lapis pada setiap bagian utama:
     1. **Penjelasan Sederhana untuk Pengguna:** Jelaskan masalah, cara kerja solusi, dan gambaran hasilnya dengan bahasa sehari-hari yang ringan, analogi sederhana (seolah menjelaskan ke junior dev).

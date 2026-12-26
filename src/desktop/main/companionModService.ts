@@ -2,6 +2,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { existsSync, createReadStream, createWriteStream } from 'node:fs';
 import { copyFile, mkdir, readdir, rename, rm } from 'node:fs/promises';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { ZipArchive } from 'archiver';
 import { APP_VERSION, USER_AGENT } from '../../constants.js';
 
@@ -30,13 +32,14 @@ export interface CompanionModArtifact {
 }
 
 function formatLoaderNote(loader: 'fabric' | 'quilt' | 'neoforge' | 'forge', mcVersion: string): string {
+  const versionLabel = mcVersion === '26.4' ? '26.4 / 26.4.1' : mcVersion;
   if (loader === 'fabric' || loader === 'quilt') {
-    return `Fabric / Quilt • MC ${mcVersion}`;
+    return `Fabric / Quilt • MC ${versionLabel}`;
   }
   if (loader === 'neoforge') {
-    return `NeoForge • MC ${mcVersion}`;
+    return `NeoForge • MC ${versionLabel}`;
   }
-  return `Forge • MC ${mcVersion}`;
+  return `Forge • MC ${versionLabel}`;
 }
 
 export function parseCompanionManifestJson(raw: unknown): CompanionModArtifact[] {
@@ -90,6 +93,7 @@ export function parseCompanionManifestJson(raw: unknown): CompanionModArtifact[]
 export interface CompanionModStatus {
   installed: boolean;
   installedFile?: string;
+  updateAvailable?: boolean;
   compatible: boolean;
   instanceName?: string;
   instanceVersion?: string;
@@ -109,7 +113,7 @@ function parseCompanionJarFilename(fileName: string): {
   mcVersion: string;
   loader: 'fabric' | 'neoforge' | 'forge';
 } | null {
-  // Matches: loadmoder-companion-0.1.0+mc26.3.jar or loadmoder-companion-0.1.0-neoforge+mc1.21.4.jar
+  // Matches: loadmoder-companion-2.0.0+mc26.3.jar or loadmoder-companion-2.0.0-neoforge+mc1.21.4.jar
   const match = fileName.match(
     /^loadmoder-companion-([0-9]+\.[0-9]+\.[0-9]+)(?:-(fabric|neoforge|forge))?\+mc([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.jar$/i
   );
@@ -179,11 +183,15 @@ export async function fetchGitHubCompanionArtifacts(): Promise<CompanionModArtif
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3500);
-    const res = await fetch(GITHUB_RELEASES_URL, {
-      headers: { 'User-Agent': USER_AGENT, Accept: 'application/vnd.github+json' },
-      signal: controller.signal,
-    });
-    clearTimeout(timeout);
+    let res: Response;
+    try {
+      res = await fetch(GITHUB_RELEASES_URL, {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'application/vnd.github+json' },
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
     if (!res.ok) return [];
 
     const releases = (await res.json()) as Array<{
@@ -192,18 +200,17 @@ export async function fetchGitHubCompanionArtifacts(): Promise<CompanionModArtif
     const artifacts: CompanionModArtifact[] = [];
     const seen = new Set<string>();
 
-    // Primary: prefer companion-manifest.json published by CI for verified SHA-256 & multi-loader targets
+    // Prefer companion-manifest.json from CI for verified SHA-256 and multi-loader targets
     for (const rel of releases) {
       const manifestAsset = (rel.assets ?? []).find((a) => a.name === 'companion-manifest.json');
       if (!manifestAsset) continue;
+      const mController = new AbortController();
+      const mTimeout = setTimeout(() => mController.abort(), 3000);
       try {
-        const mController = new AbortController();
-        const mTimeout = setTimeout(() => mController.abort(), 3000);
         const mRes = await fetch(manifestAsset.browser_download_url, {
           headers: { 'User-Agent': USER_AGENT },
           signal: mController.signal,
         });
-        clearTimeout(mTimeout);
         if (mRes.ok) {
           const parsedManifest = parseCompanionManifestJson(await mRes.json());
           for (const item of parsedManifest) {
@@ -212,10 +219,13 @@ export async function fetchGitHubCompanionArtifacts(): Promise<CompanionModArtif
             artifacts.push(item);
           }
         }
-      } catch {}
+      } catch {
+      } finally {
+        clearTimeout(mTimeout);
+      }
     }
 
-    // Fallback: scan direct JAR assets if release has no manifest yet
+    // Fallback to direct JAR assets if release has no manifest
     for (const rel of releases) {
       for (const asset of rel.assets ?? []) {
         if (!asset.name.endsWith('.jar') || asset.name.includes('-sources')) continue;
@@ -280,7 +290,9 @@ export function matchCompanionArtifact(
   if (artifacts.length === 0) return null;
   const rawLoader = (loader || 'fabric').toLowerCase();
   const normalizedLoader = rawLoader === 'quilt' ? 'fabric' : rawLoader;
-  const loaderMatches = artifacts.filter((a) => a.loader === normalizedLoader);
+  const loaderMatches = artifacts
+    .filter((a) => a.loader === normalizedLoader)
+    .sort((a, b) => b.mcVersion.localeCompare(a.mcVersion, undefined, { numeric: true }));
   if (loaderMatches.length === 0) {
     return null;
   }
@@ -288,17 +300,51 @@ export function matchCompanionArtifact(
   const cleanVer = (mcVersion || '').trim();
   if (!cleanVer) return loaderMatches[0];
 
-  // 1. Exact version match
   const exact = loaderMatches.find((a) => a.mcVersion === cleanVer);
   if (exact) return exact;
 
-  // 2. Same major.minor family (e.g. 26.x -> 26.3, 1.21.3 -> 1.21.4, 1.20.4 -> 1.20.1)
   const parts = cleanVer.split('.');
   const familyPrefix = parts.length >= 2 ? `${parts[0]}.${parts[1]}` : parts[0];
-  const familyMatch = loaderMatches.find((a) => a.mcVersion.startsWith(familyPrefix));
+  const familyMatch = loaderMatches.find(
+    (a) => a.mcVersion === familyPrefix || a.mcVersion.startsWith(`${familyPrefix}.`)
+  );
   if (familyMatch) return familyMatch;
 
+  // MC 26.x+ year-based versioning fallback (e.g. 26.2 -> latest 26.x)
+  const majorNum = Number.parseInt(parts[0] || '', 10);
+  if (Number.isFinite(majorNum) && majorNum >= 26) {
+    const yearMatch = loaderMatches.find((a) => a.mcVersion.startsWith(`${parts[0]}.`));
+    if (yearMatch) return yearMatch;
+  }
+
   return null;
+}
+
+/**
+ * Best-effort removes older duplicate loadmoder-companion-*.jar files in modsDir,
+ * keeping only the newest version (safe if an older JAR is locked by a running Minecraft JVM).
+ */
+export async function pruneDuplicateCompanionJars(modsDir: string): Promise<string[]> {
+  if (!modsDir || !existsSync(modsDir)) return [];
+  const removed: string[] = [];
+  try {
+    const files = await readdir(modsDir);
+    const matching = files.filter(
+      (f) => /^loadmoder-companion-.*\.jar$/i.test(f) && !f.endsWith('.disabled')
+    );
+    if (matching.length <= 1) return [];
+    matching.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+    for (let i = 1; i < matching.length; i++) {
+      const stale = matching[i];
+      try {
+        await rm(path.join(modsDir, stale), { force: true });
+        removed.push(stale);
+      } catch {
+        // Locked by running Minecraft on Windows — will be flagged via updateAvailable
+      }
+    }
+  } catch {}
+  return removed;
 }
 
 export async function getCompanionModStatus(
@@ -311,20 +357,48 @@ export async function getCompanionModStatus(
   );
 
   let installedFile: string | undefined;
+  let duplicateOldJars = false;
   if (instance?.modsDir && existsSync(instance.modsDir)) {
     try {
+      await pruneDuplicateCompanionJars(instance.modsDir);
       const files = await readdir(instance.modsDir);
-      installedFile = files.find(
+      const matching = files.filter(
         (f) => /^loadmoder-companion-.*\.jar$/i.test(f) && !f.endsWith('.disabled')
       );
+      if (matching.length > 0) {
+        // Prefer highest version filename as primary installedFile; flag remaining locked duplicates
+        matching.sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+        installedFile = matching[0];
+        duplicateOldJars = matching.length > 1;
+      }
     } catch {}
   }
 
   const recommended = matchCompanionArtifact(instance?.gameVersion, instance?.loader, artifacts);
 
+  let updateAvailable = duplicateOldJars;
+  if (!updateAvailable && installedFile && instance?.modsDir && recommended) {
+    try {
+      const installedPath = path.join(instance.modsDir, installedFile);
+      if (recommended.fileName !== installedFile) {
+        updateAvailable = true;
+      } else if (recommended.localPath && existsSync(recommended.localPath)) {
+        const [installedHash, targetHash] = await Promise.all([
+          computeSha256(installedPath),
+          computeSha256(recommended.localPath),
+        ]);
+        updateAvailable = installedHash !== targetHash;
+      } else if (recommended.sha256) {
+        const installedHash = await computeSha256(installedPath);
+        updateAvailable = installedHash.toLowerCase() !== recommended.sha256.toLowerCase();
+      }
+    } catch {}
+  }
+
   return {
     installed: Boolean(installedFile),
     installedFile,
+    updateAvailable,
     compatible: Boolean(recommended),
     instanceName: instance?.name,
     instanceVersion: instance?.gameVersion,
@@ -355,20 +429,11 @@ async function resolveArtifactToLocalFile(
     throw new Error(`Gagal mengunduh ${artifact.fileName} (HTTP ${res.status})`);
   }
 
-  const ws = createWriteStream(partPath);
-  const reader = res.body.getReader();
   try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) ws.write(Buffer.from(value));
-    }
-  } finally {
-    ws.end();
-    await new Promise<void>((resolve, reject) => {
-      ws.on('finish', () => resolve());
-      ws.on('error', reject);
-    });
+    await pipeline(Readable.fromWeb(res.body as any), createWriteStream(partPath));
+  } catch (err) {
+    await rm(partPath, { force: true }).catch(() => {});
+    throw err;
   }
 
   if (artifact.sha256) {
@@ -388,25 +453,31 @@ export async function installCompanionModToInstance(
   artifact: CompanionModArtifact
 ): Promise<{ installedPath: string; fileName: string }> {
   await mkdir(modsDir, { recursive: true });
-  const sourcePath = await resolveArtifactToLocalFile(artifact, path.join(modsDir, '.loadmoder-tmp'));
-
-  // Remove older companion jars cleanly
-  try {
-    const existing = await readdir(modsDir);
-    for (const file of existing) {
-      if (/^loadmoder-companion-.*\.jar(\.disabled)?$/i.test(file) && file !== artifact.fileName) {
-        await rm(path.join(modsDir, file), { force: true }).catch(() => {});
-      }
-    }
-  } catch {}
-
+  const tempDir = path.join(modsDir, '.loadmoder-tmp');
   const partDest = path.join(modsDir, `${artifact.fileName}.part`);
   const finalDest = path.join(modsDir, artifact.fileName);
-  await copyFile(sourcePath, partDest);
-  await rename(partDest, finalDest);
-  await rm(path.join(modsDir, '.loadmoder-tmp'), { recursive: true, force: true }).catch(() => {});
 
-  return { installedPath: finalDest, fileName: artifact.fileName };
+  try {
+    const sourcePath = await resolveArtifactToLocalFile(artifact, tempDir);
+
+    try {
+      const existing = await readdir(modsDir);
+      for (const file of existing) {
+        if (/^loadmoder-companion-.*\.jar(\.disabled)?$/i.test(file) && file !== artifact.fileName) {
+          await rm(path.join(modsDir, file), { force: true }).catch(() => {});
+        }
+      }
+    } catch {}
+
+    await copyFile(sourcePath, partDest);
+    await rename(partDest, finalDest);
+    return { installedPath: finalDest, fileName: artifact.fileName };
+  } catch (err) {
+    await rm(partDest, { force: true }).catch(() => {});
+    throw err;
+  } finally {
+    await rm(tempDir, { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 export async function exportCompanionModZip(
@@ -414,42 +485,45 @@ export async function exportCompanionModZip(
   destZipPath: string
 ): Promise<{ zipPath: string; fileName: string }> {
   const tempDir = path.join(path.dirname(destZipPath), '.loadmoder-zip-tmp');
-  const jarPath = await resolveArtifactToLocalFile(artifact, tempDir);
-  await mkdir(path.dirname(destZipPath), { recursive: true });
+  try {
+    const jarPath = await resolveArtifactToLocalFile(artifact, tempDir);
+    await mkdir(path.dirname(destZipPath), { recursive: true });
 
-  const guideText = [
-    `LoadModer Companion Mod — Paket In-Game Overlay (v${artifact.modVersion})`,
-    `Target: ${artifact.supportedVersionNote}`,
-    `Aplikasi LoadModer Desktop: v${APP_VERSION}`,
-    '',
-    'CARA PEMASANGAN MANUAL:',
-    `1. Ekstrak berkas "${artifact.fileName}" dari dalam arsip .zip ini.`,
-    '2. Salin berkas .jar tersebut ke folder "mods/" pada instance Minecraft Anda.',
-    '   (Contoh: %appdata%\\.minecraft\\mods\\)',
-    '3. Pastikan LoadModer Desktop sedang berjalan (boleh diminimalkan ke System Tray).',
-    '4. Jalankan Minecraft dan tekan Shift + Tab (atau keybind kustom Anda) untuk membuka In-Game Overlay!',
-    '',
-    'PENGATURAN IN-GAME & KOMPATIBILITAS:',
-    '- Mendukung multi-loader: Fabric / Quilt (1.20.1 - 26.3), NeoForge (1.21.1 - 26.3), dan Forge (1.20.1).',
-    '- Kompatibel dengan Sodium, Iris Shaders, Embeddium, Rubidium, Oculus & Mod Menu.',
-    '- Pengaturan in-game tersedia di Sodium Video Settings -> LoadModer, Mod Menu (Fabric), Mods -> Config (NeoForge/Forge), atau Options -> LoadModer...',
-    '',
-  ].join('\r\n');
+    const guideText = [
+      `LoadModer Companion Mod — Paket In-Game Overlay (v${artifact.modVersion})`,
+      `Target: ${artifact.supportedVersionNote}`,
+      `Aplikasi LoadModer Desktop: v${APP_VERSION}`,
+      '',
+      'CARA PEMASANGAN MANUAL:',
+      `1. Ekstrak berkas "${artifact.fileName}" dari dalam arsip .zip ini.`,
+      '2. Salin berkas .jar tersebut ke folder "mods/" pada instance Minecraft Anda.',
+      '   (Contoh: %appdata%\\.minecraft\\mods\\)',
+      '3. Pastikan LoadModer Desktop sedang berjalan (boleh diminimalkan ke System Tray).',
+      '4. Jalankan Minecraft dan tekan Shift + Tab (atau keybind kustom Anda) untuk membuka In-Game Overlay!',
+      '',
+      'PENGATURAN IN-GAME & KOMPATIBILITAS:',
+      '- Mendukung multi-loader: Fabric / Quilt (1.20.1 - 26.4.1), NeoForge (1.21.1 - 26.4.1), dan Forge (1.20.1).',
+      '- Kompatibel dengan Sodium, Iris Shaders, Embeddium, Rubidium, Oculus & Mod Menu.',
+      '- Pengaturan in-game tersedia di Sodium Video Settings -> LoadModer, Mod Menu (Fabric), Mods -> Config (NeoForge/Forge), atau Options -> LoadModer...',
+      '',
+    ].join('\r\n');
 
-  await new Promise<void>((resolve, reject) => {
-    const output = createWriteStream(destZipPath);
-    const archive = new ZipArchive({ zlib: { level: 9 } });
+    await new Promise<void>((resolve, reject) => {
+      const output = createWriteStream(destZipPath);
+      const archive = new ZipArchive({ zlib: { level: 9 } });
 
-    output.on('close', () => resolve());
-    output.on('error', reject);
-    archive.on('error', reject);
+      output.on('close', () => resolve());
+      output.on('error', reject);
+      archive.on('error', reject);
 
-    archive.pipe(output);
-    archive.file(jarPath, { name: artifact.fileName });
-    archive.append(guideText, { name: 'CARA-PASANG-OVERLAY.txt' });
-    void archive.finalize();
-  });
+      archive.pipe(output);
+      archive.file(jarPath, { name: artifact.fileName });
+      archive.append(guideText, { name: 'CARA-PASANG-OVERLAY.txt' });
+      void archive.finalize();
+    });
 
-  await rm(tempDir, { recursive: true, force: true }).catch(() => {});
-  return { zipPath: destZipPath, fileName: path.basename(destZipPath) };
+    return { zipPath: destZipPath, fileName: path.basename(destZipPath) };
+  } finally {
+    await rm(tempDir, { recursive: true, force: true }).catch(() => {});
+  }
 }

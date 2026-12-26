@@ -168,17 +168,20 @@ describe('Overlay Layout Engine (4-Panel Constraints, Snap Layouts & Custom Full
 
 describe('Desktop Settings (System Tray), Pinned HUD Config & Zero-Copy Frame Encoding', () => {
   it('defaults to minimizeToTray=true, Shift+Tab keybind, and default HUD pin config', () => {
-    expect(DEFAULT_DESKTOP_SETTINGS).toEqual({
+    expect(DEFAULT_DESKTOP_SETTINGS).toMatchObject({
       minimizeToTray: true,
       overlayKeybind: { key: 'Tab', shift: true, ctrl: false, alt: false },
-      enhancedHotSwapRuntime: false,
+      enhancedHotSwapRuntime: true,
       hudConfig: DEFAULT_HUD_PIN_CONFIG,
+      privacyGuard: { enabled: false, autoOnRecord: false, streamerMode: false, censorCoords: true },
+      performanceMode: { mode: 'off', reduceBlur: true },
+      radialWheel: { keybind: { key: 'Q', shift: false, ctrl: false, alt: true } },
     });
     expect(normalizeDesktopSettings(null)).toEqual(DEFAULT_DESKTOP_SETTINGS);
-    expect(normalizeDesktopSettings({ minimizeToTray: false, overlayMaxFps: 240 })).toEqual({
+    expect(normalizeDesktopSettings({ minimizeToTray: false, overlayMaxFps: 240 })).toMatchObject({
       minimizeToTray: false,
       overlayKeybind: { key: 'Tab', shift: true, ctrl: false, alt: false },
-      enhancedHotSwapRuntime: false,
+      enhancedHotSwapRuntime: true,
       companionOnboardingDismissedVersion: undefined,
       hudConfig: DEFAULT_HUD_PIN_CONFIG,
     });

@@ -268,6 +268,7 @@ export interface DesktopAPI {
       visible: boolean;
       pauseOnOpen: boolean;
       overlayScale: number;
+      overlayKeybind?: { key: string; shift: boolean; ctrl: boolean; alt: boolean };
       hudConfig?: {
         pinned: boolean;
         position: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
@@ -279,6 +280,29 @@ export interface DesktopAPI {
         showClock: boolean;
         showPing: boolean;
       };
+      privacyGuard?: any;
+      performanceMode?: any;
+      performanceModeActive?: boolean;
+      powerProfile?: 'eco' | 'balanced' | 'high-end' | 'custom';
+      preferNativeOverlay?: boolean;
+      overlayRenderModePreference?: 'auto' | 'native' | 'osr';
+      renderMode?: 'native' | 'osr';
+      osrFpsState?: 'stopped' | 'idle' | 'active';
+      world3dLyricsEnabled?: boolean;
+      compatCapabilities?: Record<string, boolean> | null;
+      radialWheel?: any;
+      radialState?: { open: boolean; execute?: boolean; updatedAt: string };
+      cleanCaptureActive?: boolean;
+      displayState?: {
+        fullscreen: boolean;
+        x?: number;
+        y?: number;
+        width?: number;
+        height?: number;
+        updatedAt: string;
+      };
+      enhancedHotSwapEnabled?: boolean;
+      jbrRuntime?: any;
       pendingLockedOpsCount?: number;
       pendingLockedOps?: Array<{
         id: string;
@@ -338,6 +362,11 @@ export interface DesktopAPI {
         showPing: boolean;
       }>
     ) => Promise<any>;
+    setPrivacyGuard: (config: any) => Promise<any>;
+    setPerformanceMode: (config: any) => Promise<any>;
+    setRadialConfig: (config: any) => Promise<any>;
+    beginCleanCapture: (options?: { enableCleanCapture?: boolean }) => Promise<any>;
+    endCleanCapture: (options?: { restoreFullscreenAfterRecord?: boolean }) => Promise<any>;
     close: () => Promise<{ success: boolean }>;
     relaunchMinecraft: () => Promise<{ success: boolean }>;
     cancelPendingOp: (idOrFileName: string) => Promise<{ success: boolean; status: any }>;
@@ -372,6 +401,171 @@ export interface DesktopAPI {
       reason: string;
     }) => Promise<{ appliedImmediately: boolean; entry: any }>;
     onStatusChanged: (callback: (status: any) => void) => () => void;
+    onTelemetry: (callback: (telemetry: any) => void) => () => void;
+    onRadialState: (callback: (state: { open: boolean; execute?: boolean; updatedAt: string }) => void) => () => void;
+    onRadialAction: (callback: (action: string) => void) => () => void;
+  };
+  media: {
+    getSettings: () => Promise<{ recorder: any; defaultOutputDir: string }>;
+    updateSettings: (recorder: any) => Promise<{ recorder: any; defaultOutputDir: string }>;
+    getCaptureSources: (options?: { forceRefresh?: boolean }) => Promise<{ success: boolean; sources: any[]; error?: string }>;
+    getRecorderState: () => Promise<any>;
+    dispatchRecorderCommand: (command: any) => Promise<{ success: boolean; state: any }>;
+    reportRecorderState: (state: any) => Promise<any>;
+    reportRecorderResult: (result: any) => Promise<{ success: boolean }>;
+    onRecorderCommand: (callback: (command: any) => void) => () => void;
+    onRecorderStateChanged: (callback: (state: any) => void) => () => void;
+    onRecorderResult: (callback: (result: any) => void) => () => void;
+    startStream: (payload: {
+      kind: 'recording' | 'replay' | 'clip';
+      format: 'webm' | 'mp4';
+      outputDir?: string;
+    }) => Promise<{ success: boolean; streamId?: string; fileName?: string; filePath?: string; error?: string }>;
+    appendStreamChunk: (payload: {
+      streamId: string;
+      bytes: Uint8Array;
+    }) => Promise<{ success: boolean; bytesWritten?: number; error?: string }>;
+    finishStream: (streamId: string) => Promise<{ success: boolean; filePath?: string; fileName?: string; sizeBytes?: number; error?: string }>;
+    abortStream: (streamId: string) => Promise<{ success: boolean }>;
+    saveRecording: (payload: {
+      bytes: Uint8Array;
+      kind: 'recording' | 'replay' | 'clip';
+      format: 'webm' | 'mp4';
+      outputDir?: string;
+    }) => Promise<{ success: boolean; filePath?: string; fileName?: string; sizeBytes?: number; error?: string }>;
+    openRecordingsFolder: (customDir?: string) => Promise<{ success: boolean; dir?: string; error?: string }>;
+  };
+  obs: {
+    getSettings: () => Promise<{ settings: any; status: any }>;
+    connect: (cfg?: { host?: string; port?: number; password?: string; autoConnect?: boolean }) => Promise<{ success: boolean; status: any; error?: string }>;
+    disconnect: () => Promise<{ success: boolean; status: any }>;
+    action: (action: 'startRecord' | 'stopRecord' | 'togglePause' | 'saveReplay' | 'refresh') => Promise<{ success: boolean; status: any; error?: string }>;
+    setScene: (sceneName: string) => Promise<{ success: boolean; status: any; error?: string }>;
+    onStatusChanged: (callback: (status: any) => void) => () => void;
+  };
+  screenshots: {
+    list: (options?: { query?: string; dateFilter?: 'all' | 'today' | '7d' | '30d' }) => Promise<{ dir: string; items: any[] }>;
+    readDataUrl: (fileName: string) => Promise<{ success: boolean; dataUrl?: string; error?: string }>;
+    copyToClipboard: (fileName: string) => Promise<{ success: boolean; error?: string }>;
+    delete: (fileName: string) => Promise<{ success: boolean; error?: string }>;
+    openFolder: () => Promise<{ success: boolean; dir?: string; error?: string }>;
+    onAdded: (callback: (item: any) => void) => () => void;
+  };
+  streamChat: {
+    getState: () => Promise<{ settings: any; status: any; messages: any[] }>;
+    updateSettings: (cfg: any) => Promise<{ settings: any }>;
+    connectTwitch: (channel: string) => Promise<{ success: boolean; status: any; error?: string }>;
+    disconnectTwitch: () => Promise<{ success: boolean; status: any }>;
+    connectYouTube: (urlOrId: string) => Promise<{ success: boolean; status: any; error?: string }>;
+    disconnectYouTube: () => Promise<{ success: boolean; status: any }>;
+    stopAll: () => Promise<{ success: boolean; status: any }>;
+    clearMessages: () => Promise<{ success: boolean }>;
+    onMessage: (callback: (msg: any) => void) => () => void;
+    onStatusChanged: (callback: (status: any) => void) => () => void;
+  };
+  gameHub: {
+    listRuntimeMods: () => Promise<{ success: boolean; connected: boolean; modMenuInstalled: boolean; mods: any[]; error?: string }>;
+    getModIcons: () => Promise<{ success: boolean; icons: Record<string, string> }>;
+    openModConfigScreen: (modId: string) => Promise<{ modId: string; success: boolean; error?: string }>;
+    listConfigFiles: (modId?: string) => Promise<{ success: boolean; files: any[]; error?: string }>;
+    readConfigFile: (relPath: string) => Promise<{ success: boolean; relPath?: string; format?: string; content?: string; hasBackup?: boolean; error?: string }>;
+    saveConfigFile: (relPath: string, content: string) => Promise<{ success: boolean; validation?: { valid: boolean; error?: string }; hasBackup?: boolean; error?: string }>;
+    restoreConfigBackup: (relPath: string) => Promise<{ success: boolean; content?: string; error?: string }>;
+    getShaderState: () => Promise<any>;
+    getShaderPackOptions: (packName: string) => Promise<any>;
+    applyShaderSettings: (payload: any) => Promise<{ success: boolean; reloaded?: boolean; error?: string }>;
+    listResourcePacks: () => Promise<{ success: boolean; live: boolean; packs: any[] }>;
+    applyResourcePacks: (selectedIds: string[]) => Promise<{ success: boolean; live?: boolean; error?: string }>;
+    listSchematics: () => Promise<{ success: boolean; files: any[]; litematicaInstalled?: boolean; error?: string }>;
+    loadSchematic: (relPath: string) => Promise<{ success: boolean; schematic?: any; checklist?: Record<string, boolean>; error?: string }>;
+    saveSchematicChecklist: (schematicKey: string, checklist: Record<string, boolean>) => Promise<{ success: boolean; checklist?: Record<string, boolean>; error?: string }>;
+    openSchematicsFolder: () => Promise<{ success: boolean; dir?: string }>;
+    listKeybinds: () => Promise<{ success: boolean; live: boolean; controllingInstalled: boolean; searchablesInstalled: boolean; report?: any }>;
+    rebindKey: (payload: any) => Promise<{ success: boolean; error?: string }>;
+    openControlsScreen: () => Promise<{ success: boolean }>;
+  };
+  socialHub: {
+    getSvcState: () => Promise<{ success: boolean; connected: boolean; state: any; voiceHud: any }>;
+    svcAction: (payload: any) => Promise<{ success: boolean; state?: any; error?: string }>;
+    setVoiceHudConfig: (patch: any) => Promise<{ success: boolean; voiceHud: any }>;
+    onSvcStateChanged: (callback: (state: any) => void) => () => void;
+    getMusicState: (forceRefresh?: boolean) => Promise<{ success: boolean; settings: any; musicHud?: any; tracks: any[] }>;
+    updateMusicSettings: (patch: any) => Promise<{ success: boolean; settings: any }>;
+    setMusicHudConfig: (patch: any) => Promise<{ success: boolean; musicHud: any }>;
+    pushLocalMusicHud: (state: any) => Promise<{ success: boolean }>;
+    getTrackLyrics: (title: string, artist: string, durationSec?: number, forceRefresh?: boolean) => Promise<{ success: boolean; lyrics: any }>;
+    pickMusicFolder: () => Promise<{ success: boolean; canceled?: boolean; settings: any; tracks?: any[] }>;
+    setMusicPlaybackState: (playing: boolean, autoMuteGameMusic?: boolean) => Promise<{ success: boolean }>;
+    setMusicTabOpen: (open: boolean) => Promise<{ success: boolean }>;
+    getSmtcNowPlaying: () => Promise<{ success: boolean; disabled?: boolean; nowPlaying: any }>;
+    onSmtcUpdated: (callback: (snap: any) => void) => () => void;
+    smtcCommand: (action: 'toggle' | 'play' | 'pause' | 'next' | 'previous') => Promise<{ success: boolean; error?: string }>;
+    getSmtcVolume: (appId: string) => Promise<{ success: boolean; found: boolean; volume: number; muted: boolean; processName?: string }>;
+    setSmtcVolume: (appId: string, volume0to1?: number, muted?: boolean) => Promise<{ success: boolean; found: boolean; volume: number; muted: boolean; processName?: string }>;
+  };
+  worldHub: {
+    getServerInfo: () => Promise<{ success: boolean; connected: boolean; info?: any; error?: string }>;
+    getChatHistory: (worldKey?: string) => Promise<{
+      success: boolean;
+      connected: boolean;
+      entries: any[];
+      activeWorldKey?: string;
+      activeWorldLabel?: string;
+      selectedWorldKey?: string;
+      availableWorlds?: Array<{ worldKey: string; worldLabel: string; count: number }>;
+      config: any;
+      error?: string;
+    }>;
+    clearChatHistory: (worldKey?: string) => Promise<{ success: boolean }>;
+    updateChatConfig: (patch: any) => Promise<{ success: boolean; config: any }>;
+    onChatMessage: (callback: (entry: any) => void) => () => void;
+    onWorldContextChanged: (callback: (ctx: any) => void) => () => void;
+    getWaypoints: (options?: { worldKey?: string; subWorldId?: string }) => Promise<{
+      success: boolean;
+      activeScope?: { inWorld: boolean; worldKey: string; worldLabel: string; scopeKind: string; xaeroDirHint: string };
+      selectedWorldKey?: string;
+      selectedSubWorldId?: string;
+      availableScopes?: Array<{ worldKey: string; label: string; kind: string; count: number; xaeroWorldDir?: string }>;
+      waypoints: any[];
+      waypointHud: any;
+      xaeroDetected: boolean;
+      xaeroFileCount: number;
+      xaeroWorldGroups?: any[];
+      matchedXaeroGroup?: any;
+    }>;
+    upsertWaypoint: (entry: any) => Promise<{ success: boolean; waypoints: any[]; saved: any }>;
+    deleteWaypoint: (id: string, worldKey?: string) => Promise<{ success: boolean; waypoints: any[]; waypointHud: any }>;
+    setWaypointHudConfig: (patch: any) => Promise<{ success: boolean; waypointHud: any }>;
+    importXaeroWaypoints: (options?: { worldKey?: string; xaeroWorldDir?: string; xaeroSubWorldFile?: string }) => Promise<{
+      success: boolean;
+      importedCount: number;
+      totalCount: number;
+      waypoints: any[];
+      xaeroDetected: boolean;
+      matchedWorldDir?: string | null;
+      error?: string;
+    }>;
+    exportXaeroWaypoints: (options?: { worldKey?: string; xaeroWorldDir?: string; xaeroSubWorldFile?: string }) => Promise<{
+      success: boolean;
+      exportedCount: number;
+      targetDir?: string;
+      fileName?: string;
+      error?: string;
+    }>;
+    onWaypointsChanged: (callback: (payload: any) => void) => () => void;
+  };
+  perfHub: {
+    runLagScan: () => Promise<{ success: boolean; connected: boolean; scan?: any; error?: string }>;
+    runSparkCommand: (command: string) => Promise<{ success: boolean; error?: string }>;
+  };
+  flashback: {
+    getState: () => Promise<{ success: boolean; connected: boolean; state: any }>;
+    action: (payload: any) => Promise<{ success: boolean; state?: any; error?: string }>;
+    listReplays: () => Promise<{ success: boolean; replaysDir: string; replays: any[] }>;
+    openReplaysFolder: () => Promise<{ success: boolean; dir?: string; error?: string }>;
+    revealReplay: (fileName: string) => Promise<{ success: boolean; error?: string }>;
+    deleteReplay: (fileName: string) => Promise<{ success: boolean; error?: string }>;
+    onStateChanged: (callback: (state: any) => void) => () => void;
   };
   companion: {
     getStatus: () => Promise<{
@@ -409,10 +603,34 @@ export interface DesktopAPI {
   };
   app: {
     getDesktopSettings: () => Promise<{
+      overlayEnabled?: boolean;
       minimizeToTray: boolean;
+      hibernateOnPlay: boolean;
+      preferNativeOverlay: boolean;
+      overlayRenderMode?: 'auto' | 'native' | 'osr';
+      overlayIdleUnloadSec?: 0 | 30 | 60;
+      blurMode?: 'auto' | 'reduced' | 'full';
+      litematicaDefaultMode?: '2d' | '3d' | 'list';
+      world3dLyricsEnabled?: boolean;
+      smtcSyncMode?: 'persistent' | 'on-demand' | 'off';
+      screenshotWatcherEnabled?: boolean;
+      compat?: any;
+      powerProfile: 'eco' | 'balanced' | 'high-end' | 'custom';
+      powerProfileSource: 'auto' | 'manual';
       overlayKeybind: { key: string; shift: boolean; ctrl: boolean; alt: boolean };
       companionOnboardingDismissedVersion?: string;
     }>;
+    getHardwareProfile: () => Promise<{
+      totalRamGb: number;
+      gpuNames: string[];
+      hasDiscreteGpu: boolean;
+      recommendedProfile: 'eco' | 'balanced' | 'high-end';
+      reason: string;
+    } | null>;
+    setPowerProfile: (profile: 'eco' | 'balanced' | 'high-end' | 'custom') => Promise<{ settings: any; status: any }>;
+    updatePowerCompatSettings: (patch: Record<string, unknown>) => Promise<{ settings: any; status: any }>;
+    setHibernateOnPlay: (enabled: boolean) => Promise<any>;
+    setPreferNativeOverlay: (enabled: boolean) => Promise<{ settings: any; status: any }>;
     setMinimizeToTray: (enabled: boolean) => Promise<{
       minimizeToTray: boolean;
       overlayKeybind: { key: string; shift: boolean; ctrl: boolean; alt: boolean };
@@ -421,10 +639,7 @@ export interface DesktopAPI {
     hideTrayMenu: () => Promise<{ success: boolean }>;
     quit: () => Promise<{ success: boolean }>;
     onSettingsChanged: (
-      callback: (settings: {
-        minimizeToTray: boolean;
-        overlayKeybind: { key: string; shift: boolean; ctrl: boolean; alt: boolean };
-      }) => void
+      callback: (settings: any) => void
     ) => () => void;
   };
 }
@@ -582,6 +797,11 @@ const api: DesktopAPI = {
     setScale: (scale: number) => ipcRenderer.invoke('overlay:setScale', scale),
     setKeybind: (keybind) => ipcRenderer.invoke('overlay:setKeybind', keybind),
     setHudConfig: (hudConfig) => ipcRenderer.invoke('overlay:setHudConfig', hudConfig),
+    setPrivacyGuard: (config) => ipcRenderer.invoke('overlay:setPrivacyGuard', config),
+    setPerformanceMode: (config) => ipcRenderer.invoke('overlay:setPerformanceMode', config),
+    setRadialConfig: (config) => ipcRenderer.invoke('overlay:setRadialConfig', config),
+    beginCleanCapture: (options) => ipcRenderer.invoke('overlay:beginCleanCapture', options),
+    endCleanCapture: (options) => ipcRenderer.invoke('overlay:endCleanCapture', options),
     close: () => ipcRenderer.invoke('overlay:close'),
     relaunchMinecraft: () => ipcRenderer.invoke('overlay:relaunchMinecraft'),
     cancelPendingOp: (idOrFileName: string) => ipcRenderer.invoke('overlay:cancelPendingOp', idOrFileName),
@@ -599,6 +819,216 @@ const api: DesktopAPI = {
         ipcRenderer.removeListener('overlay:statusChanged', listener);
       };
     },
+    onTelemetry: (callback: (telemetry: any) => void) => {
+      const listener = (_event: any, data: any) => callback(data);
+      ipcRenderer.on('overlay:telemetry', listener);
+      return () => {
+        ipcRenderer.removeListener('overlay:telemetry', listener);
+      };
+    },
+    onRadialState: (callback: (state: { open: boolean; execute?: boolean; updatedAt: string }) => void) => {
+      const listener = (_event: any, data: any) => callback(data);
+      ipcRenderer.on('overlay:radialState', listener);
+      return () => {
+        ipcRenderer.removeListener('overlay:radialState', listener);
+      };
+    },
+    onRadialAction: (callback: (action: string) => void) => {
+      const listener = (_event: any, action: string) => callback(action);
+      ipcRenderer.on('overlay:radialAction', listener);
+      return () => {
+        ipcRenderer.removeListener('overlay:radialAction', listener);
+      };
+    },
+  },
+  media: {
+    getSettings: () => ipcRenderer.invoke('media:getSettings'),
+    updateSettings: (recorder) => ipcRenderer.invoke('media:updateSettings', recorder),
+    getCaptureSources: (options) => ipcRenderer.invoke('media:getCaptureSources', options),
+    getRecorderState: () => ipcRenderer.invoke('media:getRecorderState'),
+    dispatchRecorderCommand: (command) => ipcRenderer.invoke('media:dispatchRecorderCommand', command),
+    reportRecorderState: (state) => ipcRenderer.invoke('media:reportRecorderState', state),
+    reportRecorderResult: (result) => ipcRenderer.invoke('media:reportRecorderResult', result),
+    onRecorderCommand: (callback: (command: any) => void) => {
+      const listener = (_event: any, data: any) => callback(data);
+      ipcRenderer.on('media:recorderCommand', listener);
+      return () => {
+        ipcRenderer.removeListener('media:recorderCommand', listener);
+      };
+    },
+    onRecorderStateChanged: (callback: (state: any) => void) => {
+      const listener = (_event: any, data: any) => callback(data);
+      ipcRenderer.on('media:recorderStateChanged', listener);
+      return () => {
+        ipcRenderer.removeListener('media:recorderStateChanged', listener);
+      };
+    },
+    onRecorderResult: (callback: (result: any) => void) => {
+      const listener = (_event: any, data: any) => callback(data);
+      ipcRenderer.on('media:recorderResult', listener);
+      return () => {
+        ipcRenderer.removeListener('media:recorderResult', listener);
+      };
+    },
+    startStream: (payload) => ipcRenderer.invoke('media:startStream', payload),
+    appendStreamChunk: (payload) => ipcRenderer.invoke('media:appendStreamChunk', payload),
+    finishStream: (streamId) => ipcRenderer.invoke('media:finishStream', streamId),
+    abortStream: (streamId) => ipcRenderer.invoke('media:abortStream', streamId),
+    saveRecording: (payload) => ipcRenderer.invoke('media:saveRecording', payload),
+    openRecordingsFolder: (customDir?: string) => ipcRenderer.invoke('media:openRecordingsFolder', customDir),
+  },
+  obs: {
+    getSettings: () => ipcRenderer.invoke('obs:getSettings'),
+    connect: (cfg) => ipcRenderer.invoke('obs:connect', cfg),
+    disconnect: () => ipcRenderer.invoke('obs:disconnect'),
+    action: (action) => ipcRenderer.invoke('obs:action', action),
+    setScene: (sceneName: string) => ipcRenderer.invoke('obs:setScene', sceneName),
+    onStatusChanged: (callback: (status: any) => void) => {
+      const listener = (_event: any, data: any) => callback(data);
+      ipcRenderer.on('obs:statusChanged', listener);
+      return () => {
+        ipcRenderer.removeListener('obs:statusChanged', listener);
+      };
+    },
+  },
+  screenshots: {
+    list: (options) => ipcRenderer.invoke('screenshots:list', options),
+    readDataUrl: (fileName: string) => ipcRenderer.invoke('screenshots:readDataUrl', fileName),
+    copyToClipboard: (fileName: string) => ipcRenderer.invoke('screenshots:copyToClipboard', fileName),
+    delete: (fileName: string) => ipcRenderer.invoke('screenshots:delete', fileName),
+    openFolder: () => ipcRenderer.invoke('screenshots:openFolder'),
+    onAdded: (callback: (item: any) => void) => {
+      const listener = (_event: any, data: any) => callback(data);
+      ipcRenderer.on('media:screenshotAdded', listener);
+      return () => {
+        ipcRenderer.removeListener('media:screenshotAdded', listener);
+      };
+    },
+  },
+  streamChat: {
+    getState: () => ipcRenderer.invoke('streamChat:getState'),
+    updateSettings: (cfg) => ipcRenderer.invoke('streamChat:updateSettings', cfg),
+    connectTwitch: (channel: string) => ipcRenderer.invoke('streamChat:connectTwitch', channel),
+    disconnectTwitch: () => ipcRenderer.invoke('streamChat:disconnectTwitch'),
+    connectYouTube: (urlOrId: string) => ipcRenderer.invoke('streamChat:connectYouTube', urlOrId),
+    disconnectYouTube: () => ipcRenderer.invoke('streamChat:disconnectYouTube'),
+    stopAll: () => ipcRenderer.invoke('streamChat:stopAll'),
+    clearMessages: () => ipcRenderer.invoke('streamChat:clearMessages'),
+    onMessage: (callback: (msg: any) => void) => {
+      const listener = (_event: any, data: any) => callback(data);
+      ipcRenderer.on('streamChat:message', listener);
+      return () => {
+        ipcRenderer.removeListener('streamChat:message', listener);
+      };
+    },
+    onStatusChanged: (callback: (status: any) => void) => {
+      const listener = (_event: any, data: any) => callback(data);
+      ipcRenderer.on('streamChat:statusChanged', listener);
+      return () => {
+        ipcRenderer.removeListener('streamChat:statusChanged', listener);
+      };
+    },
+  },
+  gameHub: {
+    listRuntimeMods: () => ipcRenderer.invoke('gameHub:listRuntimeMods'),
+    getModIcons: () => ipcRenderer.invoke('gameHub:getModIcons'),
+    openModConfigScreen: (modId: string) => ipcRenderer.invoke('gameHub:openModConfigScreen', modId),
+    listConfigFiles: (modId?: string) => ipcRenderer.invoke('gameHub:listConfigFiles', modId),
+    readConfigFile: (relPath: string) => ipcRenderer.invoke('gameHub:readConfigFile', relPath),
+    saveConfigFile: (relPath: string, content: string) =>
+      ipcRenderer.invoke('gameHub:saveConfigFile', relPath, content),
+    restoreConfigBackup: (relPath: string) => ipcRenderer.invoke('gameHub:restoreConfigBackup', relPath),
+    getShaderState: () => ipcRenderer.invoke('gameHub:getShaderState'),
+    getShaderPackOptions: (packName: string) => ipcRenderer.invoke('gameHub:getShaderPackOptions', packName),
+    applyShaderSettings: (payload: any) => ipcRenderer.invoke('gameHub:applyShaderSettings', payload),
+    listResourcePacks: () => ipcRenderer.invoke('gameHub:listResourcePacks'),
+    applyResourcePacks: (selectedIds: string[]) => ipcRenderer.invoke('gameHub:applyResourcePacks', selectedIds),
+    listSchematics: () => ipcRenderer.invoke('gameHub:listSchematics'),
+    loadSchematic: (relPath: string) => ipcRenderer.invoke('gameHub:loadSchematic', relPath),
+    saveSchematicChecklist: (schematicKey: string, checklist: Record<string, boolean>) =>
+      ipcRenderer.invoke('gameHub:saveSchematicChecklist', schematicKey, checklist),
+    openSchematicsFolder: () => ipcRenderer.invoke('gameHub:openSchematicsFolder'),
+    listKeybinds: () => ipcRenderer.invoke('gameHub:listKeybinds'),
+    rebindKey: (payload: any) => ipcRenderer.invoke('gameHub:rebindKey', payload),
+    openControlsScreen: () => ipcRenderer.invoke('gameHub:openControlsScreen'),
+  },
+  socialHub: {
+    getSvcState: () => ipcRenderer.invoke('socialHub:getSvcState'),
+    svcAction: (payload: any) => ipcRenderer.invoke('socialHub:svcAction', payload),
+    setVoiceHudConfig: (patch: any) => ipcRenderer.invoke('socialHub:setVoiceHudConfig', patch),
+    onSvcStateChanged: (callback: (state: any) => void) => {
+      const listener = (_event: any, state: any) => callback(state);
+      ipcRenderer.on('socialHub:svcStateChanged', listener);
+      return () => ipcRenderer.removeListener('socialHub:svcStateChanged', listener);
+    },
+    getMusicState: (forceRefresh?: boolean) => ipcRenderer.invoke('socialHub:getMusicState', forceRefresh),
+    updateMusicSettings: (patch: any) => ipcRenderer.invoke('socialHub:updateMusicSettings', patch),
+    setMusicHudConfig: (patch: any) => ipcRenderer.invoke('socialHub:setMusicHudConfig', patch),
+    pushLocalMusicHud: (state: any) => ipcRenderer.invoke('socialHub:pushLocalMusicHud', state),
+    getTrackLyrics: (title: string, artist: string, durationSec?: number, forceRefresh?: boolean) =>
+      ipcRenderer.invoke('socialHub:getTrackLyrics', title, artist, durationSec, forceRefresh),
+    pickMusicFolder: () => ipcRenderer.invoke('socialHub:pickMusicFolder'),
+    setMusicPlaybackState: (playing: boolean, autoMuteGameMusic?: boolean) =>
+      ipcRenderer.invoke('socialHub:setMusicPlaybackState', playing, autoMuteGameMusic),
+    setMusicTabOpen: (open: boolean) => ipcRenderer.invoke('socialHub:setMusicTabOpen', open),
+    getSmtcNowPlaying: () => ipcRenderer.invoke('socialHub:getSmtcNowPlaying'),
+    onSmtcUpdated: (callback: (snap: any) => void) => {
+      const listener = (_event: any, snap: any) => callback(snap);
+      ipcRenderer.on('socialHub:smtcUpdated', listener);
+      return () => ipcRenderer.removeListener('socialHub:smtcUpdated', listener);
+    },
+    smtcCommand: (action: 'toggle' | 'play' | 'pause' | 'next' | 'previous') =>
+      ipcRenderer.invoke('socialHub:smtcCommand', action),
+    getSmtcVolume: (appId: string) => ipcRenderer.invoke('socialHub:getSmtcVolume', appId),
+    setSmtcVolume: (appId: string, volume0to1?: number, muted?: boolean) =>
+      ipcRenderer.invoke('socialHub:setSmtcVolume', appId, volume0to1, muted),
+  },
+  worldHub: {
+    getServerInfo: () => ipcRenderer.invoke('worldHub:getServerInfo'),
+    getChatHistory: (worldKey?: string) => ipcRenderer.invoke('worldHub:getChatHistory', worldKey),
+    clearChatHistory: (worldKey?: string) => ipcRenderer.invoke('worldHub:clearChatHistory', worldKey),
+    updateChatConfig: (patch: any) => ipcRenderer.invoke('worldHub:updateChatConfig', patch),
+    onChatMessage: (callback: (entry: any) => void) => {
+      const listener = (_event: any, entry: any) => callback(entry);
+      ipcRenderer.on('worldHub:chatMessage', listener);
+      return () => ipcRenderer.removeListener('worldHub:chatMessage', listener);
+    },
+    onWorldContextChanged: (callback: (ctx: any) => void) => {
+      const listener = (_event: any, ctx: any) => callback(ctx);
+      ipcRenderer.on('worldHub:worldContextChanged', listener);
+      return () => ipcRenderer.removeListener('worldHub:worldContextChanged', listener);
+    },
+    getWaypoints: (options?: { worldKey?: string; subWorldId?: string }) =>
+      ipcRenderer.invoke('worldHub:getWaypoints', options),
+    upsertWaypoint: (entry: any) => ipcRenderer.invoke('worldHub:upsertWaypoint', entry),
+    deleteWaypoint: (id: string, worldKey?: string) => ipcRenderer.invoke('worldHub:deleteWaypoint', id, worldKey),
+    setWaypointHudConfig: (patch: any) => ipcRenderer.invoke('worldHub:setWaypointHudConfig', patch),
+    importXaeroWaypoints: (options?: { worldKey?: string; xaeroWorldDir?: string; xaeroSubWorldFile?: string }) =>
+      ipcRenderer.invoke('worldHub:importXaeroWaypoints', options),
+    exportXaeroWaypoints: (options?: { worldKey?: string; xaeroWorldDir?: string; xaeroSubWorldFile?: string }) =>
+      ipcRenderer.invoke('worldHub:exportXaeroWaypoints', options),
+    onWaypointsChanged: (callback: (payload: any) => void) => {
+      const listener = (_event: any, payload: any) => callback(payload);
+      ipcRenderer.on('worldHub:waypointsChanged', listener);
+      return () => ipcRenderer.removeListener('worldHub:waypointsChanged', listener);
+    },
+  },
+  perfHub: {
+    runLagScan: () => ipcRenderer.invoke('perfHub:runLagScan'),
+    runSparkCommand: (command: string) => ipcRenderer.invoke('perfHub:runSparkCommand', command),
+  },
+  flashback: {
+    getState: () => ipcRenderer.invoke('flashback:getState'),
+    action: (payload: any) => ipcRenderer.invoke('flashback:action', payload),
+    listReplays: () => ipcRenderer.invoke('flashback:listReplays'),
+    openReplaysFolder: () => ipcRenderer.invoke('flashback:openReplaysFolder'),
+    revealReplay: (fileName: string) => ipcRenderer.invoke('flashback:revealReplay', fileName),
+    deleteReplay: (fileName: string) => ipcRenderer.invoke('flashback:deleteReplay', fileName),
+    onStateChanged: (callback: (state: any) => void) => {
+      const listener = (_event: any, state: any) => callback(state);
+      ipcRenderer.on('flashback:stateChanged', listener);
+      return () => ipcRenderer.removeListener('flashback:stateChanged', listener);
+    },
   },
   companion: {
     getStatus: () => ipcRenderer.invoke('companion:getStatus'),
@@ -608,6 +1038,11 @@ const api: DesktopAPI = {
   },
   app: {
     getDesktopSettings: () => ipcRenderer.invoke('app:getDesktopSettings'),
+    getHardwareProfile: () => ipcRenderer.invoke('app:getHardwareProfile'),
+    setPowerProfile: (profile) => ipcRenderer.invoke('app:setPowerProfile', profile),
+    updatePowerCompatSettings: (patch) => ipcRenderer.invoke('app:updatePowerCompatSettings', patch),
+    setHibernateOnPlay: (enabled: boolean) => ipcRenderer.invoke('app:setHibernateOnPlay', enabled),
+    setPreferNativeOverlay: (enabled: boolean) => ipcRenderer.invoke('app:setPreferNativeOverlay', enabled),
     setMinimizeToTray: (enabled: boolean) => ipcRenderer.invoke('app:setMinimizeToTray', enabled),
     showMainWindow: () => ipcRenderer.invoke('app:showMainWindow'),
     hideTrayMenu: () => ipcRenderer.invoke('app:hideTrayMenu'),

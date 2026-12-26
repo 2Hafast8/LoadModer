@@ -90,7 +90,6 @@ export function isTrueUpdate(
   const nextFile = nextVer.files.find((f: any) => f.primary) ?? nextVer.files[0];
   if (!nextFile) return false;
 
-  // 1. Identical hash or identical version ID is not an update
   if (nextFile.hashes?.sha1 === currentFile.sha1) {
     return false;
   }
@@ -98,7 +97,6 @@ export function isTrueUpdate(
     return false;
   }
 
-  // 2. Publication date validation:
   // If nextVer was published on or before currentVer, it cannot be a newer release.
   if (currentVer?.date_published && nextVer.date_published) {
     const currentDate = new Date(currentVer.date_published).getTime();
@@ -108,7 +106,6 @@ export function isTrueUpdate(
     }
   }
 
-  // 3. SemVer comparison:
   const currentVersionStr = currentVer?.version_number || currentFile.filename;
   const nextVersionStr = nextVer.version_number;
 
@@ -117,8 +114,7 @@ export function isTrueUpdate(
     return false;
   }
 
-  // 4. Stability guard:
-  // If current installed version is a stable full release, don't propose alpha downgrade
+  // Don't propose alpha downgrade when current installed version is a stable release.
   if (currentVer?.version_type === 'release' && nextVer.version_type === 'alpha') {
     return false;
   }

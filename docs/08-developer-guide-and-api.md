@@ -72,10 +72,10 @@ LoadModer/
 │   │   └── theme.ts           # Palet Nordic Clean, ASCII banner, kontras
 │   ├── types/                 # Skema Zod & tipe data TypeScript
 │   ├── utils/                 # Utilitas filesystem, streaming hash, & format
-│   ├── constants.ts           # Metadata aplikasi, versi (2.13.1), dan konstanta
+│   ├── constants.ts           # Metadata aplikasi, versi (2.14.0), dan konstanta
 │   └── index.ts               # Titik masuk utama CLI (Entry Point)
-├── assets/companion-mods/     # 8 Pre-built LoadModer Companion JAR (Fabric/Forge/NeoForge)
-├── tests/                     # 49 berkas pengujian Vitest (361 tests)
+├── assets/companion-mods/     # 10 Pre-built LoadModer Companion JAR (Fabric/Forge/NeoForge 1.20.1–26.4.1)
+├── tests/                     # 57 berkas pengujian Vitest (438 tests)
 ├── electron-builder.json      # Konfigurasi packaging Windows .exe (NSIS & Portable)
 ├── tsup.config.ts             # Bundler esbuild untuk CLI
 ├── tsup.desktop.config.ts     # Bundler esbuild untuk Desktop main & preload
@@ -118,7 +118,7 @@ npx tsx src/index.ts search "sodium" -v 1.21.1 -l fabric
 # 1. Validasi tipe TypeScript
 npx tsc --noEmit
 
-# 2. Menjalankan seluruh 361 unit & integration tests (pastikan Minecraft tertutup)
+# 2. Menjalankan seluruh 438 unit & integration tests (pastikan Minecraft tertutup)
 npm test
 
 # 3. Menjalankan pengujian dalam mode interaktif
@@ -153,8 +153,8 @@ npm run desktop:dist
 ```
 
 Output kompilasi:
-* **`LoadModer-Setup-2.13.1.exe`**: NSIS installer wizard dengan desktop shortcut, System Tray, bundled Companion Mod JARs, dan uninstaller bersih.
-* **`LoadModer-2.13.1-Portable.exe`**: Executable mandiri yang dapat langsung dijalankan dari USB flashdisk atau folder mana pun.
+* **`LoadModer-Setup-2.14.0.exe`**: NSIS installer wizard dengan desktop shortcut, System Tray, bundled Companion Mod JARs, dan uninstaller bersih.
+* **`LoadModer-2.14.0-Portable.exe`**: Executable mandiri yang dapat langsung dijalankan dari USB flashdisk atau folder mana pun.
 
 Distribusi ini juga terintegrasi dengan **GitHub Actions CI/CD** (`.github/workflows/release.yml`), yang secara otomatis mengompilasi dan mengunggah aset binary ke halaman GitHub Releases ketika tag rilis `v*` dipush.
 

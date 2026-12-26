@@ -16,6 +16,8 @@ import { normalizeDesktopSettings } from '../src/desktop/main/desktopSettings.js
 
 describe('True Hot-Swap Engine: JBR Runtime Selection, Checksums & Relaunch Override', () => {
   it('selects JBR 25 for MC 26.x and JBR 21 for MC 1.20.1–1.21.x', () => {
+    expect(resolveJbrMajorForMcVersion('26.4.1')).toBe(25);
+    expect(resolveJbrMajorForMcVersion('26.4')).toBe(25);
     expect(resolveJbrMajorForMcVersion('26.3')).toBe(25);
     expect(resolveJbrMajorForMcVersion('26.1.2')).toBe(25);
     expect(resolveJbrMajorForMcVersion('1.21.4')).toBe(21);
@@ -136,7 +138,8 @@ describe('True Hot-Swap Engine: JBR Runtime Selection, Checksums & Relaunch Over
   });
 
   it('persists enhancedHotSwapRuntime setting cleanly and reports uninstalled JBR status safely', () => {
-    expect(normalizeDesktopSettings(null).enhancedHotSwapRuntime).toBe(false);
+    expect(normalizeDesktopSettings(null).enhancedHotSwapRuntime).toBe(true);
+    expect(normalizeDesktopSettings({ enhancedHotSwapRuntime: false }).enhancedHotSwapRuntime).toBe(false);
     expect(normalizeDesktopSettings({ enhancedHotSwapRuntime: true }).enhancedHotSwapRuntime).toBe(true);
 
     const status = getJbrRuntimeStatus('26.3', 'C:\\non-existent-loadmoder-test-jbr-dir');

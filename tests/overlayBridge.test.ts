@@ -657,5 +657,52 @@ describe('OverlayBridgeServer', () => {
     expect(server.requestMinecraftRelaunch()).toBe(true);
     const relaunchMsg = JSON.parse(String(await relaunchPromise));
     expect(relaunchMsg).toEqual({ type: 'minecraft:relaunch' });
+
+    const radialCfgPromise = waitForMessage(ws);
+    server.setRadialKeybind(
+      { key: 'R', shift: false, ctrl: false, alt: true },
+      ['save-replay', 'record-toggle', 'screenshot', 'privacy-toggle', 'mute-svc', 'perf-toggle', 'reload-shaders', 'open-apps']
+    );
+    const radialCfgMsg = JSON.parse(String(await radialCfgPromise));
+    expect(radialCfgMsg.type).toBe('overlay:radial-config');
+    expect(radialCfgMsg.keybind.key).toBe('R');
+    expect(radialCfgMsg.slots[0]).toBe('save-replay');
+
+    const radialActionPromise = new Promise<string>((resolve) => {
+      server.once('radial-action', resolve);
+    });
+    ws.send(JSON.stringify({ type: 'overlay:radial-action', action: 'save-replay' }));
+    expect(await radialActionPromise).toBe('save-replay');
+
+    const configSyncPromise = new Promise<any>((resolve) => {
+      server.once('config-synced-from-client', resolve);
+    });
+    ws.send(
+      JSON.stringify({
+        type: 'overlay:config-sync',
+        pauseOnOpen: false,
+        keybind: { key: 'RightShift', shift: false, ctrl: false, alt: false },
+        radialKeybind: { key: 'Grave', shift: false, ctrl: false, alt: false },
+        privacyGuard: {
+          enabled: true,
+          censorCoords: false,
+          censorServerIp: true,
+          censorWorldName: false,
+          censorChatAndPlayers: false,
+        },
+      })
+    );
+    const syncedCfg = await configSyncPromise;
+    expect(syncedCfg.keybind.key).toBe('RightShift');
+    expect(syncedCfg.radialKeybind.key).toBe('Grave');
+    expect(syncedCfg.privacyGuard).toMatchObject({
+      enabled: true,
+      autoOnRecord: false,
+      streamerMode: false,
+      censorCoords: false,
+      censorServerIp: true,
+      censorWorldName: false,
+      censorChatAndPlayers: false,
+    });
   });
 });

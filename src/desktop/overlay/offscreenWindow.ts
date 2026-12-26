@@ -16,12 +16,30 @@ export interface OffscreenOverlayOptions {
   bridge: OverlayBridgeServer;
 }
 
-const ACTIVE_OVERLAY_FPS = 60;
+export const ACTIVE_OVERLAY_FPS = 60;
+export const IDLE_OVERLAY_FPS = 8;
+export const IDLE_DROP_DELAY_MS = 1500;
 const FRAME_SCRATCH_RING_SIZE = 3;
+
+export type OsrFpsState = "stopped" | "idle" | "active";
+
+/**
+ * Builds a valid 2x2 fully transparent LMOV RGBA frame so the Companion Mod clears
+ * its OpenGL overlay texture immediately when entering Clean Capture (defense in depth
+ * even for older Companion Mod JARs that don't handle `overlay:clean-capture`).
+ */
+export function buildTransparentClearFrame(): Buffer {
+  const width = 2;
+  const height = 2;
+  const bgra = Buffer.alloc(width * height * 4, 0);
+  const out = Buffer.allocUnsafe(OVERLAY_FRAME_HEADER_BYTES + bgra.length);
+  const written = writeEncodedRgbaFrameInto(out, bgra, width, height, 0, 0, width, height);
+  return out.subarray(0, written);
+}
 
 /**
  * Hidden offscreen Electron BrowserWindow streaming RGBA paint frames to the Companion Mod over OverlayBridgeServer.
- * Uses zero-copy NativeImage.getBitmap() + triple-buffered scratch packets + stopPainting() when hidden.
+ * Adaptive FPS: 60 FPS while active -> drops to 8 FPS after 1.5s idle -> 0 FPS (stopPainting) when hidden or in Clean Capture passthrough.
  */
 export class OffscreenOverlayWindow {
   private win: BrowserWindow | null = null;
@@ -31,12 +49,21 @@ export class OffscreenOverlayWindow {
   private dipHeight = 720;
   private zoomFactor = 0.8;
   private effectiveOsrDpr = 1.0;
+  private maxOsrDpr = 3.0;
   private osrDprCalibrated = false;
+  private performanceRenderScale = 1.0;
+  private cleanCapturePassthrough = false;
   private isVisible = false;
+  private loaded = false;
+  private pendingMessages: Array<{ channel: string; payload?: unknown }> = [];
   private needsFullFrame = true;
   private lastBitmapWidth = 0;
   private lastBitmapHeight = 0;
   private debuggerAttached = false;
+  private fpsState: OsrFpsState = "stopped";
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private idleDestroyTimer: ReturnType<typeof setTimeout> | null = null;
+  private respawnTimer: ReturnType<typeof setTimeout> | null = null;
 
   // Triple-buffered reusable scratch buffers eliminate multi-MB per-frame GC allocations
   private scratchRing: Buffer[] = [Buffer.alloc(0), Buffer.alloc(0), Buffer.alloc(0)];
@@ -47,14 +74,26 @@ export class OffscreenOverlayWindow {
     this.effectiveOsrDpr = this.getDisplayScaleFactor();
   }
 
+  isRunning(): boolean {
+    return Boolean(this.win && !this.win.isDestroyed());
+  }
+
   start(): void {
+    this.cancelIdleDestroy();
     if (this.win && !this.win.isDestroyed()) return;
 
+    this.isVisible = this.options.bridge.isVisible;
+    const tel = this.options.bridge.currentTelemetry;
+    if (tel.screenWidth >= 320 && tel.screenHeight >= 240) {
+      this.mcWidth = tel.screenWidth;
+      this.mcHeight = tel.screenHeight;
+    }
     this.createOffscreenWindow();
     this.attachBridgeListeners();
   }
 
   private createOffscreenWindow(): void {
+    this.loaded = false;
     const cjsPath = path.resolve(this.options.preloadDir, "preload.cjs");
     const preloadPath = existsSync(cjsPath)
       ? cjsPath
@@ -96,9 +135,20 @@ export class OffscreenOverlayWindow {
       }
     });
     win.webContents.on("did-finish-load", () => {
+      this.loaded = true;
       this.applyWindowGeometry();
-      if (!this.isVisible && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+      this.flushPendingMessages();
+      if (this.isVisible && !this.cleanCapturePassthrough && !win.isDestroyed() && !win.webContents.isDestroyed()) {
+        this.needsFullFrame = true;
+        win.webContents.setBackgroundThrottling(false);
+        win.webContents.startPainting();
+        this.markActive();
+        this.ensureFocusEmulation(true);
+        win.webContents.focus();
+        win.webContents.invalidate();
+      } else if (!this.isVisible && !win.isDestroyed() && !win.webContents.isDestroyed()) {
         win.webContents.stopPainting();
+        win.webContents.setBackgroundThrottling(true);
       }
     });
 
@@ -111,8 +161,11 @@ export class OffscreenOverlayWindow {
           if (!win.isDestroyed()) win.destroy();
         } catch {}
         this.win = null;
+        this.loaded = false;
         this.needsFullFrame = true;
-        setTimeout(() => {
+        this.clearRespawnTimer();
+        this.respawnTimer = setTimeout(() => {
+          this.respawnTimer = null;
           if (!this.win && this.options.bridge.isRunning) {
             this.createOffscreenWindow();
           }
@@ -121,7 +174,7 @@ export class OffscreenOverlayWindow {
     });
 
     win.webContents.on("paint", (_event, dirty, image) => {
-      if (!this.isVisible || this.options.bridge.connectedClientCount === 0) return;
+      if (!this.isVisible || this.cleanCapturePassthrough || this.options.bridge.connectedClientCount === 0) return;
       const size = image.getSize();
       if (size.width <= 0 || size.height <= 0) return;
 
@@ -204,13 +257,11 @@ export class OffscreenOverlayWindow {
 
     const devServerUrl = process.env.VITE_DEV_SERVER_URL;
     if (devServerUrl) {
-      const targetUrl = devServerUrl.endsWith("/")
-        ? `${devServerUrl}#/overlay`
-        : `${devServerUrl}/#/overlay`;
-      win.loadURL(targetUrl).catch(() => {});
+      const base = devServerUrl.endsWith("/") ? devServerUrl : `${devServerUrl}/`;
+      win.loadURL(`${base}?windowRole=osr#/overlay`).catch(() => {});
     } else {
       const indexPath = path.resolve(this.options.rendererDir, "index.html");
-      win.loadFile(indexPath, { hash: "/overlay" }).catch(() => {});
+      win.loadFile(indexPath, { query: { windowRole: "osr" }, hash: "/overlay" }).catch(() => {});
     }
   }
 
@@ -223,9 +274,9 @@ export class OffscreenOverlayWindow {
 
     bind("connection", () => {
       this.needsFullFrame = true;
-      if (this.isVisible && this.win && !this.win.isDestroyed()) {
+      if (this.isVisible && !this.cleanCapturePassthrough && this.win && !this.win.isDestroyed()) {
         this.win.webContents.startPainting();
-        this.win.webContents.setFrameRate(ACTIVE_OVERLAY_FPS);
+        this.markActive();
         this.win.webContents.invalidate();
       }
     });
@@ -233,27 +284,29 @@ export class OffscreenOverlayWindow {
     bind("disconnect", () => {
       if (this.options.bridge.connectedClientCount === 0) {
         this.isVisible = false;
-        if (this.win && !this.win.isDestroyed() && !this.win.webContents.isDestroyed()) {
-          this.win.webContents.stopPainting();
-        }
+        this.enterStoppedState();
       }
     });
 
     bind("visibility", (visible: boolean) => {
       this.isVisible = visible;
-      if (!this.win || this.win.isDestroyed() || this.win.webContents.isDestroyed()) return;
       if (visible) {
+        this.cancelIdleDestroy();
+      }
+      if (!this.win || this.win.isDestroyed() || this.win.webContents.isDestroyed()) return;
+      if (visible && !this.cleanCapturePassthrough) {
         this.needsFullFrame = true;
         this.applyWindowGeometry();
+        this.win.webContents.setBackgroundThrottling(false);
         this.win.webContents.startPainting();
-        this.win.webContents.setFrameRate(ACTIVE_OVERLAY_FPS);
+        this.markActive();
         this.ensureFocusEmulation(true);
         this.win.webContents.focus();
         this.win.webContents.sendInputEvent({ type: "mouseEnter", x: 1, y: 1 });
         this.win.webContents.invalidate();
       } else {
         this.ensureFocusEmulation(false);
-        this.win.webContents.stopPainting();
+        this.enterStoppedState();
       }
     });
 
@@ -269,8 +322,93 @@ export class OffscreenOverlayWindow {
     });
 
     bind("input", (event: OverlayInputEvent) => {
+      this.markActive();
       this.forwardInput(event);
     });
+  }
+
+  getFpsState(): OsrFpsState {
+    return this.fpsState;
+  }
+
+  setPerformanceRenderScale(factor: number): void {
+    const clamped = Math.max(0.5, Math.min(1.0, Number(factor) || 1.0));
+    const rounded = Math.round(clamped * 100) / 100;
+    if (Math.abs(rounded - this.performanceRenderScale) < 0.01) return;
+    this.performanceRenderScale = rounded;
+    this.needsFullFrame = true;
+    this.recomputeGeometry();
+    this.applyWindowGeometry();
+  }
+
+  setMaxOsrDpr(maxDpr: number): void {
+    const clamped = Math.max(1.0, Math.min(3.0, Number(maxDpr) || 3.0));
+    const rounded = Math.round(clamped * 100) / 100;
+    if (Math.abs(rounded - this.maxOsrDpr) < 0.01) return;
+    this.maxOsrDpr = rounded;
+    this.needsFullFrame = true;
+    this.recomputeGeometry();
+    this.applyWindowGeometry();
+  }
+
+  setCleanCapturePassthrough(active: boolean): void {
+    if (this.cleanCapturePassthrough === active) return;
+    this.cleanCapturePassthrough = active;
+    if (!this.win || this.win.isDestroyed() || this.win.webContents.isDestroyed()) return;
+    if (active) {
+      if (this.options.bridge.connectedClientCount > 0) {
+        this.options.bridge.broadcastEncodedFrame(buildTransparentClearFrame(), true);
+      }
+      this.ensureFocusEmulation(false);
+      this.enterStoppedState();
+    } else if (this.isVisible) {
+      this.needsFullFrame = true;
+      this.applyWindowGeometry();
+      this.win.webContents.startPainting();
+      this.markActive();
+      this.ensureFocusEmulation(true);
+      this.win.webContents.invalidate();
+    }
+  }
+
+  private clearIdleTimer(): void {
+    if (this.idleTimer !== null) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+  }
+
+  private markActive(): void {
+    if (!this.isVisible || this.cleanCapturePassthrough) return;
+    if (this.win && !this.win.isDestroyed() && !this.win.webContents.isDestroyed()) {
+      if (this.fpsState !== "active") {
+        this.win.webContents.setFrameRate(ACTIVE_OVERLAY_FPS);
+      }
+    }
+    this.fpsState = "active";
+    this.clearIdleTimer();
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null;
+      if (!this.isVisible || this.cleanCapturePassthrough) return;
+      this.fpsState = "idle";
+      if (this.win && !this.win.isDestroyed() && !this.win.webContents.isDestroyed()) {
+        this.win.webContents.setFrameRate(IDLE_OVERLAY_FPS);
+      }
+    }, IDLE_DROP_DELAY_MS);
+  }
+
+  private enterStoppedState(): void {
+    this.clearIdleTimer();
+    this.fpsState = "stopped";
+    if (this.win && !this.win.isDestroyed() && !this.win.webContents.isDestroyed()) {
+      this.win.webContents.stopPainting();
+      // Allow Chromium to throttle timers/compositor when overlay is hidden so GPU queues stay 100% free for Minecraft
+      try {
+        this.win.webContents.setBackgroundThrottling(true);
+      } catch {}
+    }
+    // Reclaim multi-MB scratch frame buffers while overlay is closed
+    this.scratchRing = [Buffer.alloc(0), Buffer.alloc(0), Buffer.alloc(0)];
   }
 
   private detachBridgeListeners(): void {
@@ -300,11 +438,14 @@ export class OffscreenOverlayWindow {
   }
 
   private recomputeGeometry(): void {
+    const scaledW = Math.max(320, Math.round(this.mcWidth * this.performanceRenderScale));
+    const scaledH = Math.max(240, Math.round(this.mcHeight * this.performanceRenderScale));
     const geom = computeOverlayRenderGeometry(
-      this.mcWidth,
-      this.mcHeight,
+      scaledW,
+      scaledH,
       this.options.bridge.currentOverlayScale,
       this.effectiveOsrDpr,
+      this.maxOsrDpr,
     );
     this.dipWidth = geom.dipWidth;
     this.dipHeight = geom.dipHeight;
@@ -348,7 +489,13 @@ export class OffscreenOverlayWindow {
         }
         void dbg.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: true }).catch(() => {});
       } else if (dbg.isAttached()) {
-        void dbg.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: false }).catch(() => {});
+        try {
+          void dbg.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: false }).catch(() => {});
+        } catch {}
+        try {
+          dbg.detach();
+        } catch {}
+        this.debuggerAttached = false;
       }
     } catch {
       this.debuggerAttached = dbg.isAttached();
@@ -468,15 +615,83 @@ export class OffscreenOverlayWindow {
 
   notifyStateChanged(channel: string, payload?: unknown): void {
     if (this.win && !this.win.isDestroyed() && !this.win.webContents.isDestroyed()) {
+      if (!this.loaded) {
+        this.enqueuePending(channel, payload);
+        return;
+      }
       try {
         this.win.webContents.send(channel, payload);
       } catch {}
     }
   }
 
+  scheduleIdleDestroy(delayMs: number): void {
+    this.cancelIdleDestroy();
+    if (!this.win || this.win.isDestroyed() || this.isVisible) return;
+    this.idleDestroyTimer = setTimeout(() => {
+      this.idleDestroyTimer = null;
+      if (!this.isVisible) {
+        this.stop();
+      }
+    }, Math.max(1_000, delayMs));
+  }
+
+  cancelIdleDestroy(): void {
+    if (this.idleDestroyTimer) {
+      clearTimeout(this.idleDestroyTimer);
+      this.idleDestroyTimer = null;
+    }
+  }
+
+  ensureReadyAndNotify(channel: string, payload?: unknown): void {
+    this.cancelIdleDestroy();
+    if (!this.win || this.win.isDestroyed()) {
+      this.start();
+    }
+    if (!this.win || this.win.isDestroyed() || this.win.webContents.isDestroyed()) return;
+    if (this.loaded) {
+      try {
+        this.win.webContents.send(channel, payload);
+      } catch {}
+    } else {
+      this.enqueuePending(channel, payload);
+    }
+  }
+
+  private enqueuePending(channel: string, payload?: unknown): void {
+    if (channel === "overlay:statusChanged" || channel === "overlay:telemetry") {
+      this.pendingMessages = this.pendingMessages.filter((m) => m.channel !== channel);
+    }
+    this.pendingMessages.push({ channel, payload });
+  }
+
+  private flushPendingMessages(): void {
+    if (!this.win || this.win.isDestroyed() || this.win.webContents.isDestroyed()) return;
+    const queued = this.pendingMessages;
+    this.pendingMessages = [];
+    for (const item of queued) {
+      try {
+        this.win.webContents.send(item.channel, item.payload);
+      } catch {}
+    }
+  }
+
+  private clearRespawnTimer(): void {
+    if (this.respawnTimer !== null) {
+      clearTimeout(this.respawnTimer);
+      this.respawnTimer = null;
+    }
+  }
+
   stop(): void {
+    this.clearRespawnTimer();
+    this.cancelIdleDestroy();
+    this.clearIdleTimer();
+    this.fpsState = "stopped";
     this.detachBridgeListeners();
     this.isVisible = false;
+    this.loaded = false;
+    this.pendingMessages = [];
     if (this.win && !this.win.isDestroyed()) {
       try {
         if (!this.win.webContents.isDestroyed() && this.win.webContents.debugger.isAttached()) {

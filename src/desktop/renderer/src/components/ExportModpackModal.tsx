@@ -169,7 +169,6 @@ export const ExportModpackModal: React.FC<ExportModpackModalProps> = ({
             </div>
           )}
 
-          {/* Format & Target Scope Info */}
           <div className="p-3 bg-obsidian-surface border border-obsidian-border rounded-lg space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-nordic-text">

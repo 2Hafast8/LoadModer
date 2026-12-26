@@ -32,7 +32,6 @@ export function getLauncherCapabilities(
 ): LauncherCapabilities {
   const norm = (launcherName ?? "").toLowerCase().trim();
 
-  // 1. Legacy Launcher (TL Legacy di .tlauncher/legacy/Minecraft/game atau home)
   if (norm.includes("legacy")) {
     return {
       launcher: "Legacy",
@@ -46,7 +45,6 @@ export function getLauncherCapabilities(
     };
   }
 
-  // 2. TLauncher (Wadah versi terisolasi di versions/<mypack>)
   if (norm.includes("tlauncher")) {
     const isExplicitTLMods = context?.isTLMods === true;
     const isExplicitLoadModer = context?.isTLMods === false;
@@ -86,7 +84,6 @@ export function getLauncherCapabilities(
     };
   }
 
-  // 3. Official Minecraft / Vanilla (Tidak mendukung isolasi modpack .mrpack pihak ketiga)
   if (norm.includes("official") || norm.includes("vanilla")) {
     return {
       launcher: "Official Minecraft",
@@ -100,7 +97,6 @@ export function getLauncherCapabilities(
     };
   }
 
-  // 4. Prism Launcher (Instance terisolasi per-folder)
   if (norm.includes("prism")) {
     return {
       launcher: "Prism",
@@ -112,7 +108,6 @@ export function getLauncherCapabilities(
     };
   }
 
-  // 5. MultiMC (Instance terisolasi per-folder portable)
   if (norm.includes("multimc")) {
     return {
       launcher: "MultiMC",
@@ -124,7 +119,6 @@ export function getLauncherCapabilities(
     };
   }
 
-  // 6. SKLauncher (Folder game standar .minecraft)
   if (norm.includes("sklauncher")) {
     return {
       launcher: "SKLauncher",

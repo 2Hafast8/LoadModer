@@ -41,7 +41,6 @@ export const SwitchModeModal: React.FC<SwitchModeModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian-bg/85 backdrop-blur-sm p-4 animate-fade-in">
       <div className="bg-obsidian-card border border-obsidian-border rounded-lg shadow-2xl w-full max-w-md max-h-[88vh] overflow-hidden flex flex-col">
-        {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-obsidian-border bg-obsidian-surface shrink-0">
           <div className="flex items-center space-x-2.5">
             <div className={`w-8 h-8 rounded border flex items-center justify-center ${
@@ -70,7 +69,6 @@ export const SwitchModeModal: React.FC<SwitchModeModalProps> = ({
           </button>
         </div>
 
-        {/* Content */}
         <div className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
           <div className="p-3.5 rounded bg-obsidian-surface border border-obsidian-border space-y-2">
             <div className="text-xs text-nordic-text">
@@ -105,7 +103,6 @@ export const SwitchModeModal: React.FC<SwitchModeModalProps> = ({
           </div>
         </div>
 
-        {/* Footer Actions */}
         <div className="px-5 py-3.5 border-t border-obsidian-border bg-obsidian-surface flex flex-wrap items-center justify-end gap-2.5 shrink-0">
           <button
             type="button"

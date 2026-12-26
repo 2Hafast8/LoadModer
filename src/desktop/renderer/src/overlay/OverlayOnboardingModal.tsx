@@ -71,7 +71,6 @@ export const OverlayOnboardingModal: React.FC<OverlayOnboardingModalProps> = ({
   return (
     <div className="fixed inset-0 z-[9980] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-fade-in">
       <div className="bg-obsidian-card/95 border border-emerald-primary/50 rounded-2xl shadow-[0_24px_70px_rgba(0,0,0,0.9)] ring-1 ring-white/10 w-full max-w-xl max-h-[90vh] overflow-hidden flex flex-col">
-        {/* Header Banner */}
         <div className="bg-gradient-to-r from-emerald-950/75 via-obsidian-card to-obsidian-card px-6 py-5 border-b border-obsidian-border text-center relative shrink-0">
           <button
             type="button"
@@ -95,7 +94,6 @@ export const OverlayOnboardingModal: React.FC<OverlayOnboardingModalProps> = ({
           </p>
         </div>
 
-        {/* Core Overlay Systems Overview */}
         <div className="p-5 space-y-2.5 overflow-y-auto flex-1 min-h-0">
           {highlights.map((item) => {
             const Icon = item.icon;
@@ -124,7 +122,6 @@ export const OverlayOnboardingModal: React.FC<OverlayOnboardingModalProps> = ({
           </p>
         </div>
 
-        {/* Action Footer */}
         <div className="px-5 py-3.5 bg-obsidian-surface/90 border-t border-obsidian-border flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           <button
             type="button"

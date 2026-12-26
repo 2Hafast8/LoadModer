@@ -9,19 +9,46 @@ import { APP_VERSION, GLOBAL_CONFIG_DIR } from "../../constants.js";
 import {
   OVERLAY_PROTOCOL_VERSION,
   encodeRgbaFrame,
+  type ActiveWaypointSyncPayload,
   type BridgeClientMessage,
   type BridgeServerMessage,
+  type ChatHistoryConfig,
+  type ChatHistoryEntry,
+  type CompatCapabilities,
+  type FlashbackActionPayload,
+  type FlashbackConfigSnapshot,
+  type FlashbackMarkerSummary,
+  type FlashbackStateSnapshot,
   type GameContextState,
+  type GameDisplayState,
   type HotswapResultRecord,
   type HudPinConfig,
+  type LagDiagnosticsSnapshot,
   type MinecraftLaunchSpecPayload,
+  type MusicHudConfig,
+  type MusicHudSyncPayload,
+  type OverlayBlurMode,
   type OverlayBridgeInfo,
   type OverlayInputEvent,
   type OverlayKeybind,
+  type OverlayRenderMode,
+  type OverlayRenderModePreference,
   type OverlayRgbaFrame,
   type OverlayTelemetry,
+  type PowerProfileId,
+  type PrivacyGuardConfig,
+  type RadialActionId,
+  type RadialWheelRuntimeState,
+  type ServerInfoSnapshot,
+  type SimpleVoiceChatState,
   type StagedModAction,
+  type StreamChatHudConfig,
+  type StreamChatHudMessagePayload,
+  type SvcActionPayload,
+  type VoiceHudConfig,
+  type WaypointHudConfig,
 } from "./protocol.js";
+import { createDefaultFlashbackState, normalizeFlashbackMode } from "./flashbackService.js";
 
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME_BYTES = 16 * 1024 * 1024;
@@ -31,6 +58,9 @@ interface WsClientSession {
   socket: Duplex;
   authenticated: boolean;
   buffer: Buffer;
+  fragOpcode: number | null;
+  fragChunks: Buffer[];
+  fragBytes: number;
 }
 
 export interface OverlayBridgeServerOptions {
@@ -66,11 +96,12 @@ function encodeWsFrame(opcode: number, payload: Buffer): Buffer {
 
 function tryConsumeWsFrame(
   buf: Buffer,
-): { opcode: number; payload: Buffer; remaining: Buffer } | null {
+): { fin: boolean; opcode: number; payload: Buffer; remaining: Buffer } | null {
   if (buf.length < 2) return null;
 
   const first = buf[0];
   const second = buf[1];
+  const fin = (first & 0x80) !== 0;
   const opcode = first & 0x0f;
   const masked = (second & 0x80) !== 0;
   let payloadLen = second & 0x7f;
@@ -106,7 +137,7 @@ function tryConsumeWsFrame(
   }
 
   const remaining = buf.subarray(offset + payloadLen);
-  return { opcode, payload, remaining };
+  return { fin, opcode, payload, remaining };
 }
 
 /**
@@ -136,6 +167,64 @@ export class OverlayBridgeServer extends EventEmitter {
     showClock: true,
     showPing: true,
   };
+  private streamChatHud: StreamChatHudConfig = {
+    pinned: false,
+    position: "bottom-right",
+    compact: true,
+    maxMessages: 6,
+  };
+  private voiceHud: VoiceHudConfig = {
+    pinned: false,
+    position: "bottom-left",
+    compact: true,
+    showGroup: true,
+    showSpeakers: true,
+  };
+  private musicHud: MusicHudConfig = {
+    pinned: false,
+    position: "bottom-center",
+    compact: true,
+    showLyrics: true,
+    style: "floating",
+    world3dMode: "camera",
+    scale: 1.0,
+    maxWidth: "auto",
+  };
+  private waypointHud: WaypointHudConfig = {
+    pinned: false,
+    position: "top-right",
+    compact: true,
+    autoDeathPin: true,
+    activeWaypointId: "",
+  };
+  private activeWaypointTarget: ActiveWaypointSyncPayload = {
+    active: false,
+    id: "",
+    name: "",
+    x: 0,
+    y: 64,
+    z: 0,
+    dimension: "overworld",
+    color: "#34D399",
+  };
+  private chatHistoryConfig: ChatHistoryConfig = {
+    mentionAlertEnabled: true,
+    mentionKeywords: [],
+  };
+  private autoMuteGameMusic = true;
+  private svcState: SimpleVoiceChatState = {
+    installed: false,
+    connected: false,
+    muted: false,
+    deafened: false,
+    speakingSelf: false,
+    masterVolume: 1.0,
+    group: null,
+    speakers: [],
+    players: [],
+    updatedAt: new Date().toISOString(),
+  };
+  private flashbackState: FlashbackStateSnapshot = createDefaultFlashbackState();
   private telemetry: OverlayTelemetry = {
     fps: 0,
     screenWidth: 1280,
@@ -148,8 +237,52 @@ export class OverlayBridgeServer extends EventEmitter {
   };
   private stagedQueue: StagedModAction[] = [];
   private recentHotswapResults: HotswapResultRecord[] = [];
+  private privacyGuard: PrivacyGuardConfig = {
+    enabled: false,
+    streamerMode: false,
+    autoOnRecord: false,
+    censorServerIp: true,
+    censorCoords: true,
+    censorWorldName: true,
+    censorChatAndPlayers: false,
+  };
+  private radialKeybind: OverlayKeybind = { key: "Q", shift: false, ctrl: false, alt: true };
+  private radialSlots: RadialActionId[] = [
+    "record-toggle",
+    "save-replay",
+    "screenshot",
+    "privacy-toggle",
+    "mute-svc",
+    "perf-toggle",
+    "reload-shaders",
+    "open-apps",
+  ];
+  private cleanCaptureActive = false;
+  private renderMode: OverlayRenderMode = "native";
+  private powerProfile: PowerProfileId = "balanced";
+  private overlayRenderModePreference: OverlayRenderModePreference = "auto";
+  private blurMode: OverlayBlurMode = "auto";
+  private overlayEnabled = true;
+  private world3dLyricsEnabled = false;
+  private compatCapabilities: CompatCapabilities | null = null;
+  private displayState: GameDisplayState = {
+    fullscreen: false,
+    updatedAt: new Date().toISOString(),
+  };
+  private radialState: RadialWheelRuntimeState = {
+    open: false,
+    updatedAt: new Date().toISOString(),
+  };
   private hasSyncedClientResolution = false;
   private relaunchPending = false;
+  private pendingRequests = new Map<
+    string,
+    {
+      resolve: (payload: any) => void;
+      reject: (err: Error) => void;
+      timer: ReturnType<typeof setTimeout>;
+    }
+  >();
 
   constructor(options: OverlayBridgeServerOptions = {}) {
     super();
@@ -204,8 +337,148 @@ export class OverlayBridgeServer extends EventEmitter {
     return { ...this.hudConfig };
   }
 
+  get currentStreamChatHud(): StreamChatHudConfig {
+    return { ...this.streamChatHud };
+  }
+
   get currentTelemetry(): OverlayTelemetry {
     return { ...this.telemetry };
+  }
+
+  get currentPrivacyGuard(): PrivacyGuardConfig {
+    return { ...this.privacyGuard };
+  }
+
+  get currentRadialKeybind(): OverlayKeybind {
+    return { ...this.radialKeybind };
+  }
+
+  get isCleanCaptureActive(): boolean {
+    return this.cleanCaptureActive;
+  }
+
+  get currentRenderMode(): OverlayRenderMode {
+    return this.renderMode;
+  }
+
+  get currentPowerProfile(): PowerProfileId {
+    return this.powerProfile;
+  }
+
+  get currentDisplayState(): GameDisplayState {
+    return { ...this.displayState };
+  }
+
+  get currentRadialState(): RadialWheelRuntimeState {
+    return { ...this.radialState };
+  }
+
+  get currentCompatCapabilities(): CompatCapabilities | null {
+    return this.compatCapabilities ? { ...this.compatCapabilities } : null;
+  }
+
+  get isWorld3dLyricsEnabled(): boolean {
+    return this.world3dLyricsEnabled;
+  }
+
+  setWorld3dLyricsEnabled(enabled: boolean): void {
+    this.world3dLyricsEnabled = Boolean(enabled);
+    this.broadcastJson({
+      type: "overlay:world3d-lyrics-config",
+      enabled: this.world3dLyricsEnabled,
+    });
+    this.emit("config-changed", { world3dLyricsEnabled: this.world3dLyricsEnabled });
+  }
+
+  sendKillSwitch(enabled: boolean): void {
+    this.overlayEnabled = Boolean(enabled);
+    this.broadcastJson({
+      type: "overlay:kill-switch",
+      enabled: this.overlayEnabled,
+    });
+  }
+
+  setPrivacyGuard(next: PrivacyGuardConfig): void {
+    this.privacyGuard = { ...next };
+    this.broadcastJson({
+      type: "overlay:privacy-config",
+      privacyGuard: this.privacyGuard,
+    });
+    this.emit("config-changed", { privacyGuard: this.privacyGuard });
+  }
+
+  setRadialKeybind(keybind: OverlayKeybind, slots?: RadialActionId[]): void {
+    this.radialKeybind = {
+      key: keybind.key || "Q",
+      shift: Boolean(keybind.shift),
+      ctrl: Boolean(keybind.ctrl),
+      alt: Boolean(keybind.alt),
+    };
+    if (Array.isArray(slots) && slots.length > 0) {
+      this.radialSlots = slots.slice(0, 8);
+    }
+    this.broadcastJson({
+      type: "overlay:radial-config",
+      keybind: this.radialKeybind,
+      slots: this.radialSlots,
+    });
+    this.emit("config-changed", {
+      radialKeybind: this.radialKeybind,
+      radialSlots: [...this.radialSlots],
+    });
+  }
+
+  setCleanCaptureActive(active: boolean): void {
+    this.cleanCaptureActive = Boolean(active);
+    this.broadcastJson({
+      type: "overlay:clean-capture",
+      active: this.cleanCaptureActive,
+    });
+    this.emit("clean-capture-changed", this.cleanCaptureActive);
+  }
+
+  setRenderMode(
+    mode: OverlayRenderMode,
+    powerProfile?: PowerProfileId,
+    overlayRenderMode?: OverlayRenderModePreference,
+    blurMode?: OverlayBlurMode
+  ): void {
+    const nextMode: OverlayRenderMode = mode === "osr" ? "osr" : "native";
+    const nextProfile: PowerProfileId = powerProfile ?? this.powerProfile;
+    const nextRenderPref: OverlayRenderModePreference =
+      overlayRenderMode ?? this.overlayRenderModePreference;
+    const nextBlur: OverlayBlurMode = blurMode ?? this.blurMode;
+    if (
+      this.renderMode === nextMode &&
+      this.powerProfile === nextProfile &&
+      this.overlayRenderModePreference === nextRenderPref &&
+      this.blurMode === nextBlur
+    ) {
+      return;
+    }
+    this.renderMode = nextMode;
+    this.powerProfile = nextProfile;
+    this.overlayRenderModePreference = nextRenderPref;
+    this.blurMode = nextBlur;
+    this.broadcastJson({
+      type: "overlay:render-mode",
+      mode: this.renderMode,
+      powerProfile: this.powerProfile,
+      overlayRenderMode: this.overlayRenderModePreference,
+      blurMode: this.blurMode,
+    });
+    this.emit("render-mode-changed", {
+      mode: this.renderMode,
+      powerProfile: this.powerProfile,
+      overlayRenderMode: this.overlayRenderModePreference,
+      blurMode: this.blurMode,
+    });
+  }
+
+  requestDisplayMode(mode: "borderless-for-capture" | "restore-fullscreen"): boolean {
+    if (this.connectedClientCount === 0) return false;
+    this.broadcastJson({ type: "overlay:display-mode", mode });
+    return true;
   }
 
   setPauseOnOpen(enabled: boolean): void {
@@ -240,6 +513,248 @@ export class OverlayBridgeServer extends EventEmitter {
       hudConfig: this.hudConfig,
     });
     this.emit("config-changed", { hudConfig: this.hudConfig });
+  }
+
+  setStreamChatHudConfig(next: StreamChatHudConfig): void {
+    const clampedMax = Math.max(3, Math.min(10, Math.round(Number(next.maxMessages) || 6)));
+    this.streamChatHud = {
+      pinned: Boolean(next.pinned),
+      position:
+        next.position === "top-left" ||
+        next.position === "top-right" ||
+        next.position === "bottom-left" ||
+        next.position === "bottom-right"
+          ? next.position
+          : "bottom-right",
+      compact: next.compact !== false,
+      maxMessages: clampedMax,
+    };
+    this.broadcastJson({
+      type: "overlay:stream-chat-config",
+      config: this.streamChatHud,
+    });
+    this.emit("config-changed", { streamChatHud: this.streamChatHud });
+  }
+
+  get currentVoiceHudConfig(): VoiceHudConfig {
+    return { ...this.voiceHud };
+  }
+
+  get currentSvcState(): SimpleVoiceChatState {
+    return {
+      ...this.svcState,
+      group: this.svcState.group ? { ...this.svcState.group } : null,
+      speakers: [...this.svcState.speakers],
+      players: this.svcState.players.map((p) => ({ ...p })),
+    };
+  }
+
+  get currentFlashbackState(): FlashbackStateSnapshot {
+    return {
+      ...this.flashbackState,
+      markers: this.flashbackState.markers.map((m) => ({ ...m })),
+      incompatibleMods: [...this.flashbackState.incompatibleMods],
+      config: { ...this.flashbackState.config },
+    };
+  }
+
+  setVoiceHudConfig(next: VoiceHudConfig): void {
+    this.voiceHud = {
+      pinned: Boolean(next.pinned),
+      position:
+        next.position === "top-left" ||
+        next.position === "top-right" ||
+        next.position === "bottom-left" ||
+        next.position === "bottom-right"
+          ? next.position
+          : "bottom-left",
+      compact: next.compact !== false,
+      showGroup: next.showGroup !== false,
+      showSpeakers: next.showSpeakers !== false,
+    };
+    this.broadcastJson({
+      type: "overlay:voice-hud-config",
+      config: this.voiceHud,
+    });
+    this.emit("config-changed", { voiceHud: this.voiceHud });
+  }
+
+  get currentMusicHudConfig(): MusicHudConfig {
+    return { ...this.musicHud };
+  }
+
+  setMusicHudConfig(next: MusicHudConfig): void {
+    const rawPos = next.position;
+    const position =
+      rawPos === "top-left" ||
+      rawPos === "top-right" ||
+      rawPos === "bottom-left" ||
+      rawPos === "bottom-right" ||
+      rawPos === "top-center" ||
+      rawPos === "bottom-center"
+        ? rawPos
+        : "bottom-center";
+    const style =
+      next.style === "floating" || next.style === "world3d" || next.style === "card"
+        ? next.style
+        : "floating";
+    const world3dMode =
+      next.world3dMode === "camera" ||
+      next.world3dMode === "horizon" ||
+      next.world3dMode === "overhead" ||
+      next.world3dMode === "sky"
+        ? next.world3dMode
+        : "camera";
+    const rawScale = Number(next.scale);
+    const scale =
+      Number.isFinite(rawScale) && rawScale >= 0.75 && rawScale <= 1.5
+        ? Math.round(rawScale * 100) / 100
+        : 1.0;
+    const maxWidth =
+      next.maxWidth === "compact" ||
+      next.maxWidth === "medium" ||
+      next.maxWidth === "wide" ||
+      next.maxWidth === "auto"
+        ? next.maxWidth
+        : "auto";
+    this.musicHud = {
+      pinned: Boolean(next.pinned),
+      position,
+      compact: next.compact !== false,
+      showLyrics: next.showLyrics !== false,
+      style,
+      world3dMode,
+      scale,
+      maxWidth,
+    };
+    this.broadcastJson({
+      type: "overlay:music-hud-config",
+      config: this.musicHud,
+    });
+    this.emit("config-changed", { musicHud: this.musicHud });
+  }
+
+  pushMusicHudSync(state: MusicHudSyncPayload): void {
+    // Zero-Tax Idle: never emit music/lyrics packets when Music HUD is unpinned
+    if (!this.musicHud.pinned || this.connectedClientCount === 0) return;
+    this.broadcastJson({
+      type: "music:hud-sync",
+      state,
+    });
+  }
+
+  get currentWaypointHudConfig(): WaypointHudConfig {
+    return { ...this.waypointHud };
+  }
+
+  get currentChatHistoryConfig(): ChatHistoryConfig {
+    return {
+      ...this.chatHistoryConfig,
+      mentionKeywords: [...this.chatHistoryConfig.mentionKeywords],
+    };
+  }
+
+  setWaypointHudConfig(next: WaypointHudConfig): void {
+    const pos = next.position;
+    this.waypointHud = {
+      pinned: Boolean(next.pinned),
+      position:
+        pos === "top-left" || pos === "top-right" || pos === "bottom-left" || pos === "bottom-right"
+          ? pos
+          : "top-right",
+      compact: next.compact !== false,
+      autoDeathPin: next.autoDeathPin !== false,
+      activeWaypointId: typeof next.activeWaypointId === "string" ? next.activeWaypointId.trim() : "",
+    };
+    this.broadcastJson({
+      type: "overlay:waypoint-hud-config",
+      config: this.waypointHud,
+    });
+    this.emit("config-changed", { waypointHud: this.waypointHud });
+  }
+
+  pushActiveWaypointTarget(target: ActiveWaypointSyncPayload): void {
+    this.activeWaypointTarget = { ...target };
+    if (this.connectedClientCount === 0) return;
+    this.broadcastJson({
+      type: "waypoint:active-sync",
+      target: this.activeWaypointTarget,
+    });
+  }
+
+  setChatHistoryConfig(next: ChatHistoryConfig): void {
+    this.chatHistoryConfig = {
+      mentionAlertEnabled: next.mentionAlertEnabled !== false,
+      mentionKeywords: Array.isArray(next.mentionKeywords)
+        ? next.mentionKeywords.map(String).filter(Boolean).slice(0, 16)
+        : [],
+    };
+    this.broadcastJson({
+      type: "chat:config",
+      config: this.chatHistoryConfig,
+    });
+    this.emit("config-changed", { chatHistory: this.currentChatHistoryConfig });
+  }
+
+  clearChatHistory(worldKey?: string): void {
+    if (this.connectedClientCount === 0) return;
+    this.broadcastJson({ type: "chat:clear", ...(worldKey ? { worldKey } : {}) });
+  }
+
+  setAutoMuteGameMusic(enabled: boolean): void {
+    this.autoMuteGameMusic = Boolean(enabled);
+  }
+
+  sendMusicPlaybackState(playing: boolean, autoMuteGameMusic = this.autoMuteGameMusic): void {
+    this.autoMuteGameMusic = Boolean(autoMuteGameMusic);
+    this.broadcastJson({
+      type: "music:playback-state",
+      playing: Boolean(playing),
+      autoMuteGameMusic: this.autoMuteGameMusic,
+    });
+  }
+
+  requestSvcState(requestId?: string): boolean {
+    if (this.connectedClientCount === 0) return false;
+    this.broadcastJson({
+      type: "svc:state-request",
+      ...(requestId ? { requestId } : {}),
+    });
+    return true;
+  }
+
+  dispatchSvcAction(payload: SvcActionPayload, requestId?: string): boolean {
+    if (this.connectedClientCount === 0) return false;
+    this.broadcastJson({
+      type: "svc:action",
+      ...(requestId ? { requestId } : {}),
+      ...payload,
+    });
+    return true;
+  }
+
+  pushStreamChatMessage(message: StreamChatHudMessagePayload): void {
+    // Zero-tax idle: never transmit stream chat traffic when in-game Stream Chat HUD is unpinned
+    if (!this.streamChatHud.pinned || this.connectedClientCount === 0) return;
+    this.broadcastJson({
+      type: "streamchat:message",
+      message,
+    });
+  }
+
+  syncStreamChatMessages(messages: StreamChatHudMessagePayload[], connected: boolean): void {
+    if (!this.streamChatHud.pinned || this.connectedClientCount === 0) return;
+    const limit = Math.max(3, Math.min(12, this.streamChatHud.maxMessages));
+    this.broadcastJson({
+      type: "streamchat:sync",
+      messages: messages.slice(-limit),
+      connected: Boolean(connected),
+    });
+  }
+
+  clearStreamChatHud(): void {
+    if (this.connectedClientCount === 0) return;
+    this.broadcastJson({ type: "streamchat:clear" });
   }
 
   setOverlayScale(scale: number): void {
@@ -313,6 +828,12 @@ export class OverlayBridgeServer extends EventEmitter {
     }
     this.clients.clear();
 
+    for (const pending of this.pendingRequests.values()) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error("Overlay bridge stopped"));
+    }
+    this.pendingRequests.clear();
+
     if (this.server) {
       const srv = this.server;
       this.server = null;
@@ -323,9 +844,6 @@ export class OverlayBridgeServer extends EventEmitter {
     await rm(this.bridgeInfoPath, { force: true }).catch(() => {});
   }
 
-  /**
-   * Checks whether any authenticated client socket has excessive queued outbound bytes (backpressure).
-   */
   hasOutboundBackpressure(maxQueuedBytes = 512 * 1024): boolean {
     for (const session of this.clients.values()) {
       if (session.authenticated && !session.socket.destroyed && session.socket.writableLength > maxQueuedBytes) {
@@ -357,14 +875,55 @@ export class OverlayBridgeServer extends EventEmitter {
     return sentAny;
   }
 
-  /**
-   * Broadcasts an encoded RGBA overlay frame (full or dirty-rect) to all authenticated companion clients.
-   */
   broadcastFrame(frame: OverlayRgbaFrame): boolean {
     if (this.connectedClientCount === 0) return false;
     const isFull = frame.rgba.length === frame.width * frame.height * 4;
     const packet = encodeRgbaFrame(frame);
     return this.broadcastEncodedFrame(packet, isFull);
+  }
+
+  /**
+   * Sends a correlated on-demand request to the connected Companion Mod and awaits its response.
+   * Rejects cleanly on timeout or disconnect (0 background polling).
+   */
+  sendRequest<T = any>(
+    buildMessage: (requestId: string) => BridgeServerMessage,
+    timeoutMs = 5000,
+  ): Promise<T> {
+    if (this.connectedClientCount === 0) {
+      return Promise.reject(new Error("Minecraft Companion Mod is not connected"));
+    }
+    const requestId = crypto.randomUUID();
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pendingRequests.delete(requestId);
+        reject(new Error("Companion Mod request timed out"));
+      }, Math.max(500, timeoutMs));
+
+      this.pendingRequests.set(requestId, { resolve, reject, timer });
+      try {
+        this.broadcastJson(buildMessage(requestId));
+      } catch (err: any) {
+        clearTimeout(timer);
+        this.pendingRequests.delete(requestId);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
+    });
+  }
+
+  sendControlMessage(payload: BridgeServerMessage): boolean {
+    if (this.connectedClientCount === 0) return false;
+    this.broadcastJson(payload);
+    return true;
+  }
+
+  private resolvePendingRequest(requestId: string | undefined, payload: unknown): void {
+    if (!requestId) return;
+    const entry = this.pendingRequests.get(requestId);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    this.pendingRequests.delete(requestId);
+    entry.resolve(payload);
   }
 
   /**
@@ -420,6 +979,49 @@ export class OverlayBridgeServer extends EventEmitter {
     };
   }
 
+  private buildAuthOkMessage(): BridgeServerMessage {
+    return {
+      type: "auth:ok",
+      protocolVersion: OVERLAY_PROTOCOL_VERSION,
+      context: this.context,
+      stagedCount: this.stagedQueue.length,
+      pauseOnOpen: this.pauseOnOpen,
+      keybind: this.overlayKeybind,
+      hudConfig: this.hudConfig,
+      streamChatHud: this.streamChatHud,
+      voiceHud: this.voiceHud,
+      musicHud: this.musicHud,
+      waypointHud: this.waypointHud,
+      chatHistory: this.chatHistoryConfig,
+      autoMuteGameMusic: this.autoMuteGameMusic,
+      privacyGuard: this.privacyGuard,
+      radialKeybind: this.radialKeybind,
+      radialSlots: this.radialSlots,
+      renderMode: this.renderMode,
+      powerProfile: this.powerProfile,
+      overlayRenderMode: this.overlayRenderModePreference,
+      blurMode: this.blurMode,
+      overlayEnabled: this.overlayEnabled,
+      world3dLyricsEnabled: this.world3dLyricsEnabled,
+    };
+  }
+
+  private completeClientAuth(session: WsClientSession): void {
+    session.authenticated = true;
+    if (this.relaunchPending) {
+      this.relaunchPending = false;
+      this.recentHotswapResults = this.recentHotswapResults.filter((r) => !r.requiresRestart);
+    }
+    this.sendJson(session, this.buildAuthOkMessage());
+    this.emit("connection", { clientId: session.id, connectedCount: this.connectedClientCount });
+    if (this.activeWaypointTarget.active) {
+      this.sendJson(session, {
+        type: "waypoint:active-sync",
+        target: this.activeWaypointTarget,
+      });
+    }
+  }
+
   private handleUpgrade(req: http.IncomingMessage, socket: Duplex): void {
     const tcpSocket = socket as Duplex & { setNoDelay?: (noDelay?: boolean) => void };
     tcpSocket.setNoDelay?.(true);
@@ -462,20 +1064,14 @@ export class OverlayBridgeServer extends EventEmitter {
       socket,
       authenticated: isPreAuthenticated,
       buffer: Buffer.alloc(0),
+      fragOpcode: null,
+      fragChunks: [],
+      fragBytes: 0,
     };
     this.clients.set(session.id, session);
 
     if (isPreAuthenticated) {
-      this.sendJson(session, {
-        type: "auth:ok",
-        protocolVersion: OVERLAY_PROTOCOL_VERSION,
-        context: this.context,
-        stagedCount: this.stagedQueue.length,
-        pauseOnOpen: this.pauseOnOpen,
-        keybind: this.overlayKeybind,
-        hudConfig: this.hudConfig,
-      });
-      this.emit("connection", { clientId: session.id, connectedCount: this.connectedClientCount });
+      this.completeClientAuth(session);
     }
 
     socket.on("data", (chunk: Buffer) => {
@@ -485,7 +1081,43 @@ export class OverlayBridgeServer extends EventEmitter {
           const consumed = tryConsumeWsFrame(session.buffer);
           if (!consumed) break;
           session.buffer = consumed.remaining;
-          this.handleWsFrame(session, consumed.opcode, consumed.payload);
+
+          // RFC 6455 §5.4: control frames (close/ping/pong) may be interleaved inside fragmented messages
+          if (consumed.opcode >= 0x8) {
+            this.handleWsFrame(session, consumed.opcode, consumed.payload);
+            continue;
+          }
+
+          if (consumed.opcode === 0x0) {
+            if (session.fragOpcode === null) {
+              continue;
+            }
+            session.fragBytes += consumed.payload.length;
+            if (session.fragBytes > MAX_FRAME_BYTES) {
+              throw new Error("Fragmented WebSocket message exceeds maximum allowed size");
+            }
+            session.fragChunks.push(consumed.payload);
+            if (consumed.fin) {
+              const fullOpcode = session.fragOpcode;
+              const fullPayload = Buffer.concat(session.fragChunks, session.fragBytes);
+              session.fragOpcode = null;
+              session.fragChunks = [];
+              session.fragBytes = 0;
+              this.handleWsFrame(session, fullOpcode, fullPayload);
+            }
+            continue;
+          }
+
+          if (consumed.fin) {
+            session.fragOpcode = null;
+            session.fragChunks = [];
+            session.fragBytes = 0;
+            this.handleWsFrame(session, consumed.opcode, consumed.payload);
+          } else {
+            session.fragOpcode = consumed.opcode;
+            session.fragChunks = [consumed.payload];
+            session.fragBytes = consumed.payload.length;
+          }
         }
       } catch {
         socket.destroy();
@@ -493,9 +1125,20 @@ export class OverlayBridgeServer extends EventEmitter {
     });
 
     const cleanup = () => {
-      const wasAuthed = session.authenticated;
-      this.clients.delete(session.id);
-      if (wasAuthed) {
+      if (!this.clients.delete(session.id)) return;
+      if (session.authenticated) {
+        if (this.connectedClientCount === 0) {
+          this.compatCapabilities = null;
+          this.flashbackState = createDefaultFlashbackState();
+          this.emit("flashback-state", this.currentFlashbackState);
+        }
+        if (this.connectedClientCount === 0 && this.pendingRequests.size > 0) {
+          for (const pending of this.pendingRequests.values()) {
+            clearTimeout(pending.timer);
+            pending.reject(new Error("Minecraft disconnected"));
+          }
+          this.pendingRequests.clear();
+        }
         this.emit("disconnect", { clientId: session.id, connectedCount: this.connectedClientCount });
       }
     };
@@ -525,11 +1168,6 @@ export class OverlayBridgeServer extends EventEmitter {
 
     if (msg.type === "auth") {
       if (this.verifyToken(msg.token)) {
-        session.authenticated = true;
-        if (this.relaunchPending) {
-          this.relaunchPending = false;
-          this.recentHotswapResults = this.recentHotswapResults.filter((r) => !r.requiresRestart);
-        }
         if (
           msg.mcVersion ||
           msg.loader ||
@@ -548,16 +1186,7 @@ export class OverlayBridgeServer extends EventEmitter {
             updatedAt: new Date().toISOString(),
           };
         }
-        this.sendJson(session, {
-          type: "auth:ok",
-          protocolVersion: OVERLAY_PROTOCOL_VERSION,
-          context: this.context,
-          stagedCount: this.stagedQueue.length,
-          pauseOnOpen: this.pauseOnOpen,
-          keybind: this.overlayKeybind,
-          hudConfig: this.hudConfig,
-        });
-        this.emit("connection", { clientId: session.id, connectedCount: this.connectedClientCount });
+        this.completeClientAuth(session);
       } else {
         this.sendJson(session, { type: "auth:error", error: "Invalid overlay session token" });
         session.socket.write(encodeWsFrame(0x8, Buffer.alloc(0)));
@@ -647,7 +1276,37 @@ export class OverlayBridgeServer extends EventEmitter {
       case "overlay:input":
         this.emit("input", msg.event as OverlayInputEvent);
         break;
+      case "overlay:radial-state":
+        this.radialState = {
+          open: Boolean(msg.open),
+          execute: Boolean(msg.execute),
+          updatedAt: new Date().toISOString(),
+        };
+        this.emit("radial-state", this.currentRadialState);
+        break;
+      case "overlay:radial-action":
+        if (typeof msg.action === "string" && msg.action.trim()) {
+          this.emit("radial-action", msg.action.trim() as RadialActionId);
+        }
+        break;
+      case "game:display-state":
+        this.displayState = {
+          fullscreen: Boolean(msg.fullscreen),
+          x: typeof msg.x === "number" ? Math.round(msg.x) : this.displayState.x,
+          y: typeof msg.y === "number" ? Math.round(msg.y) : this.displayState.y,
+          width: typeof msg.width === "number" ? Math.round(msg.width) : this.displayState.width,
+          height: typeof msg.height === "number" ? Math.round(msg.height) : this.displayState.height,
+          updatedAt: new Date().toISOString(),
+        };
+        this.emit("display-state", this.currentDisplayState);
+        break;
       case "overlay:config-sync": {
+        if (typeof msg.overlayEnabled === "boolean") {
+          this.overlayEnabled = msg.overlayEnabled;
+        }
+        if (typeof msg.world3dLyricsEnabled === "boolean") {
+          this.world3dLyricsEnabled = msg.world3dLyricsEnabled;
+        }
         if (typeof msg.pauseOnOpen === "boolean") {
           this.pauseOnOpen = msg.pauseOnOpen;
         }
@@ -657,6 +1316,14 @@ export class OverlayBridgeServer extends EventEmitter {
             shift: Boolean(msg.keybind.shift),
             ctrl: Boolean(msg.keybind.ctrl),
             alt: Boolean(msg.keybind.alt),
+          };
+        }
+        if (msg.radialKeybind && typeof msg.radialKeybind.key === "string" && msg.radialKeybind.key.trim()) {
+          this.radialKeybind = {
+            key: msg.radialKeybind.key.trim(),
+            shift: Boolean(msg.radialKeybind.shift),
+            ctrl: Boolean(msg.radialKeybind.ctrl),
+            alt: Boolean(msg.radialKeybind.alt),
           };
         }
         if (msg.hudConfig && typeof msg.hudConfig === "object") {
@@ -677,16 +1344,207 @@ export class OverlayBridgeServer extends EventEmitter {
             showPing: msg.hudConfig.showPing !== false,
           };
         }
+        if (msg.streamChatHud && typeof msg.streamChatHud === "object") {
+          const sc = msg.streamChatHud;
+          const pos = sc.position;
+          const validPos =
+            pos === "top-left" || pos === "top-right" || pos === "bottom-left" || pos === "bottom-right"
+              ? pos
+              : this.streamChatHud.position;
+          const rawMax = Number(sc.maxMessages);
+          this.streamChatHud = {
+            pinned: typeof sc.pinned === "boolean" ? sc.pinned : this.streamChatHud.pinned,
+            position: validPos,
+            compact: typeof sc.compact === "boolean" ? sc.compact : this.streamChatHud.compact,
+            maxMessages:
+              Number.isFinite(rawMax) && rawMax >= 3 && rawMax <= 10
+                ? Math.round(rawMax)
+                : this.streamChatHud.maxMessages,
+          };
+        }
+        if (msg.voiceHud && typeof msg.voiceHud === "object") {
+          const vh = msg.voiceHud;
+          const pos = vh.position;
+          const validPos =
+            pos === "top-left" || pos === "top-right" || pos === "bottom-left" || pos === "bottom-right"
+              ? pos
+              : this.voiceHud.position;
+          this.voiceHud = {
+            pinned: typeof vh.pinned === "boolean" ? vh.pinned : this.voiceHud.pinned,
+            position: validPos,
+            compact: typeof vh.compact === "boolean" ? vh.compact : this.voiceHud.compact,
+            showGroup: typeof vh.showGroup === "boolean" ? vh.showGroup : this.voiceHud.showGroup,
+            showSpeakers: typeof vh.showSpeakers === "boolean" ? vh.showSpeakers : this.voiceHud.showSpeakers,
+          };
+        }
+        if (msg.musicHud && typeof msg.musicHud === "object") {
+          const mh = msg.musicHud;
+          const pos = mh.position;
+          const validPos =
+            pos === "top-left" ||
+            pos === "top-right" ||
+            pos === "bottom-left" ||
+            pos === "bottom-right" ||
+            pos === "top-center" ||
+            pos === "bottom-center"
+              ? pos
+              : this.musicHud.position;
+          const validStyle =
+            mh.style === "floating" || mh.style === "world3d" || mh.style === "card"
+              ? mh.style
+              : this.musicHud.style;
+          const valid3d =
+            mh.world3dMode === "camera" ||
+            mh.world3dMode === "horizon" ||
+            mh.world3dMode === "overhead" ||
+            mh.world3dMode === "sky"
+              ? mh.world3dMode
+              : this.musicHud.world3dMode;
+          const rawScale = Number(mh.scale);
+          const validScale =
+            Number.isFinite(rawScale) && rawScale >= 0.75 && rawScale <= 1.5
+              ? Math.round(rawScale * 100) / 100
+              : this.musicHud.scale;
+          const validMaxW =
+            mh.maxWidth === "compact" ||
+            mh.maxWidth === "medium" ||
+            mh.maxWidth === "wide" ||
+            mh.maxWidth === "auto"
+              ? mh.maxWidth
+              : this.musicHud.maxWidth;
+          this.musicHud = {
+            pinned: typeof mh.pinned === "boolean" ? mh.pinned : this.musicHud.pinned,
+            position: validPos,
+            compact: typeof mh.compact === "boolean" ? mh.compact : this.musicHud.compact,
+            showLyrics: typeof mh.showLyrics === "boolean" ? mh.showLyrics : this.musicHud.showLyrics,
+            style: validStyle,
+            world3dMode: valid3d,
+            scale: validScale,
+            maxWidth: validMaxW,
+          };
+        }
+        if (msg.waypointHud && typeof msg.waypointHud === "object") {
+          const wh = msg.waypointHud;
+          const pos = wh.position;
+          const validPos =
+            pos === "top-left" || pos === "top-right" || pos === "bottom-left" || pos === "bottom-right"
+              ? pos
+              : this.waypointHud.position;
+          this.waypointHud = {
+            pinned: typeof wh.pinned === "boolean" ? wh.pinned : this.waypointHud.pinned,
+            position: validPos,
+            compact: typeof wh.compact === "boolean" ? wh.compact : this.waypointHud.compact,
+            autoDeathPin: typeof wh.autoDeathPin === "boolean" ? wh.autoDeathPin : this.waypointHud.autoDeathPin,
+            activeWaypointId:
+              typeof wh.activeWaypointId === "string"
+                ? wh.activeWaypointId
+                : this.waypointHud.activeWaypointId,
+          };
+        }
+        if (msg.chatHistory && typeof msg.chatHistory === "object") {
+          const ch = msg.chatHistory;
+          this.chatHistoryConfig = {
+            mentionAlertEnabled:
+              typeof ch.mentionAlertEnabled === "boolean"
+                ? ch.mentionAlertEnabled
+                : this.chatHistoryConfig.mentionAlertEnabled,
+            mentionKeywords: Array.isArray(ch.mentionKeywords)
+              ? ch.mentionKeywords.map(String).filter(Boolean).slice(0, 16)
+              : this.chatHistoryConfig.mentionKeywords,
+          };
+        }
+        if (typeof msg.autoMuteGameMusic === "boolean") {
+          this.autoMuteGameMusic = msg.autoMuteGameMusic;
+        }
+        if (msg.privacyGuard && typeof msg.privacyGuard === "object") {
+          const pg = msg.privacyGuard;
+          this.privacyGuard = {
+            ...this.privacyGuard,
+            enabled: typeof pg.enabled === "boolean" ? pg.enabled : this.privacyGuard.enabled,
+            censorCoords: typeof pg.censorCoords === "boolean" ? pg.censorCoords : this.privacyGuard.censorCoords,
+            censorServerIp: typeof pg.censorServerIp === "boolean" ? pg.censorServerIp : this.privacyGuard.censorServerIp,
+            censorWorldName: typeof pg.censorWorldName === "boolean" ? pg.censorWorldName : this.privacyGuard.censorWorldName,
+            censorChatAndPlayers:
+              typeof pg.censorChatAndPlayers === "boolean"
+                ? pg.censorChatAndPlayers
+                : this.privacyGuard.censorChatAndPlayers,
+          };
+        }
+        const syncedPowerProfile: PowerProfileId | undefined =
+          msg.powerProfile === "eco" ||
+          msg.powerProfile === "balanced" ||
+          msg.powerProfile === "high-end" ||
+          msg.powerProfile === "custom"
+            ? msg.powerProfile
+            : undefined;
+        const syncedRenderMode: OverlayRenderModePreference | undefined =
+          msg.overlayRenderMode === "auto" ||
+          msg.overlayRenderMode === "native" ||
+          msg.overlayRenderMode === "osr"
+            ? msg.overlayRenderMode
+            : undefined;
+        const syncedBlurMode: OverlayBlurMode | undefined =
+          msg.blurMode === "auto" || msg.blurMode === "reduced" || msg.blurMode === "full"
+            ? msg.blurMode
+            : undefined;
+        if (syncedPowerProfile) {
+          this.powerProfile = syncedPowerProfile;
+        }
+        if (syncedRenderMode) {
+          this.overlayRenderModePreference = syncedRenderMode;
+        }
+        if (syncedBlurMode) {
+          this.blurMode = syncedBlurMode;
+        }
         this.emit("config-synced-from-client", {
+          overlayEnabled: typeof msg.overlayEnabled === "boolean" ? msg.overlayEnabled : undefined,
+          world3dLyricsEnabled:
+            typeof msg.world3dLyricsEnabled === "boolean" ? msg.world3dLyricsEnabled : undefined,
+          powerProfile: syncedPowerProfile,
+          overlayRenderMode: syncedRenderMode,
+          blurMode: syncedBlurMode,
           pauseOnOpen: this.pauseOnOpen,
           keybind: { ...this.overlayKeybind },
+          radialKeybind: { ...this.radialKeybind },
           hudConfig: { ...this.hudConfig },
+          streamChatHud: msg.streamChatHud ? { ...this.streamChatHud } : undefined,
+          voiceHud: msg.voiceHud ? { ...this.voiceHud } : undefined,
+          musicHud: msg.musicHud ? { ...this.musicHud } : undefined,
+          waypointHud: msg.waypointHud ? { ...this.waypointHud } : undefined,
+          chatHistory: msg.chatHistory ? { ...this.chatHistoryConfig, mentionKeywords: [...this.chatHistoryConfig.mentionKeywords] } : undefined,
+          autoMuteGameMusic: typeof msg.autoMuteGameMusic === "boolean" ? msg.autoMuteGameMusic : undefined,
+          privacyGuard: { ...this.privacyGuard },
         });
         this.emit("config-changed", {
           pauseOnOpen: this.pauseOnOpen,
           keybind: { ...this.overlayKeybind },
+          radialKeybind: { ...this.radialKeybind },
           hudConfig: { ...this.hudConfig },
+          streamChatHud: msg.streamChatHud ? { ...this.streamChatHud } : undefined,
+          privacyGuard: { ...this.privacyGuard },
         });
+        break;
+      }
+      case "compat:capabilities": {
+        const c = msg.capabilities;
+        if (c && typeof c === "object") {
+          this.compatCapabilities = {
+            modMenu: Boolean(c.modMenu),
+            iris: Boolean(c.iris),
+            oculus: Boolean(c.oculus),
+            optifine: Boolean(c.optifine),
+            litematica: Boolean(c.litematica),
+            simpleVoiceChat: Boolean(c.simpleVoiceChat),
+            melody: Boolean(c.melody),
+            xaeroMinimap: Boolean(c.xaeroMinimap),
+            xaeroWorldMap: Boolean(c.xaeroWorldMap),
+            controlling: Boolean(c.controlling),
+            searchables: Boolean(c.searchables),
+            spark: Boolean(c.spark),
+            flashback: Boolean(c.flashback),
+          };
+          this.emit("compat-capabilities", this.currentCompatCapabilities);
+        }
         break;
       }
       case "minecraft:relaunch-spec": {
@@ -712,6 +1570,10 @@ export class OverlayBridgeServer extends EventEmitter {
           mcVersion: msg.mcVersion ?? this.gameContext.mcVersion,
           loader: msg.loader ?? this.gameContext.loader,
           worldName: msg.worldName,
+          worldKey: typeof msg.worldKey === "string" && msg.worldKey.trim() ? msg.worldKey.trim() : undefined,
+          worldLabel: typeof msg.worldLabel === "string" && msg.worldLabel.trim() ? msg.worldLabel.trim() : msg.worldName,
+          scopeKind: msg.scopeKind,
+          xaeroDirHint: typeof msg.xaeroDirHint === "string" && msg.xaeroDirHint.trim() ? msg.xaeroDirHint.trim() : undefined,
           enhancedHotSwap:
             typeof msg.enhancedHotSwap === "boolean"
               ? msg.enhancedHotSwap
@@ -747,6 +1609,206 @@ export class OverlayBridgeServer extends EventEmitter {
         this.emit("hotswap-result", record);
         break;
       }
+      case "mods:runtime-list":
+        this.resolvePendingRequest(msg.requestId, {
+          modMenuInstalled: Boolean(msg.modMenuInstalled),
+          mods: Array.isArray(msg.mods) ? msg.mods : [],
+        });
+        break;
+      case "mods:open-config-result":
+        this.resolvePendingRequest(msg.requestId, {
+          modId: msg.modId,
+          success: Boolean(msg.success),
+          error: msg.error,
+        });
+        break;
+      case "graphics:status":
+        this.resolvePendingRequest(msg.requestId, msg.stack);
+        break;
+      case "resourcepacks:list":
+        this.resolvePendingRequest(msg.requestId, Array.isArray(msg.packs) ? msg.packs : []);
+        break;
+      case "resourcepacks:apply-result":
+        this.resolvePendingRequest(msg.requestId, {
+          success: Boolean(msg.success),
+          error: msg.error,
+        });
+        break;
+      case "keybinds:list":
+        this.resolvePendingRequest(msg.requestId, {
+          controllingInstalled: Boolean(msg.controllingInstalled),
+          searchablesInstalled: Boolean(msg.searchablesInstalled),
+          keybinds: Array.isArray(msg.keybinds) ? msg.keybinds : [],
+        });
+        break;
+      case "keybinds:rebind-result":
+        this.resolvePendingRequest(msg.requestId, {
+          success: Boolean(msg.success),
+          error: msg.error,
+        });
+        break;
+      case "svc:state": {
+        const s = msg.state;
+        if (s && typeof s === "object") {
+          this.svcState = {
+            installed: Boolean(s.installed),
+            connected: Boolean(s.connected),
+            muted: Boolean(s.muted),
+            deafened: Boolean(s.deafened),
+            speakingSelf: Boolean(s.speakingSelf),
+            masterVolume: typeof s.masterVolume === "number" ? s.masterVolume : 1.0,
+            group: s.group && typeof s.group === "object" ? { ...s.group } : null,
+            speakers: Array.isArray(s.speakers) ? s.speakers.map(String) : [],
+            players: Array.isArray(s.players) ? s.players : [],
+            updatedAt: new Date().toISOString(),
+          };
+          if (msg.requestId) {
+            this.resolvePendingRequest(msg.requestId, this.currentSvcState);
+          }
+          this.emit("svc-state", this.currentSvcState);
+        }
+        break;
+      }
+      case "svc:action-result":
+        if (msg.requestId) {
+          this.resolvePendingRequest(msg.requestId, {
+            success: Boolean(msg.success),
+            error: msg.error,
+          });
+        }
+        break;
+      case "flashback:state": {
+        const s = msg.state;
+        if (s && typeof s === "object") {
+          const rawCfg: Partial<FlashbackConfigSnapshot> =
+            s.config && typeof s.config === "object" ? s.config : {};
+          const markers: FlashbackMarkerSummary[] = Array.isArray(s.markers)
+            ? s.markers.slice(0, 64).map((m) => ({
+                tick: Number.isFinite(Number(m?.tick)) ? Math.round(Number(m.tick)) : 0,
+                colour: Number.isFinite(Number(m?.colour)) ? Math.round(Number(m.colour)) : 0xffffff,
+                description: typeof m?.description === "string" ? m.description.slice(0, 160) : "",
+              }))
+            : [];
+          this.flashbackState = {
+            installed: Boolean(s.installed),
+            mode: normalizeFlashbackMode(s.mode),
+            inWorld: Boolean(s.inWorld),
+            recordedTicks: Number.isFinite(Number(s.recordedTicks)) ? Math.max(0, Math.round(Number(s.recordedTicks))) : 0,
+            chunkCount: Number.isFinite(Number(s.chunkCount)) ? Math.max(0, Math.round(Number(s.chunkCount))) : 0,
+            markerCount: Number.isFinite(Number(s.markerCount)) ? Math.max(0, Math.round(Number(s.markerCount))) : 0,
+            markers,
+            worldName: typeof s.worldName === "string" ? s.worldName : "",
+            replayTick: Number.isFinite(Number(s.replayTick)) ? Math.max(0, Math.round(Number(s.replayTick))) : 0,
+            replayTotalTicks: Number.isFinite(Number(s.replayTotalTicks)) ? Math.max(0, Math.round(Number(s.replayTotalTicks))) : 0,
+            replayPaused: Boolean(s.replayPaused),
+            replayTickRate: Number.isFinite(Number(s.replayTickRate)) ? Number(s.replayTickRate) : 20,
+            exportProgress: Number.isFinite(Number(s.exportProgress)) ? Math.max(0, Number(s.exportProgress)) : 0,
+            exportTotal: Number.isFinite(Number(s.exportTotal)) ? Math.max(0, Number(s.exportTotal)) : 0,
+            exportWidth: Number.isFinite(Number(s.exportWidth)) ? Math.max(0, Math.round(Number(s.exportWidth))) : 0,
+            exportHeight: Number.isFinite(Number(s.exportHeight)) ? Math.max(0, Math.round(Number(s.exportHeight))) : 0,
+            replayFolder: typeof s.replayFolder === "string" ? s.replayFolder : "",
+            supportsDistantHorizons: Boolean(s.supportsDistantHorizons),
+            isBobbyLoaded: Boolean(s.isBobbyLoaded),
+            incompatibleMods: Array.isArray(s.incompatibleMods) ? s.incompatibleMods.map(String).slice(0, 32) : [],
+            config: {
+              automaticallyStart: Boolean(rawCfg.automaticallyStart),
+              automaticallyFinish: Boolean(rawCfg.automaticallyFinish),
+              showRecordingToasts: rawCfg.showRecordingToasts !== false,
+              quicksave: Boolean(rawCfg.quicksave),
+              markDimensionChanges: rawCfg.markDimensionChanges !== false,
+              recordFirstPerson: Boolean(rawCfg.recordFirstPerson),
+              recordVoiceChat: rawCfg.recordVoiceChat !== false,
+              useSystemFFmpeg: Boolean(rawCfg.useSystemFFmpeg),
+              hasSimpleVoiceChat: Boolean(rawCfg.hasSimpleVoiceChat),
+            },
+          };
+          if (msg.requestId) {
+            this.resolvePendingRequest(msg.requestId, this.currentFlashbackState);
+          }
+          this.emit("flashback-state", this.currentFlashbackState);
+        }
+        break;
+      }
+      case "flashback:action-result":
+        if (msg.requestId) {
+          this.resolvePendingRequest(msg.requestId, {
+            success: Boolean(msg.success),
+            error: msg.error,
+          });
+        }
+        break;
+      case "server:info": {
+        const info: ServerInfoSnapshot = {
+          ...(msg.info || ({} as any)),
+          inWorld: Boolean(msg.info?.inWorld),
+          isSingleplayer: Boolean(msg.info?.isSingleplayer),
+          name: String(msg.info?.name || ""),
+          ip: String(msg.info?.ip || ""),
+          motd: String(msg.info?.motd || ""),
+          version: String(msg.info?.version || ""),
+          serverBrand: String(msg.info?.serverBrand || ""),
+          iconBase64: typeof msg.info?.iconBase64 === "string" ? msg.info.iconBase64 : undefined,
+          pingMs: Number(msg.info?.pingMs ?? -1),
+          estimatedTps: Number(msg.info?.estimatedTps ?? 20),
+          playerCount: Number(msg.info?.playerCount ?? 0),
+          players: Array.isArray(msg.info?.players) ? msg.info.players : [],
+          updatedAt: new Date().toISOString(),
+        };
+        this.resolvePendingRequest(msg.requestId, info);
+        break;
+      }
+      case "chat:history-list":
+        this.resolvePendingRequest(msg.requestId, {
+          activeWorldKey: typeof msg.activeWorldKey === "string" ? msg.activeWorldKey : "",
+          activeWorldLabel: typeof msg.activeWorldLabel === "string" ? msg.activeWorldLabel : "",
+          selectedWorldKey: typeof msg.selectedWorldKey === "string" ? msg.selectedWorldKey : "",
+          availableWorlds: Array.isArray(msg.availableWorlds) ? msg.availableWorlds : [],
+          entries: Array.isArray(msg.entries) ? msg.entries : [],
+        });
+        break;
+      case "chat:message":
+        if (msg.entry && typeof msg.entry === "object") {
+          this.emit("chat-message", msg.entry as ChatHistoryEntry);
+        }
+        break;
+      case "world:player-death":
+        this.emit("player-death", {
+          x: Math.round(Number(msg.x) || 0),
+          y: Math.round(Number(msg.y) || 64),
+          z: Math.round(Number(msg.z) || 0),
+          dimension: typeof msg.dimension === "string" ? msg.dimension : "overworld",
+          worldName: typeof msg.worldName === "string" ? msg.worldName : undefined,
+          worldKey: typeof msg.worldKey === "string" && msg.worldKey.trim() ? msg.worldKey.trim() : undefined,
+        });
+        break;
+      case "diagnostics:scan-result": {
+        const res: LagDiagnosticsSnapshot = {
+          ...(msg.result || ({} as any)),
+          inWorld: Boolean(msg.result?.inWorld),
+          fps: Number(msg.result?.fps ?? 0),
+          estimatedTps: Number(msg.result?.estimatedTps ?? 20),
+          memoryUsedMb: Number(msg.result?.memoryUsedMb ?? 0),
+          memoryMaxMb: Number(msg.result?.memoryMaxMb ?? 0),
+          memoryPercent: Number(msg.result?.memoryPercent ?? 0),
+          loadedChunksScanned: Number(msg.result?.loadedChunksScanned ?? 0),
+          totalEntities: Number(msg.result?.totalEntities ?? 0),
+          totalBlockEntities: Number(msg.result?.totalBlockEntities ?? 0),
+          topEntities: Array.isArray(msg.result?.topEntities) ? msg.result.topEntities : [],
+          topEntityChunks: Array.isArray(msg.result?.topEntityChunks) ? msg.result.topEntityChunks : [],
+          topBlockEntities: Array.isArray(msg.result?.topBlockEntities) ? msg.result.topBlockEntities : [],
+          topBlockEntityChunks: Array.isArray(msg.result?.topBlockEntityChunks) ? msg.result.topBlockEntityChunks : [],
+          spark: msg.result?.spark ?? { installed: false, apiAvailable: false },
+          scannedAt: new Date().toISOString(),
+        };
+        this.resolvePendingRequest(msg.requestId, res);
+        break;
+      }
+      case "diagnostics:command-result":
+        this.resolvePendingRequest(msg.requestId, {
+          success: Boolean(msg.success),
+          error: msg.error,
+        });
+        break;
     }
   }
 
