@@ -3,6 +3,7 @@ package dev.loadmoder.companion.mixin;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.loadmoder.companion.LoadModerCompanionMod;
 import dev.loadmoder.companion.bridge.OverlayProtocol;
+import dev.loadmoder.companion.config.LoadModerKeyMappings;
 import dev.loadmoder.companion.config.OverlayClientConfig;
 import dev.loadmoder.companion.gui.LoadModerConfigScreen;
 import net.minecraft.client.KeyboardHandler;
@@ -24,6 +25,12 @@ public abstract class KeyboardMixin {
     //? if >=26.1 {
     @Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void loadmoder$keyPress(long window, int action, KeyEvent keyEvent, CallbackInfo ci) {
+        if (!LoadModerCompanionMod.isCompanionOverlayActive()) {
+            if (action == InputConstants.RELEASE && LoadModerKeyMappings.tryCommitPendingStandaloneModifier(keyEvent.key())) {
+                ci.cancel();
+            }
+            return;
+        }
         List<String> mods = new ArrayList<>(3);
         if (keyEvent.hasShiftDown()) mods.add("shift");
         if (keyEvent.hasControlDown()) mods.add("control");
@@ -42,8 +49,15 @@ public abstract class KeyboardMixin {
 
     @Inject(method = "charTyped", at = @At("HEAD"), cancellable = true)
     private void loadmoder$charTyped(long window, CharacterEvent charEvent, CallbackInfo ci) {
+        if (!LoadModerCompanionMod.isCompanionOverlayActive()) {
+            return;
+        }
         LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
         if (mod == null || !mod.isOverlayVisible() || mod.getBridgeClient() == null) {
+            return;
+        }
+        if (mod.isNativeOverlayActive()) {
+            ci.cancel();
             return;
         }
         mod.getBridgeClient().sendText(OverlayProtocol.buildKeyMessage("char", charEvent.codepointAsString()));
@@ -52,6 +66,12 @@ public abstract class KeyboardMixin {
     //?} else {
     /*@Inject(method = "keyPress", at = @At("HEAD"), cancellable = true)
     private void loadmoder$keyPress(long window, int key, int scancode, int action, int modifiers, CallbackInfo ci) {
+        if (!LoadModerCompanionMod.isCompanionOverlayActive()) {
+            if (action == InputConstants.RELEASE && LoadModerKeyMappings.tryCommitPendingStandaloneModifier(key)) {
+                ci.cancel();
+            }
+            return;
+        }
         List<String> mods = new ArrayList<>(3);
         boolean shiftDown = (modifiers & 1) != 0;
         boolean ctrlDown = (modifiers & 2) != 0;
@@ -64,8 +84,15 @@ public abstract class KeyboardMixin {
 
     @Inject(method = "charTyped", at = @At("HEAD"), cancellable = true)
     private void loadmoder$charTyped(long window, int codePoint, int modifiers, CallbackInfo ci) {
+        if (!LoadModerCompanionMod.isCompanionOverlayActive()) {
+            return;
+        }
         LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
         if (mod == null || !mod.isOverlayVisible() || mod.getBridgeClient() == null) {
+            return;
+        }
+        if (mod.isNativeOverlayActive()) {
+            ci.cancel();
             return;
         }
         String ch = new String(Character.toChars(codePoint));
@@ -89,22 +116,36 @@ public abstract class KeyboardMixin {
             return;
         }
 
-        // Let LoadModerConfigScreen capture custom keybinds cleanly without triggering overlay toggle
+        // Let Minecraft Controls / Key Binds screens (including Controlling mod) & LoadModerConfigScreen capture keybinds freely
         Minecraft mc = Minecraft.getInstance();
-        if (mc != null) {
-            //? if >=26.1 {
-            if (mc.gui != null && mc.gui.screen() instanceof LoadModerConfigScreen) {
-                return;
+        if (isKeybindConfigScreenOpen(mc)) {
+            if (action == InputConstants.RELEASE && LoadModerKeyMappings.tryCommitPendingStandaloneModifier(key)) {
+                ci.cancel();
             }
-            //?} else {
-            /*if (mc.screen instanceof LoadModerConfigScreen) {
-                return;
-            }*/
-            //?}
+            return;
         }
+        LoadModerKeyMappings.clearPendingStandaloneModifier();
 
         OverlayClientConfig cfg = OverlayClientConfig.getInstance();
-        if (action == InputConstants.PRESS && cfg.getKeybind().matches(key, shiftDown, ctrlDown, altDown)) {
+        if (action == InputConstants.PRESS && LoadModerKeyMappings.matchesRadialKey(key, shiftDown, ctrlDown, altDown)) {
+            if (!mod.isOverlayVisible() && mod.isBridgeConnected() && cfg.isOverlayEnabled()) {
+                mod.setRadialWheelHeld(true);
+                ci.cancel();
+                return;
+            }
+        }
+        if (action == InputConstants.RELEASE && mod.isRadialWheelHeld() && LoadModerKeyMappings.isRadialReleaseKey(key)) {
+            mod.setRadialWheelHeld(false);
+            ci.cancel();
+            return;
+        }
+        if (action == InputConstants.PRESS && key == InputConstants.KEY_ESCAPE && mod.isRadialWheelHeld()) {
+            mod.setRadialWheelHeld(false);
+            ci.cancel();
+            return;
+        }
+
+        if (action == InputConstants.PRESS && LoadModerKeyMappings.matchesToggleKey(key, shiftDown, ctrlDown, altDown)) {
             if (mod.isOverlayVisible() || (mod.isBridgeConnected() && cfg.isOverlayEnabled())) {
                 mod.toggleOverlay();
                 ci.cancel();
@@ -117,7 +158,15 @@ public abstract class KeyboardMixin {
         }
 
         if (action == InputConstants.PRESS && key == InputConstants.KEY_ESCAPE) {
+            if (mod.isRadialWheelHeld()) {
+                mod.setRadialWheelHeld(false);
+            }
             mod.setOverlayVisible(false);
+            ci.cancel();
+            return;
+        }
+
+        if (mod.isNativeOverlayActive()) {
             ci.cancel();
             return;
         }
@@ -128,6 +177,20 @@ public abstract class KeyboardMixin {
             mod.getBridgeClient().sendText(OverlayProtocol.buildKeyMessage(eventType, keyCode, modifiers));
         }
         ci.cancel();
+    }
+
+    private static boolean isKeybindConfigScreenOpen(Minecraft mc) {
+        if (mc == null) return false;
+        Object currentScreen;
+        //? if >=26.1 {
+        currentScreen = mc.gui != null ? mc.gui.screen() : null;
+        //?} else {
+        /*currentScreen = mc.screen;*/
+        //?}
+        if (currentScreen == null) return false;
+        if (currentScreen instanceof LoadModerConfigScreen) return true;
+        String simpleName = currentScreen.getClass().getSimpleName();
+        return simpleName.contains("KeyBinds") || simpleName.contains("Controls");
     }
 
     private static String mapKey(int key, int asciiKeycode) {

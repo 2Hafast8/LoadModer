@@ -982,7 +982,6 @@ public final class RuntimeModHotSwapper {
             }
 
             if (!alreadyLoadedTargets.isEmpty()) {
-                // 3B primary attempt: attach Instrumentation agent and retransform loaded classes
                 Instrumentation inst = HotSwapAgent.ensureAttached();
                 HotSwapAgent.RetransformResult retransform = HotSwapAgent.retransformWithMixin(inst, alreadyLoadedTargets);
                 if (retransform.success()) {
@@ -1664,7 +1663,7 @@ public final class RuntimeModHotSwapper {
         }
         if (normPaths.isEmpty()) return;
 
-        // 1. Remove code source paths from KnotClassDelegate so future lookups never resolve deleted JAR
+        // Remove code source paths from KnotClassDelegate so future lookups never resolve deleted JAR
         try {
             ClassLoader knotLoader = FabricLauncherBase.getLauncher().getTargetClassLoader();
             Field delegateField = knotLoader.getClass().getDeclaredField("delegate");
@@ -1692,7 +1691,7 @@ public final class RuntimeModHotSwapper {
             LOGGER.debug("KnotClassDelegate codeSource cleanup note: {}", ex.getMessage());
         }
 
-        // 2. Best-effort close ZipFileSystem root held by ModContainerImpl so Windows releases JAR file locks
+        // Best-effort close ZipFileSystem root held by ModContainerImpl so Windows releases JAR file locks
         if (container != null) {
             try {
                 Field rootsField = container.getClass().getDeclaredField("roots");

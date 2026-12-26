@@ -51,6 +51,11 @@ sourceSets {
     main {
         if (modLoader == "fabric") {
             java.srcDir(rootProject.file("src/compileOnlyStubs/java"))
+            if (isUnobfuscated) {
+                java.srcDir(rootProject.file("src/compileOnlyStubsSodium26/java"))
+            } else {
+                java.srcDir(rootProject.file("src/compileOnlyStubsSodiumLegacy/java"))
+            }
         }
     }
 }
@@ -136,13 +141,20 @@ tasks.processResources {
         "neoforge" -> {
             exclude("fabric.mod.json", "META-INF/mods.toml")
             filesMatching("META-INF/neoforge.mods.toml") { expand(props) }
+            filesMatching("loadmoder-companion.mixins.json") {
+                filter { line ->
+                    if (line.contains("KeyMappingBypassMixin")) null else line
+                }
+            }
         }
         "forge" -> {
             exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
             filesMatching("META-INF/mods.toml") { expand(props) }
             filesMatching("loadmoder-companion.mixins.json") {
                 filter { line ->
-                    if (line.trim().startsWith("\"package\":")) {
+                    if (line.contains("KeyMappingBypassMixin")) {
+                        null
+                    } else if (line.trim().startsWith("\"package\":")) {
                         "$line\n  \"refmap\": \"loadmoder-companion.refmap.json\","
                     } else {
                         line
@@ -169,4 +181,8 @@ tasks.jar {
     from(rootProject.file("LICENSE")) {
         rename { "${it}_$modId" }
     }
+}
+
+tasks.named<Jar>("sourcesJar") {
+    exclude("com/terraformersmc/**", "net/caffeinemc/**")
 }

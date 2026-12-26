@@ -6,7 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.GameRenderState;
 //?} else {
-/*import net.minecraft.client.gui.GuiGraphics;*/
+/*import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.gui.GuiGraphics;*/
 //?}
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Final;
@@ -29,54 +30,214 @@ public abstract class GameRendererMixin {
 
     @Inject(method = "extract", at = @At("TAIL"))
     private void loadmoder$extractOverlay(CallbackInfo ci) {
-        LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
-        if (mod == null || minecraft == null) {
+        if (!LoadModerCompanionMod.isCompanionOverlayActive()) {
             return;
         }
-        boolean showOverlay = mod.isOverlayVisible();
-        boolean showPinnedHud = !showOverlay
-            && !gameRenderState.guiRenderState.isHudHidden
+        LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
+        if (mod == null || minecraft == null || gameRenderState == null || gameRenderState.guiRenderState == null) {
+            return;
+        }
+        boolean hudHidden = gameRenderState.guiRenderState.isHudHidden;
+        mod.setLastHudHidden(hudHidden);
+        boolean cleanCapture = mod.isCleanCaptureActive();
+        boolean nativeOverlay = mod.isNativeOverlayActive();
+        boolean showOverlay = mod.isOverlayVisible() && !cleanCapture && !nativeOverlay;
+        boolean showRadial = !mod.isOverlayVisible() && mod.isRadialWheelHeld();
+        boolean showPinnedHud = !mod.isOverlayVisible()
+            && !cleanCapture
+            && !hudHidden
             && mod.shouldRenderPinnedHud(minecraft);
-        if (!showOverlay && !showPinnedHud) {
+        boolean showStreamChatHud = !mod.isOverlayVisible()
+            && !cleanCapture
+            && !hudHidden
+            && mod.shouldRenderStreamChatHud(minecraft);
+        boolean showVoiceHud = !mod.isOverlayVisible()
+            && !cleanCapture
+            && !hudHidden
+            && mod.shouldRenderPinnedVoiceHud(minecraft);
+        boolean showMusicHud = !mod.isOverlayVisible()
+            && !cleanCapture
+            && !hudHidden
+            && mod.shouldRenderPinnedMusicHud(minecraft);
+        boolean showWaypointHud = !mod.isOverlayVisible()
+            && !cleanCapture
+            && !hudHidden
+            && mod.shouldRenderPinnedWaypointHud(minecraft);
+        if (!showOverlay && !showPinnedHud && !showStreamChatHud && !showVoiceHud && !showMusicHud && !showWaypointHud && !showRadial) {
             return;
         }
         GuiGraphicsExtractor graphics = new GuiGraphicsExtractor(minecraft, gameRenderState.guiRenderState, 0, 0);
-        graphics.nextStratum();
+        if (showOverlay || showRadial) {
+            graphics.nextStratum();
+        }
         if (showOverlay) {
             mod.getRenderer().render(minecraft, graphics);
         } else {
-            mod.getRenderer().renderPinnedHud(
-                minecraft,
-                graphics,
-                mod.getLatestTelemetry(),
-                dev.loadmoder.companion.config.OverlayClientConfig.getInstance().getHudConfig()
-            );
+            var cfg = dev.loadmoder.companion.config.OverlayClientConfig.getInstance();
+            if (showPinnedHud) {
+                mod.getRenderer().renderPinnedHud(
+                    minecraft,
+                    graphics,
+                    mod.getLatestTelemetry(),
+                    cfg.getHudConfig()
+                );
+            }
+            if (showStreamChatHud) {
+                mod.getRenderer().renderPinnedStreamChatHud(
+                    minecraft,
+                    graphics,
+                    mod.getStreamChatEntries(),
+                    mod.isStreamChatConnected(),
+                    cfg.getStreamChatHud(),
+                    mod.getLatestTelemetry(),
+                    cfg.getHudConfig(),
+                    showPinnedHud
+                );
+            }
+            if (showVoiceHud) {
+                mod.getRenderer().renderPinnedVoiceHud(
+                    minecraft,
+                    graphics,
+                    mod.getLatestSvcState(),
+                    cfg.getVoiceHud(),
+                    mod.getLatestTelemetry(),
+                    cfg.getHudConfig(),
+                    showPinnedHud
+                );
+            }
+            if (showMusicHud) {
+                mod.getRenderer().renderPinnedMusicHud(
+                    minecraft,
+                    graphics,
+                    mod.getLatestMusicHudState(),
+                    cfg.getMusicHud(),
+                    mod.getLatestTelemetry(),
+                    cfg.getHudConfig(),
+                    showPinnedHud
+                );
+            }
+            if (showWaypointHud) {
+                mod.getRenderer().renderPinnedWaypointHud(
+                    minecraft,
+                    graphics,
+                    mod.getActiveWaypointTarget(),
+                    cfg.getWaypointHud(),
+                    mod.getLatestTelemetry(),
+                    cfg.getHudConfig(),
+                    showPinnedHud
+                );
+            }
+            if (showRadial) {
+                mod.getRenderer().renderRadialWheel(
+                    minecraft,
+                    graphics,
+                    mod.getRadialMouseGuiX(),
+                    mod.getRadialMouseGuiY(),
+                    cfg.getRadialSlots()
+                );
+            }
         }
     }
     //?} else {
     /*@Inject(method = "render", at = @At("TAIL"))
     private void loadmoder$renderOverlay(CallbackInfo ci) {
+        if (!LoadModerCompanionMod.isCompanionOverlayActive()) {
+            return;
+        }
         LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
-        if (mod == null || minecraft == null) {
+        if (mod == null || minecraft == null || minecraft.renderBuffers() == null) {
             return;
         }
-        boolean showOverlay = mod.isOverlayVisible();
-        boolean showPinnedHud = !showOverlay && mod.shouldRenderPinnedHud(minecraft);
-        if (!showOverlay && !showPinnedHud) {
+        boolean cleanCapture = mod.isCleanCaptureActive();
+        boolean nativeOverlay = mod.isNativeOverlayActive();
+        boolean showOverlay = mod.isOverlayVisible() && !cleanCapture && !nativeOverlay;
+        boolean showRadial = !mod.isOverlayVisible() && mod.isRadialWheelHeld();
+        boolean showPinnedHud = !mod.isOverlayVisible() && !cleanCapture && mod.shouldRenderPinnedHud(minecraft);
+        boolean showStreamChatHud = !mod.isOverlayVisible() && !cleanCapture && mod.shouldRenderStreamChatHud(minecraft);
+        boolean showVoiceHud = !mod.isOverlayVisible() && !cleanCapture && mod.shouldRenderPinnedVoiceHud(minecraft);
+        boolean showMusicHud = !mod.isOverlayVisible() && !cleanCapture && mod.shouldRenderPinnedMusicHud(minecraft);
+        boolean showWaypointHud = !mod.isOverlayVisible() && !cleanCapture && mod.shouldRenderPinnedWaypointHud(minecraft);
+        if (!showOverlay && !showPinnedHud && !showStreamChatHud && !showVoiceHud && !showMusicHud && !showWaypointHud && !showRadial) {
             return;
         }
-        GuiGraphics graphics = new GuiGraphics(minecraft, minecraft.renderBuffers().bufferSource());
-        if (showOverlay) {
-            mod.getRenderer().render(minecraft, graphics);
-        } else {
-            mod.getRenderer().renderPinnedHud(
-                minecraft,
-                graphics,
-                mod.getLatestTelemetry(),
-                dev.loadmoder.companion.config.OverlayClientConfig.getInstance().getHudConfig()
-            );
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableDepthTest();
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+        try {
+            GuiGraphics graphics = new GuiGraphics(minecraft, minecraft.renderBuffers().bufferSource());
+            if (showOverlay) {
+                mod.getRenderer().render(minecraft, graphics);
+            } else {
+                var cfg = dev.loadmoder.companion.config.OverlayClientConfig.getInstance();
+                if (showPinnedHud) {
+                    mod.getRenderer().renderPinnedHud(
+                        minecraft,
+                        graphics,
+                        mod.getLatestTelemetry(),
+                        cfg.getHudConfig()
+                    );
+                }
+                if (showStreamChatHud) {
+                    mod.getRenderer().renderPinnedStreamChatHud(
+                        minecraft,
+                        graphics,
+                        mod.getStreamChatEntries(),
+                        mod.isStreamChatConnected(),
+                        cfg.getStreamChatHud(),
+                        mod.getLatestTelemetry(),
+                        cfg.getHudConfig(),
+                        showPinnedHud
+                    );
+                }
+                if (showVoiceHud) {
+                    mod.getRenderer().renderPinnedVoiceHud(
+                        minecraft,
+                        graphics,
+                        mod.getLatestSvcState(),
+                        cfg.getVoiceHud(),
+                        mod.getLatestTelemetry(),
+                        cfg.getHudConfig(),
+                        showPinnedHud
+                    );
+                }
+                if (showMusicHud) {
+                    mod.getRenderer().renderPinnedMusicHud(
+                        minecraft,
+                        graphics,
+                        mod.getLatestMusicHudState(),
+                        cfg.getMusicHud(),
+                        mod.getLatestTelemetry(),
+                        cfg.getHudConfig(),
+                        showPinnedHud
+                    );
+                }
+                if (showWaypointHud) {
+                    mod.getRenderer().renderPinnedWaypointHud(
+                        minecraft,
+                        graphics,
+                        mod.getActiveWaypointTarget(),
+                        cfg.getWaypointHud(),
+                        mod.getLatestTelemetry(),
+                        cfg.getHudConfig(),
+                        showPinnedHud
+                    );
+                }
+                if (showRadial) {
+                    mod.getRenderer().renderRadialWheel(
+                        minecraft,
+                        graphics,
+                        mod.getRadialMouseGuiX(),
+                        mod.getRadialMouseGuiY(),
+                        cfg.getRadialSlots()
+                    );
+                }
+            }
+            graphics.flush();
+        } finally {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.enableDepthTest();
         }
-        graphics.flush();
     }*/
     //?}
 }

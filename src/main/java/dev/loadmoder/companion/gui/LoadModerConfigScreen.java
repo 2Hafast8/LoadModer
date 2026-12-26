@@ -8,11 +8,16 @@ import dev.loadmoder.companion.config.OverlayClientConfig;
 import dev.loadmoder.companion.hotswap.HotSwapAgent;
 import dev.loadmoder.companion.platform.PlatformBridge;
 import net.minecraft.client.Minecraft;
-//? if >=26.1 {
+//? if >=26.4 {
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.resources.Identifier;
+//?} elif >=26.1 {
+/*import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.Identifier;*/
 //?} else {
 /*import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;*/
@@ -27,17 +32,17 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Pure vanilla 4-tab responsive in-game settings screen (zero external GUI library dependencies).
- * Features the official LoadModer logo, Pinned HUD controls, graphics/performance tuning,
- * live system telemetry & guide, and developer credits across MC 1.20.1 - 26.3.
+ * Pure vanilla 5-tab responsive in-game settings screen (zero external GUI library dependencies)
+ * across MC 1.20.1 - 26.4.1.
  */
 public final class LoadModerConfigScreen extends Screen {
     private static final int TAB_OVERLAY = 0;
-    private static final int TAB_PERF = 1;
-    private static final int TAB_INFO = 2;
-    private static final int TAB_ABOUT = 3;
+    private static final int TAB_HUD = 1;
+    private static final int TAB_PERF = 2;
+    private static final int TAB_INFO = 3;
+    private static final int TAB_ABOUT = 4;
 
-    private static final String MOD_VERSION = "0.1.0";
+    private static final String MOD_VERSION = "2.0.0";
     private static final String GITHUB_REPO_URL = "https://github.com/2Hafast8/LoadModer";
     private static final String GITHUB_ISSUES_URL = "https://github.com/2Hafast8/LoadModer/issues";
 
@@ -63,20 +68,26 @@ public final class LoadModerConfigScreen extends Screen {
 
     private final Screen parent;
     private final OverlayClientConfig config = OverlayClientConfig.getInstance();
-    private final GraphicsCompatDetector.DetectedGraphicsStack graphicsStack = GraphicsCompatDetector.detect();
+    private final GraphicsCompatDetector.DetectedGraphicsStack graphicsStack = GraphicsCompatDetector.getCached();
+
+    private static final int CAPTURE_NONE = 0;
+    private static final int CAPTURE_OVERLAY = 1;
+    private static final int CAPTURE_RADIAL = 2;
 
     private int activeTab = TAB_OVERLAY;
-    private boolean capturingKeybind = false;
+    private int captureTarget = CAPTURE_NONE;
     private String statusBanner = null;
     private int scrollOffset = 0;
     private int contentHeight = 0;
 
-    // Cached layout bounds computed in init()
     private int panelLeft;
     private int panelRight;
     private int panelWidth;
     private int contentTop;
     private int contentBottom;
+
+    private record WrappedGuideSection(String heading, List<List<FormattedCharSequence>> bullets) {}
+    private List<WrappedGuideSection> cachedInfoSections = List.of();
 
     public LoadModerConfigScreen(Screen parent) {
         super(Component.literal("LoadModer Companion"));
@@ -94,19 +105,20 @@ public final class LoadModerConfigScreen extends Screen {
         this.contentTop = 76;
         this.contentBottom = Math.max(this.contentTop + 72, this.height - 46);
 
-        // 4 Responsive Tabs evenly distributed across panelWidth
         int tabGap = 4;
-        int tabW = (this.panelWidth - (tabGap * 3)) / 4;
+        int tabCount = 5;
+        int tabW = (this.panelWidth - (tabGap * (tabCount - 1))) / tabCount;
         String[] tabLabels = {
             activeTab == TAB_OVERLAY ? "> Overlay" : "Overlay",
+            activeTab == TAB_HUD ? "> HUD" : "HUD",
             activeTab == TAB_PERF ? "> Performa" : "Performa",
             activeTab == TAB_INFO ? "> Info" : "Info",
             activeTab == TAB_ABOUT ? "> Tentang" : "Tentang"
         };
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < tabCount; i++) {
             final int tabIdx = i;
             int tx = this.panelLeft + i * (tabW + tabGap);
-            int w = (i == 3) ? (this.panelRight - tx) : tabW;
+            int w = (i == tabCount - 1) ? (this.panelRight - tx) : tabW;
             addRenderableWidget(
                 Button.builder(Component.literal(tabLabels[i]), b -> switchTab(tabIdx))
                     .bounds(tx, tabY, w, 20)
@@ -114,7 +126,9 @@ public final class LoadModerConfigScreen extends Screen {
             );
         }
 
-        // Compute content height first, clamp scrollOffset, then place scrollable widgets
+        if (activeTab == TAB_INFO) {
+            rebuildInfoTabCache();
+        }
         this.contentHeight = computeContentHeight();
         int maxScroll = getMaxScroll();
         if (this.scrollOffset > maxScroll) this.scrollOffset = maxScroll;
@@ -126,13 +140,14 @@ public final class LoadModerConfigScreen extends Screen {
 
         if (activeTab == TAB_OVERLAY) {
             buildOverlayTabWidgets(innerX, innerW, baseY);
+        } else if (activeTab == TAB_HUD) {
+            buildHudTabWidgets(innerX, innerW, baseY);
         } else if (activeTab == TAB_PERF) {
             buildPerfTabWidgets(innerX, innerW, baseY);
         } else if (activeTab == TAB_ABOUT) {
             buildAboutTabWidgets(innerX, innerW, baseY);
         }
 
-        // Fixed Footer Action Buttons
         int footerY = this.height - 28;
         int doneW = Math.min(180, this.panelWidth - 16);
         addRenderableWidget(
@@ -145,48 +160,70 @@ public final class LoadModerConfigScreen extends Screen {
     private void buildOverlayTabWidgets(int x, int w, int y) {
         int gap = 6;
         int halfW = (w - gap) / 2;
-        int thirdW = (w - gap * 2) / 3;
 
-        // Section 1 header sits at y..y+14
         int row1 = y + 16;
         int resetW = Math.min(92, w / 3);
         int bindW = w - resetW - gap;
 
-        String keyLabel = capturingKeybind
+        String keyLabel = captureTarget == CAPTURE_OVERLAY
             ? "Tekan tombol... (ESC batal)"
             : "Keybind Overlay: " + config.getKeybind().displayLabel();
         addScrollableButton(keyLabel, x, row1, bindW, 20, b -> {
-            capturingKeybind = !capturingKeybind;
-            statusBanner = capturingKeybind
-                ? "Tekan kombinasi tombol baru (contoh: Shift+Tab, Alt+O, F9)..."
+            captureTarget = (captureTarget == CAPTURE_OVERLAY) ? CAPTURE_NONE : CAPTURE_OVERLAY;
+            statusBanner = captureTarget == CAPTURE_OVERLAY
+                ? "Tekan kombinasi tombol baru (contoh: Shift+Tab, RightShift, F8)..."
                 : null;
             rebuild();
         });
         addScrollableButton("Reset Default", x + bindW + gap, row1, resetW, 20, b -> {
-            capturingKeybind = false;
+            captureTarget = CAPTURE_NONE;
             config.setKeybind(OverlayClientConfig.OverlayKeybind.defaultBind());
             saveAndSync();
-            statusBanner = "Keybind dikembalikan ke Shift+Tab.";
+            statusBanner = "Keybind Overlay dikembalikan ke Shift+Tab.";
             rebuild();
         });
 
         int row2 = row1 + 24;
+        String radialLabel = captureTarget == CAPTURE_RADIAL
+            ? "Tekan tombol... (ESC batal)"
+            : "Radial Wheel: " + config.getRadialKeybind().displayLabel();
+        addScrollableButton(radialLabel, x, row2, bindW, 20, b -> {
+            captureTarget = (captureTarget == CAPTURE_RADIAL) ? CAPTURE_NONE : CAPTURE_RADIAL;
+            statusBanner = captureTarget == CAPTURE_RADIAL
+                ? "Tekan kombinasi tombol Radial Wheel baru (contoh: Alt+Q, Grave)..."
+                : null;
+            rebuild();
+        });
+        addScrollableButton("Reset Default", x + bindW + gap, row2, resetW, 20, b -> {
+            captureTarget = CAPTURE_NONE;
+            config.setRadialKeybind(OverlayClientConfig.OverlayKeybind.defaultRadialBind());
+            saveAndSync();
+            statusBanner = "Keybind Radial Wheel dikembalikan ke Alt+Q.";
+            rebuild();
+        });
+
+        int row3 = row2 + 24;
         addScrollableButton(
-            "Overlay: " + (config.isOverlayEnabled() ? "AKTIF" : "NONAKTIF"),
-            x, row2, halfW, 20,
+            "Overlay: " + (config.isOverlayEnabled() ? "AKTIF" : "MATI TOTAL"),
+            x, row3, halfW, 20,
             b -> {
-                config.setOverlayEnabled(!config.isOverlayEnabled());
-                config.save();
+                boolean nextEnabled = !config.isOverlayEnabled();
                 LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
-                if (mod != null && !config.isOverlayEnabled() && mod.isOverlayVisible()) {
-                    mod.setOverlayVisible(false);
+                if (mod != null) {
+                    mod.setMasterOverlayEnabled(nextEnabled, true);
+                } else {
+                    config.setOverlayEnabled(nextEnabled);
+                    config.save();
                 }
+                statusBanner = nextEnabled
+                    ? "Master Overlay diaktifkan — bridge menyambung ulang otomatis."
+                    : "Master Overlay dimatikan total (~0% beban MC & Desktop).";
                 rebuild();
             }
         );
         addScrollableButton(
             "Auto-Pause SP: " + (config.isPauseOnOpen() ? "AKTIF" : "NONAKTIF"),
-            x + halfW + gap, row2, w - halfW - gap, 20,
+            x + halfW + gap, row3, w - halfW - gap, 20,
             b -> {
                 config.setPauseOnOpen(!config.isPauseOnOpen());
                 saveAndSync();
@@ -194,8 +231,12 @@ public final class LoadModerConfigScreen extends Screen {
             }
         );
 
-        int row3 = row2 + 24;
-        addScrollableButton("Hubungkan Ulang Desktop", x, row3, halfW, 20, b -> {
+        int row4 = row3 + 24;
+        addScrollableButton("Hubungkan Ulang Desktop", x, row4, halfW, 20, b -> {
+            if (!config.isOverlayEnabled()) {
+                statusBanner = "Overlay sedang MATI TOTAL. Aktifkan Overlay terlebih dahulu.";
+                return;
+            }
             LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
             if (mod != null && mod.getBridgeClient() != null) {
                 mod.getBridgeClient().triggerReconnectNow();
@@ -204,27 +245,95 @@ public final class LoadModerConfigScreen extends Screen {
                 statusBanner = "Bridge client belum siap.";
             }
         });
-        addScrollableButton("Reset Semua Setelan", x + halfW + gap, row3, w - halfW - gap, 20, b -> {
-            capturingKeybind = false;
+        addScrollableButton("Reset Semua Setelan", x + halfW + gap, row4, w - halfW - gap, 20, b -> {
+            captureTarget = CAPTURE_NONE;
             config.setKeybind(OverlayClientConfig.OverlayKeybind.defaultBind());
+            config.setRadialKeybind(OverlayClientConfig.OverlayKeybind.defaultRadialBind());
+            config.setRadialSlots(OverlayClientConfig.DEFAULT_RADIAL_SLOTS);
             config.setOverlayEnabled(true);
             config.setPauseOnOpen(true);
+            config.setPrivacyGuard(OverlayClientConfig.PrivacyGuardConfig.defaultConfig());
             config.setHudConfig(OverlayClientConfig.HudPinConfig.defaultConfig());
+            config.setStreamChatHud(OverlayClientConfig.StreamChatHudConfig.defaultConfig());
+            config.setVoiceHud(OverlayClientConfig.VoiceHudConfig.defaultConfig());
+            config.setMusicHud(OverlayClientConfig.MusicHudConfig.defaultConfig());
+            config.setAutoMuteGameMusic(true);
+            config.setWorld3dLyricsEnabled(false);
+            config.setWaypointHud(OverlayClientConfig.WaypointHudConfig.defaultConfig());
+            config.setChatHistory(OverlayClientConfig.ChatHistoryConfig.defaultConfig());
             config.setGpuUploadMode(OverlayClientConfig.GpuUploadMode.DIRECT_SUBRECT);
             config.setShaderCompatMode(OverlayClientConfig.ShaderCompatMode.AUTO);
             config.setFrameQueueLimit(4);
             config.setShowDebugHud(false);
-            saveAndSync();
+            LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
+            if (mod != null) {
+                mod.syncConfigFromExternalScreen();
+            } else {
+                config.save();
+            }
             statusBanner = "Semua pengaturan dikembalikan ke setelan awal.";
             rebuild();
         });
 
-        // Section 2: Pinned In-Game HUD (y + 102 header, controls at y + 118)
-        OverlayClientConfig.HudPinConfig hud = config.getHudConfig();
-        int hudRow1 = row3 + 42;
+        OverlayClientConfig.PrivacyGuardConfig pg = config.getPrivacyGuard();
+        int privRow1 = y + 136;
         addScrollableButton(
-            "Pin HUD: " + (hud.pinned() ? "AKTIF" : "NONAKTIF"),
-            x, hudRow1, halfW, 20,
+            "Privacy Guard: " + (pg.enabled() ? "AKTIF" : "NONAKTIF"),
+            x, privRow1, halfW, 20,
+            b -> updatePrivacy(new OverlayClientConfig.PrivacyGuardConfig(
+                !pg.enabled(), pg.censorCoords(), pg.censorServerIp(),
+                pg.censorWorldName(), pg.censorChatAndPlayers()
+            ))
+        );
+        addScrollableButton(
+            "Sensor XYZ/Bioma: " + onOff(pg.censorCoords()),
+            x + halfW + gap, privRow1, w - halfW - gap, 20,
+            b -> updatePrivacy(new OverlayClientConfig.PrivacyGuardConfig(
+                pg.enabled(), !pg.censorCoords(), pg.censorServerIp(),
+                pg.censorWorldName(), pg.censorChatAndPlayers()
+            ))
+        );
+
+        OverlayClientConfig.WaypointHudConfig wh = config.getWaypointHud();
+        OverlayClientConfig.ChatHistoryConfig ch = config.getChatHistory();
+        int gpRow1 = privRow1 + 24;
+        addScrollableButton(
+            "Auto Death Pin: " + (wh.autoDeathPin() ? "AKTIF" : "NONAKTIF"),
+            x, gpRow1, halfW, 20,
+            b -> updateWaypointHud(new OverlayClientConfig.WaypointHudConfig(
+                wh.pinned(), wh.position(), wh.compact(), !wh.autoDeathPin(), wh.activeWaypointId()
+            ))
+        );
+        addScrollableButton(
+            "Mention Alert Chat: " + (ch.mentionAlertEnabled() ? "AKTIF" : "NONAKTIF"),
+            x + halfW + gap, gpRow1, w - halfW - gap, 20,
+            b -> updateChatHistory(new OverlayClientConfig.ChatHistoryConfig(
+                !ch.mentionAlertEnabled(), ch.mentionKeywords()
+            ))
+        );
+
+        int gpRow2 = gpRow1 + 24;
+        addScrollableButton(
+            "Auto-Mute Musik Game/Melody: " + (config.isAutoMuteGameMusic() ? "AKTIF" : "NONAKTIF"),
+            x, gpRow2, w, 20,
+            b -> {
+                config.setAutoMuteGameMusic(!config.isAutoMuteGameMusic());
+                saveAndSync();
+                statusBanner = "Auto-Mute Musik Game & Melody diperbarui & disinkronkan ke Desktop.";
+                rebuild();
+            }
+        );
+    }
+
+    private void buildHudTabWidgets(int x, int w, int y) {
+        int gap = 6;
+        int halfW = (w - gap) / 2;
+
+        OverlayClientConfig.HudPinConfig hud = config.getHudConfig();
+        int row1 = y + 16;
+        addScrollableButton(
+            "Telemetry HUD: " + (hud.pinned() ? "AKTIF" : "NONAKTIF"),
+            x, row1, halfW, 20,
             b -> updateHud(new OverlayClientConfig.HudPinConfig(
                 !hud.pinned(), hud.position(), hud.compact(),
                 hud.showFps(), hud.showCoords(), hud.showBiome(),
@@ -233,7 +342,7 @@ public final class LoadModerConfigScreen extends Screen {
         );
         addScrollableButton(
             "Posisi: " + formatCornerLabel(hud.position()),
-            x + halfW + gap, hudRow1, w - halfW - gap, 20,
+            x + halfW + gap, row1, w - halfW - gap, 20,
             b -> updateHud(new OverlayClientConfig.HudPinConfig(
                 hud.pinned(), nextCornerPosition(hud.position()), hud.compact(),
                 hud.showFps(), hud.showCoords(), hud.showBiome(),
@@ -241,10 +350,10 @@ public final class LoadModerConfigScreen extends Screen {
             ))
         );
 
-        int hudRow2 = hudRow1 + 24;
+        int row2 = row1 + 24;
         addScrollableButton(
-            "Ukuran HUD: " + (hud.compact() ? "Ringkas (Compact)" : "Detail Lengkap"),
-            x, hudRow2, w, 20,
+            "Tampilan Telemetry: " + (hud.compact() ? "Ringkas (Compact)" : "Detail Lengkap"),
+            x, row2, w, 20,
             b -> updateHud(new OverlayClientConfig.HudPinConfig(
                 hud.pinned(), hud.position(), !hud.compact(),
                 hud.showFps(), hud.showCoords(), hud.showBiome(),
@@ -252,61 +361,89 @@ public final class LoadModerConfigScreen extends Screen {
             ))
         );
 
-        int hudRow3 = hudRow2 + 24;
+        OverlayClientConfig.WaypointHudConfig wh = config.getWaypointHud();
+        int row3 = row2 + 24;
         addScrollableButton(
-            "FPS: " + onOff(hud.showFps()),
-            x, hudRow3, thirdW, 20,
-            b -> updateHud(new OverlayClientConfig.HudPinConfig(
-                hud.pinned(), hud.position(), hud.compact(),
-                !hud.showFps(), hud.showCoords(), hud.showBiome(),
-                hud.showMemory(), hud.showClock(), hud.showPing()
+            "Waypoint HUD: " + (wh.pinned() ? "AKTIF" : "NONAKTIF"),
+            x, row3, halfW, 20,
+            b -> updateWaypointHud(new OverlayClientConfig.WaypointHudConfig(
+                !wh.pinned(), wh.position(), wh.compact(), wh.autoDeathPin(), wh.activeWaypointId()
             ))
         );
         addScrollableButton(
-            "Koordinat: " + onOff(hud.showCoords()),
-            x + thirdW + gap, hudRow3, thirdW, 20,
-            b -> updateHud(new OverlayClientConfig.HudPinConfig(
-                hud.pinned(), hud.position(), hud.compact(),
-                hud.showFps(), !hud.showCoords(), hud.showBiome(),
-                hud.showMemory(), hud.showClock(), hud.showPing()
-            ))
-        );
-        addScrollableButton(
-            "Bioma: " + onOff(hud.showBiome()),
-            x + (thirdW + gap) * 2, hudRow3, w - (thirdW + gap) * 2, 20,
-            b -> updateHud(new OverlayClientConfig.HudPinConfig(
-                hud.pinned(), hud.position(), hud.compact(),
-                hud.showFps(), hud.showCoords(), !hud.showBiome(),
-                hud.showMemory(), hud.showClock(), hud.showPing()
+            "Posisi: " + formatCornerLabel(wh.position()),
+            x + halfW + gap, row3, w - halfW - gap, 20,
+            b -> updateWaypointHud(new OverlayClientConfig.WaypointHudConfig(
+                wh.pinned(), nextCornerPosition(wh.position()), wh.compact(), wh.autoDeathPin(), wh.activeWaypointId()
             ))
         );
 
-        int hudRow4 = hudRow3 + 24;
+        OverlayClientConfig.VoiceHudConfig vh = config.getVoiceHud();
+        int row4 = row3 + 24;
         addScrollableButton(
-            "RAM: " + onOff(hud.showMemory()),
-            x, hudRow4, thirdW, 20,
-            b -> updateHud(new OverlayClientConfig.HudPinConfig(
-                hud.pinned(), hud.position(), hud.compact(),
-                hud.showFps(), hud.showCoords(), hud.showBiome(),
-                !hud.showMemory(), hud.showClock(), hud.showPing()
+            "Voice HUD: " + (vh.pinned() ? "AKTIF" : "NONAKTIF"),
+            x, row4, halfW, 20,
+            b -> updateVoiceHud(new OverlayClientConfig.VoiceHudConfig(
+                !vh.pinned(), vh.position(), vh.compact(), vh.showGroup(), vh.showSpeakers()
             ))
         );
         addScrollableButton(
-            "Jam/Hari: " + onOff(hud.showClock()),
-            x + thirdW + gap, hudRow4, thirdW, 20,
-            b -> updateHud(new OverlayClientConfig.HudPinConfig(
-                hud.pinned(), hud.position(), hud.compact(),
-                hud.showFps(), hud.showCoords(), hud.showBiome(),
-                hud.showMemory(), !hud.showClock(), hud.showPing()
+            "Posisi: " + formatCornerLabel(vh.position()),
+            x + halfW + gap, row4, w - halfW - gap, 20,
+            b -> updateVoiceHud(new OverlayClientConfig.VoiceHudConfig(
+                vh.pinned(), nextCornerPosition(vh.position()), vh.compact(), vh.showGroup(), vh.showSpeakers()
+            ))
+        );
+
+        OverlayClientConfig.MusicHudConfig mh = config.getMusicHud();
+        int row5 = row4 + 24;
+        addScrollableButton(
+            "Musik & Lirik: " + (mh.pinned() ? "AKTIF" : "NONAKTIF"),
+            x, row5, halfW, 20,
+            b -> updateMusicHud(new OverlayClientConfig.MusicHudConfig(
+                !mh.pinned(), mh.position(), mh.compact(), mh.showLyrics(), mh.style(), mh.world3dMode(), mh.scale(), mh.maxWidth()
             ))
         );
         addScrollableButton(
-            "Ping: " + onOff(hud.showPing()),
-            x + (thirdW + gap) * 2, hudRow4, w - (thirdW + gap) * 2, 20,
-            b -> updateHud(new OverlayClientConfig.HudPinConfig(
-                hud.pinned(), hud.position(), hud.compact(),
-                hud.showFps(), hud.showCoords(), hud.showBiome(),
-                hud.showMemory(), hud.showClock(), !hud.showPing()
+            "Gaya: " + formatMusicStyleLabel(mh.style()),
+            x + halfW + gap, row5, w - halfW - gap, 20,
+            b -> updateMusicHud(new OverlayClientConfig.MusicHudConfig(
+                mh.pinned(), mh.position(), mh.compact(), mh.showLyrics(), nextMusicStyle(mh.style()), mh.world3dMode(), mh.scale(), mh.maxWidth()
+            ))
+        );
+
+        int row6 = row5 + 24;
+        addScrollableButton(
+            "Lirik 3D Dunia: " + (config.isWorld3dLyricsEnabled() ? "AKTIF" : "NONAKTIF"),
+            x, row6, halfW, 20,
+            b -> {
+                config.setWorld3dLyricsEnabled(!config.isWorld3dLyricsEnabled());
+                saveAndSync();
+                rebuild();
+            }
+        );
+        addScrollableButton(
+            "Arah 3D: " + formatWorld3dModeLabel(mh.world3dMode()),
+            x + halfW + gap, row6, w - halfW - gap, 20,
+            b -> updateMusicHud(new OverlayClientConfig.MusicHudConfig(
+                mh.pinned(), mh.position(), mh.compact(), mh.showLyrics(), mh.style(), nextWorld3dMode(mh.world3dMode()), mh.scale(), mh.maxWidth()
+            ))
+        );
+
+        OverlayClientConfig.StreamChatHudConfig sc = config.getStreamChatHud();
+        int row7 = row6 + 24;
+        addScrollableButton(
+            "Stream Chat HUD: " + (sc.pinned() ? "AKTIF" : "NONAKTIF"),
+            x, row7, halfW, 20,
+            b -> updateStreamChatHud(new OverlayClientConfig.StreamChatHudConfig(
+                !sc.pinned(), sc.position(), sc.compact(), sc.maxMessages()
+            ))
+        );
+        addScrollableButton(
+            "Posisi: " + formatCornerLabel(sc.position()),
+            x + halfW + gap, row7, w - halfW - gap, 20,
+            b -> updateStreamChatHud(new OverlayClientConfig.StreamChatHudConfig(
+                sc.pinned(), nextCornerPosition(sc.position()), sc.compact(), sc.maxMessages()
             ))
         );
     }
@@ -315,8 +452,50 @@ public final class LoadModerConfigScreen extends Screen {
         int gap = 6;
         int halfW = (w - gap) / 2;
 
-        // Top info card occupies y..y+48
-        int row1 = y + 58;
+        int row0 = y + 82;
+        addScrollableButton(
+            "Profil Daya: " + config.getPowerProfile().label(),
+            x, row0, halfW, 20,
+            b -> {
+                OverlayClientConfig.PowerProfilePref[] vals = OverlayClientConfig.PowerProfilePref.values();
+                OverlayClientConfig.PowerProfilePref cur = config.getPowerProfile();
+                OverlayClientConfig.PowerProfilePref next = vals[(cur.ordinal() + 1) % vals.length];
+                config.setPowerProfile(next);
+                saveAndSync();
+                statusBanner = "Profil Daya diubah ke " + next.label() + " (sinkron ke Desktop).";
+                rebuild();
+            }
+        );
+        addScrollableButton(
+            "Render: " + config.getOverlayRenderMode().label(),
+            x + halfW + gap, row0, w - halfW - gap, 20,
+            b -> {
+                OverlayClientConfig.RenderModePref[] vals = OverlayClientConfig.RenderModePref.values();
+                OverlayClientConfig.RenderModePref cur = config.getOverlayRenderMode();
+                OverlayClientConfig.RenderModePref next = vals[(cur.ordinal() + 1) % vals.length];
+                config.setOverlayRenderMode(next);
+                saveAndSync();
+                statusBanner = "Mode Render Overlay diubah ke " + next.label() + ".";
+                rebuild();
+            }
+        );
+
+        int row0b = row0 + 24;
+        addScrollableButton(
+            "Efek Visual Blur: " + config.getBlurMode().label(),
+            x, row0b, w, 20,
+            b -> {
+                OverlayClientConfig.BlurModePref[] vals = OverlayClientConfig.BlurModePref.values();
+                OverlayClientConfig.BlurModePref cur = config.getBlurMode();
+                OverlayClientConfig.BlurModePref next = vals[(cur.ordinal() + 1) % vals.length];
+                config.setBlurMode(next);
+                saveAndSync();
+                statusBanner = "Mode Blur diubah ke " + next.label() + " (sinkron ke Desktop).";
+                rebuild();
+            }
+        );
+
+        int row1 = row0b + 24;
         addScrollableButton(
             "Mode Upload GPU: " + config.getGpuUploadMode().label(),
             x, row1, w, 20,
@@ -354,7 +533,7 @@ public final class LoadModerConfigScreen extends Screen {
             x, row3, halfW, 20,
             b -> {
                 int cur = config.getFrameQueueLimit();
-                int next = cur <= 2 ? 4 : (cur <= 4 ? 8 : 2);
+                int next = cur <= 2 ? 4 : (cur <= 4 ? 6 : (cur <= 6 ? 8 : 2));
                 config.setFrameQueueLimit(next);
                 config.save();
                 rebuild();
@@ -370,7 +549,6 @@ public final class LoadModerConfigScreen extends Screen {
             }
         );
 
-        // Quick Asset Live Reload section
         int row4 = row3 + 42;
         addScrollableButton("Reload Shader (Iris/Oculus)", x, row4, halfW, 20, b -> {
             LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
@@ -419,25 +597,39 @@ public final class LoadModerConfigScreen extends Screen {
         addRenderableWidget(btn);
     }
 
+    private void rebuildInfoTabCache() {
+        int wrapW = Math.max(160, this.panelWidth - 44);
+        List<WrappedGuideSection> sections = new ArrayList<>();
+        for (GuideEntry entry : getGuideEntries()) {
+            List<List<FormattedCharSequence>> wrappedBullets = new ArrayList<>(entry.bullets().length);
+            for (String bullet : entry.bullets()) {
+                wrappedBullets.add(this.font.split(Component.literal("- " + bullet), wrapW));
+            }
+            sections.add(new WrappedGuideSection(entry.heading(), wrappedBullets));
+        }
+        this.cachedInfoSections = sections;
+    }
+
     private int computeContentHeight() {
         if (activeTab == TAB_OVERLAY) {
-            return 226;
+            return 216;
+        }
+        if (activeTab == TAB_HUD) {
+            return 212;
         }
         if (activeTab == TAB_PERF) {
-            return 192;
+            return 266;
         }
         if (activeTab == TAB_ABOUT) {
             return 208;
         }
-        // TAB_INFO: compute dynamically based on wrapped guide lines
-        int wrapW = Math.max(180, this.panelWidth - 36);
-        int total = 96; // System info card + spacing
-        for (GuideEntry entry : getGuideEntries()) {
-            total += 16;
-            for (String bullet : entry.bullets) {
-                total += this.font.split(Component.literal("- " + bullet), wrapW).size() * 11 + 2;
+        int total = 100;
+        for (WrappedGuideSection section : this.cachedInfoSections) {
+            total += 13;
+            for (List<FormattedCharSequence> lines : section.bullets()) {
+                total += lines.size() * 11 + 2;
             }
-            total += 8;
+            total += 6;
         }
         return total;
     }
@@ -451,6 +643,48 @@ public final class LoadModerConfigScreen extends Screen {
         config.setHudConfig(next);
         saveAndSync();
         statusBanner = "Setelan Pinned HUD diperbarui & disinkronkan ke Desktop.";
+        rebuild();
+    }
+
+    private void updateStreamChatHud(OverlayClientConfig.StreamChatHudConfig next) {
+        config.setStreamChatHud(next);
+        saveAndSync();
+        statusBanner = "Setelan Pin Stream Chat HUD diperbarui & disinkronkan ke Desktop.";
+        rebuild();
+    }
+
+    private void updateVoiceHud(OverlayClientConfig.VoiceHudConfig next) {
+        config.setVoiceHud(next);
+        saveAndSync();
+        statusBanner = "Setelan Pin Voice HUD diperbarui & disinkronkan ke Desktop.";
+        rebuild();
+    }
+
+    private void updateMusicHud(OverlayClientConfig.MusicHudConfig next) {
+        config.setMusicHud(next);
+        saveAndSync();
+        statusBanner = "Setelan Pin Musik & Lirik HUD diperbarui & disinkronkan ke Desktop.";
+        rebuild();
+    }
+
+    private void updateWaypointHud(OverlayClientConfig.WaypointHudConfig next) {
+        config.setWaypointHud(next);
+        saveAndSync();
+        statusBanner = "Setelan Waypoint HUD & Auto Death Pin diperbarui & disinkronkan.";
+        rebuild();
+    }
+
+    private void updateChatHistory(OverlayClientConfig.ChatHistoryConfig next) {
+        config.setChatHistory(next);
+        saveAndSync();
+        statusBanner = "Setelan Mention Alert Chat diperbarui & disinkronkan ke Desktop.";
+        rebuild();
+    }
+
+    private void updatePrivacy(OverlayClientConfig.PrivacyGuardConfig next) {
+        config.setPrivacyGuard(next);
+        saveAndSync();
+        statusBanner = "Setelan Privacy Guard diperbarui & disinkronkan ke Desktop.";
         rebuild();
     }
 
@@ -468,6 +702,44 @@ public final class LoadModerConfigScreen extends Screen {
         };
     }
 
+    private static String nextMusicStyle(String current) {
+        String norm = OverlayClientConfig.MusicHudConfig.normalizeStyle(current);
+        return switch (norm) {
+            case "floating" -> "world3d";
+            case "world3d" -> "card";
+            default -> "floating";
+        };
+    }
+
+    private static String formatMusicStyleLabel(String style) {
+        String norm = OverlayClientConfig.MusicHudConfig.normalizeStyle(style);
+        return switch (norm) {
+            case "world3d" -> "World 3D";
+            case "card" -> "Kartu";
+            default -> "Floating";
+        };
+    }
+
+    private static String nextWorld3dMode(String current) {
+        String norm = OverlayClientConfig.MusicHudConfig.normalizeWorld3dMode(current);
+        return switch (norm) {
+            case "camera" -> "horizon";
+            case "horizon" -> "overhead";
+            case "overhead" -> "sky";
+            default -> "camera";
+        };
+    }
+
+    private static String formatWorld3dModeLabel(String mode) {
+        String norm = OverlayClientConfig.MusicHudConfig.normalizeWorld3dMode(mode);
+        return switch (norm) {
+            case "horizon" -> "Depan Horizon";
+            case "overhead" -> "Atas Kepala (F5)";
+            case "sky" -> "Di Langit";
+            default -> "Ikuti Kamera";
+        };
+    }
+
     private static String formatCornerLabel(String pos) {
         String norm = OverlayClientConfig.HudPinConfig.normalizePosition(pos);
         return switch (norm) {
@@ -479,7 +751,7 @@ public final class LoadModerConfigScreen extends Screen {
     }
 
     private void switchTab(int nextTab) {
-        capturingKeybind = false;
+        captureTarget = CAPTURE_NONE;
         activeTab = nextTab;
         scrollOffset = 0;
         rebuild();
@@ -520,28 +792,62 @@ public final class LoadModerConfigScreen extends Screen {
 
     private List<GuideEntry> getGuideEntries() {
         String bind = config.getKeybind().displayLabel();
+        String radialBind = config.getRadialKeybind().displayLabel();
         List<GuideEntry> list = new ArrayList<>();
         list.add(new GuideEntry(
-            "1. Membuka & Menata In-Game Overlay",
+            "1. Native Overlay Hemat iGPU & Navigasi Hybrid (Fase 0+1)",
             new String[]{
-                "Pastikan LoadModer Desktop berjalan (aman diminimalkan ke System Tray Windows).",
-                "Tekan " + bind + " kapan saja di Minecraft untuk membuka atau menutup Overlay.",
-                "Gunakan tombol Snap Layouts di bar atas Overlay untuk menata 1-4 panel cepat."
+                "Borderless/Windowed memakai Native Overlay (0% OSR/OpenGL); OSR hanya aktif saat Exclusive Fullscreen.",
+                "Tekan " + bind + " kapan saja di Minecraft untuk membuka/menutup Overlay.",
+                "Auto-Hibernate Desktop & profil daya Eco/Balanced/High-End memangkas RAM & CPU idle secara otomatis."
             }
         ));
         list.add(new GuideEntry(
-            "2. Live Reload, Hot-Swap (3B) & Relaunch (3A)",
+            "2. Radial Quick Wheel & Combo Keybind di Controls",
             new String[]{
-                "Shader (Iris/Oculus) & Resource Pack dapat dimuat ulang LIVE tanpa restart.",
-                "Mod baru di Homescreen dicoba Hot-Swap (3B) atau Relaunch 1-Klik (3A).",
-                "Saat di dalam World, perubahan mod masuk antrean aman agar save world tetap utuh."
+                "Tahan " + radialBind + " untuk membuka Radial Wheel native di game tanpa membuka Overlay.",
+                "Klik kiri slot untuk eksekusi aksi; lepas tombol tanpa klik untuk batal aman.",
+                "Atur Combo Keybind (2+ tombol atau 1 tombol) di Options -> Controls -> LoadModer."
             }
         ));
         list.add(new GuideEntry(
-            "3. Pinned HUD & Tips Kompatibilitas",
+            "3. Video Recorder, Quick Clip, Clean Capture & Screenshot",
             new String[]{
-                "Aktifkan Pin HUD di Tab 1 agar FPS, RAM, koordinat & bioma tampil saat bermain.",
-                "Jika terjadi artefak grafis dengan shader, pilih Safe Full Upload di Tab 2."
+                "Rekam manual atau Quick Clip (15-120d auto-stop) lewat Media Hub / Radial Wheel.",
+                "Jika mod Flashback terpasang, perekam & Quick Wheel otomatis beralih ke mode Flashback (rekam replay & Add Marker).",
+                "Clean Capture menyembunyikan Overlay di video; rekaman otomatis stop jika MC keluar.",
+                "Tekan F2 untuk screenshot dengan toast preview, galeri, & salin ke clipboard."
+            }
+        ));
+        list.add(new GuideEntry(
+            "4. Privacy Guard, Pinned HUD, Stream Chat HUD & Hot-Swap",
+            new String[]{
+                "Aktifkan Privacy Guard di Tab 1 untuk menyensor XYZ, bioma, IP server, world, & chat.",
+                "Pinned HUD & Pin Stream Chat (Twitch/YouTube) tampil langsung native di layar Minecraft.",
+                "Shader (Iris/Oculus/OptiFine) & Resource Pack bisa di-reload LIVE tanpa restart Minecraft.",
+                "Mod baru di Homescreen memakai Hot-Swap (3B) atau Relaunch 1-Klik (3A)."
+            }
+        ));
+        list.add(new GuideEntry(
+            "5. Game & Visual Hub + World & Build Hub",
+            new String[]{
+                "Game & Visual: Mod Menu + Live Config Editor, Shader Settings (Iris/Oculus/OptiFine), Resource Packs Live, & Keybind Conflicts.",
+                "World & Build: Waypoints + Auto Death Pin + Xaero's Compat (terisolasi per world/server/server-world), Litematica Viewer (2D/3D/Material), Info Server, & Chat History per world/server."
+            }
+        ));
+        list.add(new GuideEntry(
+            "6. Audio & Voice Hub + Capture & Stream Hub",
+            new String[]{
+                "Audio & Voice: Music Player lokal/SMTC + Volume App Mixer + Lirik In-Game 3 gaya (Floating / World 3D 4 arah / Kartu) + Simple Voice Chat.",
+                "Capture & Stream: Video Recorder, Quick Clip, Clean Capture, Screenshot Gallery F2, & Stream Chat (Twitch/YouTube)."
+            }
+        ));
+        list.add(new GuideEntry(
+            "7. Perf, Auto-Compat & True Kill Switch",
+            new String[]{
+                "Mod Kompatibel Terdeteksi: " + GraphicsCompatDetector.getCached().ecosystemSummaryLabel() + ".",
+                "Matikan Total Overlay di Tab 1 atau Desktop Settings memutus bridge & semua Mixin (~0% beban MC), bisa dinyalakan lagi tanpa restart.",
+                "Perf & Privacy: Lag Finder on-demand (Entity/Block-Entity + Spark), Power Profile (Ultra-Light/Balanced/Full/Custom), & Lirik 3D (default OFF)."
             }
         ));
         return list;
@@ -580,13 +886,27 @@ public final class LoadModerConfigScreen extends Screen {
     //? if >=26.1 {
     @Override
     public boolean keyPressed(KeyEvent keyEvent) {
-        if (capturingKeybind) {
+        if (captureTarget != CAPTURE_NONE) {
             return handleCaptureKey(keyEvent.key(), keyEvent.hasShiftDown(), keyEvent.hasControlDown(), keyEvent.hasAltDown());
         }
         return super.keyPressed(keyEvent);
     }
 
+    //? if >=26.4 {
     @Override
+    public void extractRenderState(GuiGraphicsExtractor g) {
+        g.fill(0, 0, this.width, this.height, COL_BACKDROP);
+        drawChrome26(g);
+
+        g.enableScissor(this.panelLeft + 1, this.contentTop, this.panelRight - 1, this.contentBottom);
+        drawTabDecorations26(g);
+        g.disableScissor();
+
+        super.extractRenderState(g);
+        drawOverlayFooterAndScrollbar26(g);
+    }
+    //?} else {
+    /*@Override
     public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         g.fill(0, 0, this.width, this.height, COL_BACKDROP);
         drawChrome26(g);
@@ -597,29 +917,30 @@ public final class LoadModerConfigScreen extends Screen {
 
         super.extractRenderState(g, mouseX, mouseY, partialTick);
         drawOverlayFooterAndScrollbar26(g);
-    }
+    }*/
+    //?}
 
     private void drawChrome26(GuiGraphicsExtractor g) {
-        // Header Card
         int hTop = 8;
         int hBot = 44;
         drawBox26(g, this.panelLeft, hTop, this.panelRight, hBot, COL_PANEL_BG, COL_EMERALD_BORDER);
         g.fill(this.panelLeft, hTop, this.panelLeft + 3, hBot, COL_EMERALD);
 
-        // Official LoadModer Logo
         int logoX = this.panelLeft + 10;
         int logoY = hTop + 6;
         g.fill(logoX - 1, logoY - 1, logoX + 25, logoY + 25, 0xFF0A1410);
-        g.blit(RenderPipelines.GUI_TEXTURED, LOGO_TEXTURE, logoX, logoY, 0.0f, 0.0f, 24, 24, 24, 24);
+        //? if >=26.4 {
+        g.blit(GuiPipeline.TEXTURED, LOGO_TEXTURE, logoX, logoY, 0.0f, 0.0f, 24, 24, 24, 24);
+        //?} else {
+        /*g.blit(RenderPipelines.GUI_TEXTURED, LOGO_TEXTURE, logoX, logoY, 0.0f, 0.0f, 24, 24, 24, 24);*/
+        //?}
 
-        // Title & Version Subtitle
         int textX = logoX + 32;
         g.text(this.font, "LoadModer Companion", textX, hTop + 8, COL_EMERALD_LIGHT);
         String meta = "v" + MOD_VERSION + "  |  MC " + PlatformBridge.getMinecraftVersion()
             + " (" + PlatformBridge.getLoaderName() + ")";
         g.text(this.font, meta, textX, hTop + 20, COL_MUTED);
 
-        // Live Connection Badge (right-aligned)
         LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
         boolean connected = mod != null && mod.isBridgeConnected();
         String badge = connected ? "TERHUBUNG" : "MENUNGGU";
@@ -633,7 +954,6 @@ public final class LoadModerConfigScreen extends Screen {
             g.text(this.font, badge, badgeX + 6, hTop + 14, badgeCol);
         }
 
-        // Scrollable Content Panel Container
         drawBox26(g, this.panelLeft, this.contentTop, this.panelRight, this.contentBottom, COL_PANEL_BG, COL_BORDER);
     }
 
@@ -644,22 +964,47 @@ public final class LoadModerConfigScreen extends Screen {
         int baseY = this.contentTop + 8 - this.scrollOffset;
 
         if (activeTab == TAB_OVERLAY) {
-            g.text(this.font, "KONTROL OVERLAY & KONEKSI", innerX, baseY + 3, COL_EMERALD_LIGHT);
-            int hudHeaderY = baseY + 94;
-            g.fill(innerX, hudHeaderY - 4, innerX + innerW, hudHeaderY - 3, COL_BORDER);
-            g.text(this.font, "PINNED IN-GAME HUD (SINKRON 2-ARAH)", innerX, hudHeaderY + 1, COL_EMERALD_LIGHT);
+            g.text(this.font, "KONTROL OVERLAY, RADIAL & KONEKSI", innerX, baseY + 3, COL_EMERALD_LIGHT);
+            int privHeaderY = baseY + 120;
+            g.fill(innerX, privHeaderY - 4, innerX + innerW, privHeaderY - 3, COL_BORDER);
+            g.text(this.font, "PRIVASI & GAMEPLAY MOD (SINKRON 2-ARAH)", innerX, privHeaderY + 1, COL_EMERALD_LIGHT);
+        } else if (activeTab == TAB_HUD) {
+            g.text(this.font, "PINNED NATIVE HUD IN-GAME (SINKRON 2-ARAH)", innerX, baseY + 3, COL_EMERALD_LIGHT);
+            g.text(
+                this.font,
+                "Detail elemen HUD, skala lirik, & filter tersedia di Overlay (" + config.getKeybind().displayLabel() + ").",
+                innerX, baseY + 188, COL_MUTED
+            );
         } else if (activeTab == TAB_PERF) {
-            drawBox26(g, innerX, baseY, innerX + innerW, baseY + 48, COL_CARD_BG, COL_EMERALD_BORDER);
+            LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
+            boolean cleanCap = mod != null && mod.isCleanCaptureActive();
+            boolean nativeMode = mod != null && mod.isNativeOverlayActive();
+            String powerProf = mod != null ? mod.getDesktopPowerProfile().toUpperCase(Locale.ROOT) : "BALANCED";
+            drawBox26(g, innerX, baseY, innerX + innerW, baseY + 74, COL_CARD_BG, COL_EMERALD_BORDER);
             g.text(this.font, "Renderer: " + graphicsStack.summaryLabel(), innerX + 8, baseY + 7, COL_EMERALD_LIGHT);
+            g.text(
+                this.font,
+                "Mode Overlay: " + (nativeMode ? "Native (0% OSR)" : "OSR In-Game") + " | Profil: " + powerProf,
+                innerX + 8, baseY + 20, COL_EMERALD_SOFT
+            );
             boolean jbr = HotSwapAgent.isEnhancedRedefinitionActive();
             g.text(
                 this.font,
-                "Hot-Swap Engine: " + (jbr ? "JBR DCEVM Aktif (0 Relaunch)" : "Java Standar (" + HotSwapAgent.getJvmVendorLabel() + ")"),
-                innerX + 8, baseY + 20, jbr ? COL_EMERALD_SOFT : COL_MUTED
+                "Hot-Swap: " + (jbr ? "JBR DCEVM (0 Relaunch)" : "Java Standar") + " | RAM: " + formatJvmMemory(),
+                innerX + 8, baseY + 33, jbr ? COL_EMERALD_SOFT : COL_MUTED
             );
-            g.text(this.font, "Memori JVM: " + formatJvmMemory(), innerX + 8, baseY + 33, COL_MUTED);
+            g.text(
+                this.font,
+                "Clean Capture: " + (cleanCap ? "AKTIF" : "Siaga") + " | Idle Telemetry: 3d Hemat CPU",
+                innerX + 8, baseY + 46, COL_MUTED
+            );
+            g.text(
+                this.font,
+                "Ekosistem Fase 2-4: " + graphicsStack.ecosystemSummaryLabel(),
+                innerX + 8, baseY + 59, COL_MUTED
+            );
 
-            int reloadHdrY = baseY + 134;
+            int reloadHdrY = baseY + 206;
             g.fill(innerX, reloadHdrY - 4, innerX + innerW, reloadHdrY - 3, COL_BORDER);
             g.text(this.font, "LIVE ASSET RELOAD (TANPA RESTART)", innerX, reloadHdrY + 1, COL_EMERALD_LIGHT);
         } else if (activeTab == TAB_INFO) {
@@ -668,24 +1013,29 @@ public final class LoadModerConfigScreen extends Screen {
             OverlayProtocol.HudTelemetry tel = mod != null ? mod.getLatestTelemetry() : null;
             boolean inWorld = this.minecraft != null && this.minecraft.level != null;
 
-            drawBox26(g, innerX, baseY, innerX + innerW, baseY + 76, COL_CARD_BG, COL_EMERALD_BORDER);
-            g.text(this.font, "STATUS SISTEM & TELEMETRI", innerX + 8, baseY + 6, COL_EMERALD_LIGHT);
+            boolean nativeMode = mod != null && mod.isNativeOverlayActive();
+            drawBox26(g, innerX, baseY, innerX + innerW, baseY + 90, COL_CARD_BG, COL_EMERALD_BORDER);
+            g.text(this.font, "STATUS SISTEM & TELEMETRI (FASE 0-4)", innerX + 8, baseY + 6, COL_EMERALD_LIGHT);
             int col2X = innerX + (innerW / 2) + 4;
-            g.text(this.font, "Versi Mod: v" + MOD_VERSION, innerX + 8, baseY + 20, COL_TEXT);
+            g.text(this.font, "Mode: " + (nativeMode ? "Native (0% OSR)" : "OSR Fullscreen"), innerX + 8, baseY + 20, COL_EMERALD_SOFT);
             g.text(this.font, "Bridge: " + (connected ? "Terhubung" : "Menunggu"), col2X, baseY + 20, connected ? COL_EMERALD_LIGHT : COL_AMBER);
+            String scopeLabel = (mod != null && mod.getCurrentWorldScope() != null && mod.getCurrentWorldScope().isPresent())
+                ? mod.getCurrentWorldScope().worldLabel()
+                : (inWorld ? "World" : "Menu");
+            if (scopeLabel.length() > 22) scopeLabel = scopeLabel.substring(0, 21) + "..";
             g.text(this.font, "Game: MC " + PlatformBridge.getMinecraftVersion(), innerX + 8, baseY + 33, COL_MUTED);
-            g.text(this.font, "Konteks: " + (inWorld ? "In-World" : "Homescreen"), col2X, baseY + 33, COL_MUTED);
+            g.text(this.font, "Scope: " + scopeLabel, col2X, baseY + 33, COL_MUTED);
             g.text(this.font, "FPS: " + (tel != null ? tel.fps() : 0) + " FPS", innerX + 8, baseY + 46, COL_MUTED);
             g.text(this.font, "RAM: " + formatJvmMemory(), col2X, baseY + 46, COL_MUTED);
-            g.text(this.font, "Grafis: " + graphicsStack.summaryLabel(), innerX + 8, baseY + 59, COL_MUTED);
+            g.text(this.font, "Privacy: " + (config.getPrivacyGuard().enabled() ? "AKTIF" : "NONAKTIF"), innerX + 8, baseY + 59, config.getPrivacyGuard().enabled() ? COL_AMBER : COL_MUTED);
+            g.text(this.font, "Radial: " + config.getRadialKeybind().displayLabel(), col2X, baseY + 59, COL_EMERALD_SOFT);
+            g.text(this.font, "Grafis: " + graphicsStack.summaryLabel(), innerX + 8, baseY + 72, COL_MUTED);
 
-            int curY = baseY + 86;
-            int wrapW = Math.max(160, innerW - 16);
-            for (GuideEntry entry : getGuideEntries()) {
-                g.text(this.font, entry.heading(), innerX, curY, COL_EMERALD_LIGHT);
+            int curY = baseY + 100;
+            for (WrappedGuideSection section : this.cachedInfoSections) {
+                g.text(this.font, section.heading(), innerX, curY, COL_EMERALD_LIGHT);
                 curY += 13;
-                for (String bullet : entry.bullets()) {
-                    List<FormattedCharSequence> wrapped = this.font.split(Component.literal("- " + bullet), wrapW);
+                for (List<FormattedCharSequence> wrapped : section.bullets()) {
                     for (FormattedCharSequence line : wrapped) {
                         g.text(this.font, line, innerX + 4, curY, COL_TEXT);
                         curY += 11;
@@ -695,18 +1045,20 @@ public final class LoadModerConfigScreen extends Screen {
                 curY += 6;
             }
         } else if (activeTab == TAB_ABOUT) {
-            // Hero Logo + Identity Card
             drawBox26(g, innerX, baseY, innerX + innerW, baseY + 58, COL_CARD_BG, COL_EMERALD_BORDER);
             int lx = innerX + 10;
             int ly = baseY + 9;
             g.fill(lx - 1, ly - 1, lx + 41, ly + 41, 0xFF0A1410);
-            g.blit(RenderPipelines.GUI_TEXTURED, LOGO_TEXTURE, lx, ly, 0.0f, 0.0f, 40, 40, 40, 40);
+            //? if >=26.4 {
+            g.blit(GuiPipeline.TEXTURED, LOGO_TEXTURE, lx, ly, 0.0f, 0.0f, 40, 40, 40, 40);
+            //?} else {
+            /*g.blit(RenderPipelines.GUI_TEXTURED, LOGO_TEXTURE, lx, ly, 0.0f, 0.0f, 40, 40, 40, 40);*/
+            //?}
             int tx = lx + 50;
             g.text(this.font, "LoadModer Companion", tx, baseY + 11, COL_EMERALD_LIGHT);
-            g.text(this.font, "In-Game Overlay & Mod Manager Bridge", tx, baseY + 24, COL_TEXT);
+            g.text(this.font, "In-Game Overlay, Game/Social/World Hub & Diagnostik (Fase 0-4)", tx, baseY + 24, COL_TEXT);
             g.text(this.font, "Versi " + MOD_VERSION + "  |  GPL-3.0+ (Open Source)", tx, baseY + 37, COL_MUTED);
 
-            // Credits Card
             int cy = baseY + 66;
             drawBox26(g, innerX, cy, innerX + innerW, cy + 98, COL_CARD_BG, COL_BORDER);
             g.text(this.font, "KREDIT & INFORMASI PENGEMBANG", innerX + 8, cy + 7, COL_EMERALD_LIGHT);
@@ -714,7 +1066,7 @@ public final class LoadModerConfigScreen extends Screen {
             g.text(this.font, "Kontributor      : LoadModer Community Contributors", innerX + 8, cy + 35, COL_TEXT);
             g.text(this.font, "Lisensi          : GNU GPL v3.0+ (Open Source Copyleft)", innerX + 8, cy + 48, COL_MUTED);
             g.text(this.font, "Dukungan Loader  : Fabric, Quilt, NeoForge, Forge", innerX + 8, cy + 61, COL_MUTED);
-            g.text(this.font, "Target Versi MC  : 1.20.1, 1.21.1, 1.21.4, 26.3", innerX + 8, cy + 74, COL_MUTED);
+            g.text(this.font, "Target Versi MC  : 1.20.1, 1.21.1, 1.21.4, 26.3, 26.4/26.4.1", innerX + 8, cy + 74, COL_MUTED);
             g.text(this.font, "Repositori       : github.com/2Hafast8/LoadModer", innerX + 8, cy + 86, COL_EMERALD_SOFT);
         }
     }
@@ -749,7 +1101,7 @@ public final class LoadModerConfigScreen extends Screen {
     //?} else {
     /*@Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (capturingKeybind) {
+        if (captureTarget != CAPTURE_NONE) {
             boolean shift = (modifiers & 1) != 0;
             boolean ctrl = (modifiers & 2) != 0;
             boolean alt = (modifiers & 4) != 0;
@@ -757,6 +1109,12 @@ public final class LoadModerConfigScreen extends Screen {
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
+
+    //? if >=1.21 {
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    }
+    //?}
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -819,22 +1177,47 @@ public final class LoadModerConfigScreen extends Screen {
         int baseY = this.contentTop + 8 - this.scrollOffset;
 
         if (activeTab == TAB_OVERLAY) {
-            g.drawString(this.font, "KONTROL OVERLAY & KONEKSI", innerX, baseY + 3, COL_EMERALD_LIGHT);
-            int hudHeaderY = baseY + 94;
-            g.fill(innerX, hudHeaderY - 4, innerX + innerW, hudHeaderY - 3, COL_BORDER);
-            g.drawString(this.font, "PINNED IN-GAME HUD (SINKRON 2-ARAH)", innerX, hudHeaderY + 1, COL_EMERALD_LIGHT);
+            g.drawString(this.font, "KONTROL OVERLAY, RADIAL & KONEKSI", innerX, baseY + 3, COL_EMERALD_LIGHT);
+            int privHeaderY = baseY + 120;
+            g.fill(innerX, privHeaderY - 4, innerX + innerW, privHeaderY - 3, COL_BORDER);
+            g.drawString(this.font, "PRIVASI & GAMEPLAY MOD (SINKRON 2-ARAH)", innerX, privHeaderY + 1, COL_EMERALD_LIGHT);
+        } else if (activeTab == TAB_HUD) {
+            g.drawString(this.font, "PINNED NATIVE HUD IN-GAME (SINKRON 2-ARAH)", innerX, baseY + 3, COL_EMERALD_LIGHT);
+            g.drawString(
+                this.font,
+                "Detail elemen HUD, skala lirik, & filter tersedia di Overlay (" + config.getKeybind().displayLabel() + ").",
+                innerX, baseY + 188, COL_MUTED
+            );
         } else if (activeTab == TAB_PERF) {
-            drawBoxLegacy(g, innerX, baseY, innerX + innerW, baseY + 48, COL_CARD_BG, COL_EMERALD_BORDER);
+            LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
+            boolean cleanCap = mod != null && mod.isCleanCaptureActive();
+            boolean nativeMode = mod != null && mod.isNativeOverlayActive();
+            String powerProf = mod != null ? mod.getDesktopPowerProfile().toUpperCase(Locale.ROOT) : "BALANCED";
+            drawBoxLegacy(g, innerX, baseY, innerX + innerW, baseY + 74, COL_CARD_BG, COL_EMERALD_BORDER);
             g.drawString(this.font, "Renderer: " + graphicsStack.summaryLabel(), innerX + 8, baseY + 7, COL_EMERALD_LIGHT);
+            g.drawString(
+                this.font,
+                "Mode Overlay: " + (nativeMode ? "Native (0% OSR)" : "OSR In-Game") + " | Profil: " + powerProf,
+                innerX + 8, baseY + 20, COL_EMERALD_SOFT
+            );
             boolean jbr = HotSwapAgent.isEnhancedRedefinitionActive();
             g.drawString(
                 this.font,
-                "Hot-Swap Engine: " + (jbr ? "JBR DCEVM Aktif (0 Relaunch)" : "Java Standar (" + HotSwapAgent.getJvmVendorLabel() + ")"),
-                innerX + 8, baseY + 20, jbr ? COL_EMERALD_SOFT : COL_MUTED
+                "Hot-Swap: " + (jbr ? "JBR DCEVM (0 Relaunch)" : "Java Standar") + " | RAM: " + formatJvmMemory(),
+                innerX + 8, baseY + 33, jbr ? COL_EMERALD_SOFT : COL_MUTED
             );
-            g.drawString(this.font, "Memori JVM: " + formatJvmMemory(), innerX + 8, baseY + 33, COL_MUTED);
+            g.drawString(
+                this.font,
+                "Clean Capture: " + (cleanCap ? "AKTIF" : "Siaga") + " | Sub-Rect GL: Aktif",
+                innerX + 8, baseY + 46, COL_MUTED
+            );
+            g.drawString(
+                this.font,
+                "Ekosistem Fase 2-4: " + graphicsStack.ecosystemSummaryLabel(),
+                innerX + 8, baseY + 59, COL_MUTED
+            );
 
-            int reloadHdrY = baseY + 134;
+            int reloadHdrY = baseY + 206;
             g.fill(innerX, reloadHdrY - 4, innerX + innerW, reloadHdrY - 3, COL_BORDER);
             g.drawString(this.font, "LIVE ASSET RELOAD (TANPA RESTART)", innerX, reloadHdrY + 1, COL_EMERALD_LIGHT);
         } else if (activeTab == TAB_INFO) {
@@ -843,24 +1226,29 @@ public final class LoadModerConfigScreen extends Screen {
             OverlayProtocol.HudTelemetry tel = mod != null ? mod.getLatestTelemetry() : null;
             boolean inWorld = this.minecraft != null && this.minecraft.level != null;
 
-            drawBoxLegacy(g, innerX, baseY, innerX + innerW, baseY + 76, COL_CARD_BG, COL_EMERALD_BORDER);
-            g.drawString(this.font, "STATUS SISTEM & TELEMETRI", innerX + 8, baseY + 6, COL_EMERALD_LIGHT);
+            boolean nativeMode = mod != null && mod.isNativeOverlayActive();
+            drawBoxLegacy(g, innerX, baseY, innerX + innerW, baseY + 90, COL_CARD_BG, COL_EMERALD_BORDER);
+            g.drawString(this.font, "STATUS SISTEM & TELEMETRI (FASE 0-4)", innerX + 8, baseY + 6, COL_EMERALD_LIGHT);
             int col2X = innerX + (innerW / 2) + 4;
-            g.drawString(this.font, "Versi Mod: v" + MOD_VERSION, innerX + 8, baseY + 20, COL_TEXT);
+            g.drawString(this.font, "Mode: " + (nativeMode ? "Native (0% OSR)" : "OSR Fullscreen"), innerX + 8, baseY + 20, COL_EMERALD_SOFT);
             g.drawString(this.font, "Bridge: " + (connected ? "Terhubung" : "Menunggu"), col2X, baseY + 20, connected ? COL_EMERALD_LIGHT : COL_AMBER);
+            String scopeLabel = (mod != null && mod.getCurrentWorldScope() != null && mod.getCurrentWorldScope().isPresent())
+                ? mod.getCurrentWorldScope().worldLabel()
+                : (inWorld ? "World" : "Menu");
+            if (scopeLabel.length() > 22) scopeLabel = scopeLabel.substring(0, 21) + "..";
             g.drawString(this.font, "Game: MC " + PlatformBridge.getMinecraftVersion(), innerX + 8, baseY + 33, COL_MUTED);
-            g.drawString(this.font, "Konteks: " + (inWorld ? "In-World" : "Homescreen"), col2X, baseY + 33, COL_MUTED);
+            g.drawString(this.font, "Scope: " + scopeLabel, col2X, baseY + 33, COL_MUTED);
             g.drawString(this.font, "FPS: " + (tel != null ? tel.fps() : 0) + " FPS", innerX + 8, baseY + 46, COL_MUTED);
             g.drawString(this.font, "RAM: " + formatJvmMemory(), col2X, baseY + 46, COL_MUTED);
-            g.drawString(this.font, "Grafis: " + graphicsStack.summaryLabel(), innerX + 8, baseY + 59, COL_MUTED);
+            g.drawString(this.font, "Privacy: " + (config.getPrivacyGuard().enabled() ? "AKTIF" : "NONAKTIF"), innerX + 8, baseY + 59, config.getPrivacyGuard().enabled() ? COL_AMBER : COL_MUTED);
+            g.drawString(this.font, "Radial: " + config.getRadialKeybind().displayLabel(), col2X, baseY + 59, COL_EMERALD_SOFT);
+            g.drawString(this.font, "Grafis: " + graphicsStack.summaryLabel(), innerX + 8, baseY + 72, COL_MUTED);
 
-            int curY = baseY + 86;
-            int wrapW = Math.max(160, innerW - 16);
-            for (GuideEntry entry : getGuideEntries()) {
-                g.drawString(this.font, entry.heading(), innerX, curY, COL_EMERALD_LIGHT);
+            int curY = baseY + 100;
+            for (WrappedGuideSection section : this.cachedInfoSections) {
+                g.drawString(this.font, section.heading(), innerX, curY, COL_EMERALD_LIGHT);
                 curY += 13;
-                for (String bullet : entry.bullets()) {
-                    List<FormattedCharSequence> wrapped = this.font.split(Component.literal("- " + bullet), wrapW);
+                for (List<FormattedCharSequence> wrapped : section.bullets()) {
                     for (FormattedCharSequence line : wrapped) {
                         g.drawString(this.font, line, innerX + 4, curY, COL_TEXT);
                         curY += 11;
@@ -877,7 +1265,7 @@ public final class LoadModerConfigScreen extends Screen {
             drawLogoLegacy(g, lx, ly, 40);
             int tx = lx + 50;
             g.drawString(this.font, "LoadModer Companion", tx, baseY + 11, COL_EMERALD_LIGHT);
-            g.drawString(this.font, "In-Game Overlay & Mod Manager Bridge", tx, baseY + 24, COL_TEXT);
+            g.drawString(this.font, "In-Game Overlay, Game/Social/World Hub & Diagnostik (Fase 0-4)", tx, baseY + 24, COL_TEXT);
             g.drawString(this.font, "Versi " + MOD_VERSION + "  |  GPL-3.0+ (Open Source)", tx, baseY + 37, COL_MUTED);
 
             int cy = baseY + 66;
@@ -887,7 +1275,7 @@ public final class LoadModerConfigScreen extends Screen {
             g.drawString(this.font, "Kontributor      : LoadModer Community Contributors", innerX + 8, cy + 35, COL_TEXT);
             g.drawString(this.font, "Lisensi          : GNU GPL v3.0+ (Open Source Copyleft)", innerX + 8, cy + 48, COL_MUTED);
             g.drawString(this.font, "Dukungan Loader  : Fabric, Quilt, NeoForge, Forge", innerX + 8, cy + 61, COL_MUTED);
-            g.drawString(this.font, "Target Versi MC  : 1.20.1, 1.21.1, 1.21.4, 26.3", innerX + 8, cy + 74, COL_MUTED);
+            g.drawString(this.font, "Target Versi MC  : 1.20.1, 1.21.1, 1.21.4, 26.3, 26.4/26.4.1", innerX + 8, cy + 74, COL_MUTED);
             g.drawString(this.font, "Repositori       : github.com/2Hafast8/LoadModer", innerX + 8, cy + 86, COL_EMERALD_SOFT);
         }
     }
@@ -931,14 +1319,14 @@ public final class LoadModerConfigScreen extends Screen {
 
     private boolean handleCaptureKey(int inputKey, boolean shift, boolean ctrl, boolean alt) {
         if (inputKey == InputConstants.KEY_ESCAPE) {
-            capturingKeybind = false;
+            captureTarget = CAPTURE_NONE;
             statusBanner = "Perekaman keybind dibatalkan.";
             rebuild();
             return true;
         }
         String canonical = OverlayClientConfig.resolveCanonicalKeyName(inputKey);
         if (canonical == null) {
-            statusBanner = "Tombol tidak didukung. Coba Tab, F1-F12, huruf, Insert, atau RightShift.";
+            statusBanner = "Tombol tidak didukung. Coba Tab, F1-F12, huruf, Grave, atau RightShift.";
             return true;
         }
         boolean isBareModifier = "LeftShift".equals(canonical) || "RightShift".equals(canonical)
@@ -949,10 +1337,15 @@ public final class LoadModerConfigScreen extends Screen {
             ? new OverlayClientConfig.OverlayKeybind(canonical, false, false, false)
             : new OverlayClientConfig.OverlayKeybind(canonical, shift, ctrl, alt);
 
-        config.setKeybind(nextBind);
-        capturingKeybind = false;
+        if (captureTarget == CAPTURE_RADIAL) {
+            config.setRadialKeybind(nextBind);
+            statusBanner = "Keybind Radial Wheel diperbarui ke: " + nextBind.displayLabel();
+        } else {
+            config.setKeybind(nextBind);
+            statusBanner = "Keybind Overlay diperbarui ke: " + nextBind.displayLabel();
+        }
+        captureTarget = CAPTURE_NONE;
         saveAndSync();
-        statusBanner = "Keybind diperbarui ke: " + nextBind.displayLabel();
         rebuild();
         return true;
     }

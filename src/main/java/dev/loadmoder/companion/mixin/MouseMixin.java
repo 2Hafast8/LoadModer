@@ -62,20 +62,52 @@ public abstract class MouseMixin {
     //? if >=26.1 {
     @Inject(method = "onMove", at = @At("HEAD"), cancellable = true)
     private void loadmoder$onMove(long window, double x, double y, double dx, double dy, CallbackInfo ci) {
+        if (!LoadModerCompanionMod.isCompanionOverlayActive()) {
+            return;
+        }
         LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
-        if (mod == null || !mod.isOverlayVisible() || mod.getBridgeClient() == null) {
+        if (mod == null) {
+            return;
+        }
+        if (!mod.isOverlayVisible() && mod.isRadialWheelHeld()) {
+            this.xpos = x;
+            this.ypos = y;
+            mod.updateRadialCursor(minecraft, x, y);
+            ci.cancel();
+            return;
+        }
+        if (!mod.isOverlayVisible() || mod.getBridgeClient() == null) {
             return;
         }
         this.xpos = x;
         this.ypos = y;
-        loadmoder$dispatchCoalescedMove(mod, x, y);
+        if (!mod.isNativeOverlayActive()) {
+            loadmoder$dispatchCoalescedMove(mod, x, y);
+        }
         ci.cancel();
     }
 
     @Inject(method = "onButton", at = @At("HEAD"), cancellable = true)
     private void loadmoder$onButton(long window, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
+        if (!LoadModerCompanionMod.isCompanionOverlayActive()) {
+            return;
+        }
         LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
-        if (mod == null || !mod.isOverlayVisible() || mod.getBridgeClient() == null) {
+        if (mod == null) {
+            return;
+        }
+        if (!mod.isOverlayVisible() && mod.isRadialWheelHeld()) {
+            if (action == InputConstants.PRESS && buttonInfo.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+                mod.handleRadialLeftClick(minecraft);
+            }
+            ci.cancel();
+            return;
+        }
+        if (!mod.isOverlayVisible() || mod.getBridgeClient() == null) {
+            return;
+        }
+        if (mod.isNativeOverlayActive()) {
+            ci.cancel();
             return;
         }
         loadmoder$flushPendingMove(mod);
@@ -99,20 +131,52 @@ public abstract class MouseMixin {
     //?} else {
     /*@Inject(method = "onMove", at = @At("HEAD"), cancellable = true)
     private void loadmoder$onMove(long window, double x, double y, CallbackInfo ci) {
+        if (!LoadModerCompanionMod.isCompanionOverlayActive()) {
+            return;
+        }
         LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
-        if (mod == null || !mod.isOverlayVisible() || mod.getBridgeClient() == null) {
+        if (mod == null) {
+            return;
+        }
+        if (!mod.isOverlayVisible() && mod.isRadialWheelHeld()) {
+            this.xpos = x;
+            this.ypos = y;
+            mod.updateRadialCursor(minecraft, x, y);
+            ci.cancel();
+            return;
+        }
+        if (!mod.isOverlayVisible() || mod.getBridgeClient() == null) {
             return;
         }
         this.xpos = x;
         this.ypos = y;
-        loadmoder$dispatchCoalescedMove(mod, x, y);
+        if (!mod.isNativeOverlayActive()) {
+            loadmoder$dispatchCoalescedMove(mod, x, y);
+        }
         ci.cancel();
     }
 
     @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
     private void loadmoder$onPress(long window, int button, int action, int mods, CallbackInfo ci) {
+        if (!LoadModerCompanionMod.isCompanionOverlayActive()) {
+            return;
+        }
         LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
-        if (mod == null || !mod.isOverlayVisible() || mod.getBridgeClient() == null) {
+        if (mod == null) {
+            return;
+        }
+        if (!mod.isOverlayVisible() && mod.isRadialWheelHeld()) {
+            if (action == InputConstants.PRESS && button == InputConstants.MOUSE_BUTTON_LEFT) {
+                mod.handleRadialLeftClick(minecraft);
+            }
+            ci.cancel();
+            return;
+        }
+        if (!mod.isOverlayVisible() || mod.getBridgeClient() == null) {
+            return;
+        }
+        if (mod.isNativeOverlayActive()) {
+            ci.cancel();
             return;
         }
         loadmoder$flushPendingMove(mod);
@@ -136,8 +200,22 @@ public abstract class MouseMixin {
 
     @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
     private void loadmoder$onScroll(long window, double horizontal, double vertical, CallbackInfo ci) {
+        if (!LoadModerCompanionMod.isCompanionOverlayActive()) {
+            return;
+        }
         LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
-        if (mod == null || !mod.isOverlayVisible() || mod.getBridgeClient() == null) {
+        if (mod == null) {
+            return;
+        }
+        if (!mod.isOverlayVisible() && mod.isRadialWheelHeld()) {
+            ci.cancel();
+            return;
+        }
+        if (!mod.isOverlayVisible() || mod.getBridgeClient() == null) {
+            return;
+        }
+        if (mod.isNativeOverlayActive()) {
+            ci.cancel();
             return;
         }
         loadmoder$flushPendingMove(mod);
@@ -220,12 +298,14 @@ public abstract class MouseMixin {
 
     @Unique
     private double normX(double rawX) {
+        if (minecraft == null || minecraft.getWindow() == null) return 0.0;
         int screenW = Math.max(1, minecraft.getWindow().getScreenWidth());
         return Math.max(0.0, Math.min(1.0, rawX / (double) screenW));
     }
 
     @Unique
     private double normY(double rawY) {
+        if (minecraft == null || minecraft.getWindow() == null) return 0.0;
         int screenH = Math.max(1, minecraft.getWindow().getScreenHeight());
         return Math.max(0.0, Math.min(1.0, rawY / (double) screenH));
     }

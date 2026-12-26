@@ -108,7 +108,6 @@ public final class HotSwapBytecodeRewriter {
             return RewriteResult.enhancedRequired("Menambah interface (" + summary + ") — aktifkan True Hot-Swap JBR atau Relaunch");
         }
 
-        // Identify newly added fields
         Set<String> existingFieldKeys = new HashSet<>();
         for (FieldNode f : existingNode.fields) {
             existingFieldKeys.add(fieldKey(f.name, f.desc));
@@ -128,7 +127,6 @@ public final class HotSwapBytecodeRewriter {
         }
         mixedNode.fields = keptFields;
 
-        // Identify newly added methods
         Set<String> existingMethodKeys = new HashSet<>();
         for (MethodNode m : existingNode.methods) {
             existingMethodKeys.add(methodKey(m.name, m.desc));
@@ -401,7 +399,6 @@ public final class HotSwapBytecodeRewriter {
             list.add(new VarInsnNode(fullArgTypes[i].getOpcode(Opcodes.ISTORE), tempLocals[i]));
         }
 
-        // Push slotId and Object[] arguments array
         pushInt(list, slotId);
         pushInt(list, totalArgs);
         list.add(new TypeInsnNode(Opcodes.ANEWARRAY, "java/lang/Object"));

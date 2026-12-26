@@ -1,6 +1,7 @@
 package dev.loadmoder.companion.mixin;
 
 //? if fabric && >=26.1 {
+import dev.loadmoder.companion.LoadModerCompanionMod;
 import dev.loadmoder.companion.hotswap.RuntimeModHotSwapper;
 import net.minecraft.client.KeyMapping;
 import org.spongepowered.asm.mixin.Final;
@@ -30,7 +31,7 @@ public abstract class KeyMappingBypassMixin {
         KeyMappingContext context,
         CallbackInfoReturnable<KeyMapping> cir
     ) {
-        if (!RuntimeModHotSwapper.isHotSwapping()) {
+        if (!LoadModerCompanionMod.isCompanionOverlayActive() || !RuntimeModHotSwapper.isHotSwapping()) {
             return;
         }
         if (context != null && keyMapping instanceof KeyMappingExtensions ext) {
@@ -46,7 +47,8 @@ public abstract class KeyMappingBypassMixin {
     }
 }
 //?} elif fabric {
-/*import dev.loadmoder.companion.hotswap.RuntimeModHotSwapper;
+/*import dev.loadmoder.companion.LoadModerCompanionMod;
+import dev.loadmoder.companion.hotswap.RuntimeModHotSwapper;
 import net.minecraft.client.KeyMapping;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -72,7 +74,7 @@ public abstract class KeyMappingBypassMixin {
         KeyMapping keyMapping,
         CallbackInfoReturnable<KeyMapping> cir
     ) {
-        if (!RuntimeModHotSwapper.isHotSwapping()) {
+        if (!LoadModerCompanionMod.isCompanionOverlayActive() || !RuntimeModHotSwapper.isHotSwapping()) {
             return;
         }
         boolean duplicate = MODDED_KEY_BINDINGS.stream().anyMatch(

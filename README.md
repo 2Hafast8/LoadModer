@@ -1,16 +1,16 @@
-# LoadModer Companion Mod (`v0.1.0`)
+# LoadModer Companion Mod (`v2.0.0`)
 
-Client-side multi-loader mod powering the **LoadModer Fullscreen In-Game Overlay (`Shift+Tab`)**, **Pinned Telemetry HUD**, **Context-Guarded Live Shader/Resource Reload**, and **Homescreen Mod Hot-Swap (`3B` / `3A`)** across Minecraft **`1.20.1` – `26.3`**.
+Client-side multi-loader mod powering the **LoadModer Fullscreen In-Game Overlay (`Shift+Tab`)**, **Pinned Telemetry HUD**, **Context-Guarded Live Shader/Resource Reload**, and **Homescreen Mod Hot-Swap (`3B` / `3A`)** across Minecraft **`1.20.1` – `26.4.1`** (unified `26.4` JAR for both `26.4` & `26.4.1`).
 
 ## Key Features
 
 - **Fullscreen-Safe In-Game Overlay (`Shift+Tab`)**: Connects to LoadModer Desktop over `127.0.0.1` WebSocket (`~/.loadmoder/overlay-bridge.json`), receives RGBA frames from Electron Offscreen Rendering (OSR), and composites them inside `GameRenderer`. Works in **Exclusive Fullscreen**, **Borderless**, and **Windowed** modes without DLL injection.
 - **Pinned Telemetry HUD (2-Way Sync)**: Displays customizable FPS, XYZ coordinates, Biome, JVM RAM, World Clock, and Ping in any corner even when the overlay is closed (auto-hides with `F1`/`F3`), synced live with LoadModer Desktop.
-- **4-Tab In-Game Config Screen**: Includes official LoadModer icon, Overlay & Frame Queue controls, Pinned HUD customization, and Creator Attribution / Credits (`Hafast2008`).
+- **5-Tab In-Game Config Screen**: Includes official LoadModer icon, Overlay & Frame Queue controls, Pinned HUD customization, Performance controls (Power Profile / Render Mode / Blur), Info & Guide, and Creator Attribution / Credits (`Hafast2008`).
 - **Context-Guarded Live Actions (`GameContextGuard`)**:
   - **Shader Packs & Resource Packs**: Always reloaded live (`client.reloadResources()` + Sodium/Iris/Embeddium/Oculus pipeline refresh).
   - **Homescreen Mod Hot-Swap (3B / 3A)**: Mod JAR additions/toggles apply directly on the Homescreen (`client.world == null`) with optional JBR DCEVM class retransformation, or stage cleanly for 1-click relaunch when In-World.
-- **8-Target Stonecutter Matrix (`1.20.1` – `26.3`)**: Supports **Fabric**, **Forge**, and **NeoForge** via **Stonecutter `0.10.1`** and **Gradle `9.x`** (`JDK 25` toolchain targeting Java 17/21/25 bytecode per version).
+- **10-Target Stonecutter Matrix (`1.20.1` – `26.4.1`)**: Supports **Fabric**, **Forge**, and **NeoForge** via **Stonecutter `0.10.1`** and **Gradle `9.x`** (`JDK 25` toolchain targeting Java 17/21/25 bytecode per version). The `26.4` JARs serve both `26.4` and `26.4.1`.
 
 ## Building & Testing
 
@@ -18,7 +18,7 @@ Client-side multi-loader mod powering the **LoadModer Fullscreen In-Game Overlay
 # Run unit tests across all active targets
 ./gradlew chiseledTest
 
-# Build all 8 loader/version JARs
+# Build all 10 loader/version JARs
 ./gradlew chiseledBuild
 ```
 

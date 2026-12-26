@@ -7,9 +7,11 @@
     "GameRendererMixin",
     "MouseMixin",
     "KeyboardMixin",
+    "KeyBindsScreenMixin",
     "OptionsAccessor",
     "KeyMappingBypassMixin",
-    "OptionsScreenMixin"
+    "OptionsScreenMixin",
+    "ChatComponentMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -12,7 +12,7 @@ logoFile="assets/loadmoder_companion/icon.png"
 credits="Hafast2008 (Hafiz Noval Rianto) & LoadModer Community Contributors"
 authors="Hafast2008 (Hafiz Noval Rianto)"
 description='''
-Fullscreen-safe LoadModer in-game overlay, pinned telemetry HUD, live shader/resource reload, Embeddium/Rubidium/Oculus compatibility, and automatic relaunch bridge.
+LoadModer Companion v2.0.0 — Fullscreen-safe in-game overlay, Native Borderless mode, Game Hub (Mod Menu, Shaders, Resource Packs, Keybinds), Pinned Telemetry & Stream Chat HUD, Radial Quick Wheel, and automatic relaunch bridge.
 '''
 
 [[dependencies.loadmoder_companion]]

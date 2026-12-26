@@ -36,10 +36,10 @@ jobs:
         with:
           gradle-version: '9.9.3'
 
-      - name: Run unit tests across all 8 multi-loader targets
+      - name: Run unit tests across all 10 multi-loader targets
         run: gradle chiseledTest --stacktrace
 
-      - name: Build JARs across Fabric, NeoForge & Forge (MC 1.20.1 - 26.3)
+      - name: Build JARs across Fabric, NeoForge & Forge (MC 1.20.1 - 26.4.1)
         run: gradle chiseledBuild --stacktrace
 
       - name: Package per-target ZIP bundles and generate companion-manifest.json
@@ -84,9 +84,10 @@ jobs:
               zip_path = out_dir / zip_name
 
               loader_label = "Fabric / Quilt" if loader == "fabric" else ("NeoForge" if loader == "neoforge" else "Forge")
+              mc_label = "26.4 / 26.4.1" if mc_ver == "26.4" else mc_ver
               guide = "\r\n".join([
                   f"LoadModer Companion Mod — Paket In-Game Overlay (v{mod_ver})",
-                  f"Target: {loader_label} • MC {mc_ver}",
+                  f"Target: {loader_label} • MC {mc_label}",
                   "",
                   "CARA PEMASANGAN MANUAL:",
                   f'1. Ekstrak berkas "{name}" dari dalam arsip .zip ini.',
@@ -117,7 +118,7 @@ jobs:
                   "zipDownloadUrl": f"{base_url}/{zip_name}",
               })
 
-          assert len(artifacts) == 8, f"Expected 8 multi-loader artifacts, found {len(artifacts)}"
+          assert len(artifacts) == 10, f"Expected 10 multi-loader artifacts, found {len(artifacts)}"
 
           manifest = {
               "schemaVersion": 1,

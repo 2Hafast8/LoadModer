@@ -1,26 +1,203 @@
 package dev.loadmoder.companion.compat;
 
-import dev.loadmoder.companion.gui.LoadModerConfigScreen;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 //? if fabric {
+import dev.loadmoder.companion.LoadModerCompanionMod;
+import dev.loadmoder.companion.config.OverlayClientConfig;
+import dev.loadmoder.companion.gui.LoadModerConfigScreen;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
 import net.caffeinemc.mods.sodium.api.config.structure.ConfigBuilder;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+//? if >=1.21 {
+import net.caffeinemc.mods.sodium.api.config.StorageEventHandler;
+import net.caffeinemc.mods.sodium.api.config.option.OptionImpact;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+//? if >=26.1 {
+import net.minecraft.resources.Identifier;
+//?} else {
+/*import net.minecraft.resources.ResourceLocation;*/
+//?}
+//?}
 
 /**
- * Optional Sodium 0.9+ Video Settings integration (loaded only when Sodium invokes sodium:config_api_user).
+ * Optional Sodium Video Settings integration loaded via sodium:config_api_user.
  */
 public final class SodiumConfigCompat implements ConfigEntryPoint {
+    //? if >=1.21 {
+    private static final Logger LOGGER = LoggerFactory.getLogger("LoadModerCompanion");
+    private static final String MOD_ID = "loadmoder_companion";
+    private static final StorageEventHandler SYNC_HANDLER = () -> {
+        OverlayClientConfig.getInstance().save();
+        LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();
+        if (mod != null) {
+            mod.syncConfigFromExternalScreen();
+        }
+    };
+
+    //? if >=26.1 {
+    private static Identifier optId(String path) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, path);
+    }
+    //?} else {
+    /*private static ResourceLocation optId(String path) {
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
+    }*/
+    //?}
+    //?}
+
     @Override
     public void registerConfigLate(ConfigBuilder builder) {
-        builder.registerOwnModOptions()
-            .setName("LoadModer")
-            .addPage(
-                builder.createExternalPage()
-                    .setName(Component.literal("LoadModer Overlay"))
+        var modOptions = builder.registerOwnModOptions().setName("LoadModer");
+
+        //? if >=1.21 {
+        try {
+            OverlayClientConfig cfg = OverlayClientConfig.getInstance();
+
+        var desktopGroup = builder.createOptionGroup()
+            .setName(Component.literal("Overlay Power & Render (2-Way Sync)"))
+            .addOption(
+                builder.createBooleanOption(optId("master_overlay"))
+                    .setName(Component.literal("Master Overlay"))
+                    .setTooltip(Component.literal(
+                        "Aktifkan atau matikan total LoadModer In-Game Overlay (True Kill Switch). "
+                            + "Saat OFF, seluruh bridge WebSocket, window Overlay, dan Mixin hook berhenti (~0% beban)."
+                    ))
+                    .setImpact(OptionImpact.HIGH)
+                    .setDefaultValue(true)
+                    .setStorageHandler(SYNC_HANDLER)
+                    .setBinding(cfg::setOverlayEnabled, cfg::isOverlayEnabled)
+            )
+            .addOption(
+                builder.createEnumOption(optId("power_profile"), OverlayClientConfig.PowerProfilePref.class)
+                    .setName(Component.literal("Power Profile"))
+                    .setTooltip(Component.literal(
+                        "Profil daya LoadModer Desktop (Ultra-Light iGPU, Balanced, Full, Custom). "
+                            + "Perubahan langsung disinkronkan 2-arah ke Desktop & Tray."
+                    ))
+                    .setImpact(OptionImpact.HIGH)
+                    .setDefaultValue(OverlayClientConfig.PowerProfilePref.BALANCED)
+                    .setElementNameProvider(v -> Component.literal(v.label()))
+                    .setStorageHandler(SYNC_HANDLER)
+                    .setBinding(cfg::setPowerProfile, cfg::getPowerProfile)
+            )
+            .addOption(
+                builder.createEnumOption(optId("overlay_render_mode"), OverlayClientConfig.RenderModePref.class)
+                    .setName(Component.literal("Overlay Render Mode"))
+                    .setTooltip(Component.literal(
+                        "Auto memakai Native Overlay di Borderless/Windowed (0% salin piksel OSR) dan OSR di Exclusive Fullscreen."
+                    ))
+                    .setImpact(OptionImpact.HIGH)
+                    .setDefaultValue(OverlayClientConfig.RenderModePref.AUTO)
+                    .setElementNameProvider(v -> Component.literal(v.label()))
+                    .setStorageHandler(SYNC_HANDLER)
+                    .setBinding(cfg::setOverlayRenderMode, cfg::getOverlayRenderMode)
+            )
+            .addOption(
+                builder.createEnumOption(optId("visual_blur"), OverlayClientConfig.BlurModePref.class)
+                    .setName(Component.literal("Overlay Visual Blur"))
+                    .setTooltip(Component.literal(
+                        "Atur efek kaca buram (backdrop-blur) Overlay. Pilih Matikan Blur pada iGPU untuk menghemat GPU bandwidth."
+                    ))
+                    .setImpact(OptionImpact.MEDIUM)
+                    .setDefaultValue(OverlayClientConfig.BlurModePref.AUTO)
+                    .setElementNameProvider(v -> Component.literal(v.label()))
+                    .setStorageHandler(SYNC_HANDLER)
+                    .setBinding(cfg::setBlurMode, cfg::getBlurMode)
+            );
+
+        var gpuGroup = builder.createOptionGroup()
+            .setName(Component.literal("In-Game GPU & OSR Pipeline"))
+            .addOption(
+                builder.createEnumOption(optId("gpu_upload_mode"), OverlayClientConfig.GpuUploadMode.class)
+                    .setName(Component.literal("GPU Upload Mode"))
+                    .setTooltip(Component.literal(
+                        "Direct Sub-Rect hanya mengunggah area piksel yang berubah (tercepat). "
+                            + "Gunakan Safe Full Upload hanya bila muncul flicker pada driver/shader tertentu."
+                    ))
+                    .setImpact(OptionImpact.MEDIUM)
+                    .setDefaultValue(OverlayClientConfig.GpuUploadMode.DIRECT_SUBRECT)
+                    .setElementNameProvider(v -> Component.literal(v.label()))
+                    .setStorageHandler(SYNC_HANDLER)
+                    .setBinding(cfg::setGpuUploadMode, cfg::getGpuUploadMode)
+            )
+            .addOption(
+                builder.createEnumOption(optId("shader_compat_mode"), OverlayClientConfig.ShaderCompatMode.class)
+                    .setName(Component.literal("Shader / Sodium Compat"))
+                    .setTooltip(Component.literal(
+                        "Pilih Otomatis atau Safe HUD apabila memakai pipeline Iris/Oculus tertentu."
+                    ))
+                    .setImpact(OptionImpact.LOW)
+                    .setDefaultValue(OverlayClientConfig.ShaderCompatMode.AUTO)
+                    .setElementNameProvider(v -> Component.literal(v.label()))
+                    .setStorageHandler(SYNC_HANDLER)
+                    .setBinding(cfg::setShaderCompatMode, cfg::getShaderCompatMode)
+            )
+            .addOption(
+                builder.createIntegerOption(optId("frame_queue_limit"))
+                    .setName(Component.literal("OSR Frame Queue"))
+                    .setTooltip(Component.literal(
+                        "Batas antrean frame OSR (default 4). Nilai lebih kecil mengurangi latensi dan memori saat Overlay terbuka."
+                    ))
+                    .setImpact(OptionImpact.LOW)
+                    .setDefaultValue(4)
+                    .setRange(2, 8, 2)
+                    .setValueFormatter(v -> Component.literal(v + " frames"))
+                    .setStorageHandler(SYNC_HANDLER)
+                    .setBinding(cfg::setFrameQueueLimit, cfg::getFrameQueueLimit)
+            )
+            .addOption(
+                builder.createBooleanOption(optId("world_3d_lyrics"))
+                    .setName(Component.literal("3D World Floating Lyrics"))
+                    .setTooltip(Component.literal(
+                        "Tampilkan lirik musik 3D melayang di dunia game (default OFF agar 0 beban render world)."
+                    ))
+                    .setImpact(OptionImpact.MEDIUM)
+                    .setDefaultValue(false)
+                    .setStorageHandler(SYNC_HANDLER)
+                    .setBinding(cfg::setWorld3dLyricsEnabled, cfg::isWorld3dLyricsEnabled)
+            )
+            .addOption(
+                builder.createBooleanOption(optId("debug_telemetry_hud"))
+                    .setName(Component.literal("Debug OSR Telemetry"))
+                    .setTooltip(Component.literal(
+                        "Tampilkan statistik debug upload OSR & bridge di sudut layar."
+                    ))
+                    .setImpact(OptionImpact.LOW)
+                    .setDefaultValue(false)
+                    .setStorageHandler(SYNC_HANDLER)
+                    .setBinding(cfg::setShowDebugHud, cfg::isShowDebugHud)
+            );
+
+        var moreGroup = builder.createOptionGroup()
+            .setName(Component.literal("Full Configuration"))
+            .addOption(
+                builder.createExternalButtonOption(optId("open_full_settings"))
+                    .setName(Component.literal("LoadModer Overlay Settings"))
+                    .setTooltip(Component.literal(
+                        "Buka layar pengaturan lengkap 5-tab LoadModer (Keybind, 5 Pinned HUD, Privacy Guard, Info & Kredit)."
+                    ))
                     .setScreenConsumer(SodiumConfigCompat::openConfigScreen)
             );
+
+            modOptions.addPage(
+                builder.createOptionPage()
+                    .setName(Component.literal("Overlay Performance"))
+                    .addOptionGroup(desktopGroup)
+                    .addOptionGroup(gpuGroup)
+                    .addOptionGroup(moreGroup)
+            );
+        } catch (Throwable ex) {
+            LOGGER.warn("Falling back to ExternalPage in Sodium config: {}", ex.getMessage());
+        }
+        //?}
+
+        modOptions.addPage(
+            builder.createExternalPage()
+                .setName(Component.literal("LoadModer Overlay"))
+                .setScreenConsumer(SodiumConfigCompat::openConfigScreen)
+        );
     }
 
     private static void openConfigScreen(Screen parent) {
@@ -31,16 +208,19 @@ public final class SodiumConfigCompat implements ConfigEntryPoint {
         Screen screen = new LoadModerConfigScreen(parent);
         openClientScreen(mc, screen);
     }
-    //?} else {
-/*public final class SodiumConfigCompat {
-    private SodiumConfigCompat() {}*/
-    //?}
 
     private static void openClientScreen(Minecraft mc, Screen screen) {
         //? if >=26.1 {
-        mc.gui.setScreen(screen);
+        if (mc.gui != null) {
+            mc.gui.setScreen(screen);
+        }
         //?} else {
         /*mc.setScreen(screen);*/
         //?}
     }
 }
+//?} else {
+/*public final class SodiumConfigCompat {
+    private SodiumConfigCompat() {}
+}*/
+//?}
