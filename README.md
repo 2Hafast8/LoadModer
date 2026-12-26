@@ -34,9 +34,9 @@ gh-pages/
 └── assets/
     ├── icon.png & favicon*   # Logo & ikon aplikasi LoadModer
     ├── site.webmanifest      # Web app manifest
-    ├── mc/                   # Tekstur SVG piksel prosedural (dirt, stone, bedrock)
-    ├── icons/                # 18 ikon SVG 16x16 untuk kartu fitur & rel kompatibilitas
-    └── media/                # 4 ilustrasi voxel (hero-bg, photo-band, card-overlay, card-desktop)
+    ├── mc/                   # Tekstur SVG piksel prosedural (deepslate-moss, deepslate-ore, obsidian)
+    ├── icons/                # 18 ikon SVG 16x16 (palet Obsidian, Emerald, & Frost Cyan)
+    └── media/                # 4 ilustrasi voxel Nordic twilight (hero-bg, photo-band, card-overlay, card-desktop)
 ```
 
 ---
@@ -75,7 +75,7 @@ Saat ini situs terhubung ke domain `loadmoder.crft.my.id` melalui berkas `CNAME`
 | Ingin Mengubah | Berkas Target | Panduan Singkat |
 | :--- | :--- | :--- |
 | **Versi, teks, & link download `.exe`** | `index.html` | Perbarui nomor `v2.14.0`, link `releases/download/...`, jumlah tes (`438`), dan tabel kompatibilitas |
-| **Palet warna & font** | `styles.css` | Ubah CSS variables di `:root` (`--color-paper*`, `--mc-gold-*`, `--font-display`, `--font-pixel`, `--font-body`) |
+| **Palet warna & font** | `styles.css` | Ubah CSS variables di `:root` (`--color-paper*`, `--em-*`, `--frost`, `--font-display`, `--font-pixel`, `--font-mono`, `--font-body`) |
 | **Gambar latar & ilustrasi kartu** | `assets/media/` | Ganti `hero-bg.jpg`, `photo-band.jpg`, `card-overlay.jpg`, atau `card-desktop.jpg` dengan nama file yang sama |
 | **Ikon piksel & tekstur strip** | `assets/icons/`, `assets/mc/` | Ganti berkas `.svg` dengan menjaga ukuran/viewBox (`16x16` untuk ikon, `32x14` / `32x32` untuk tekstur) |
 | **Perilaku salin / FAQ / animasi** | `app.js` | Sesuaikan teks `"Tersalin!"`, durasi count-up, atau threshold `IntersectionObserver` |
