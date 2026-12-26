@@ -1,29 +1,111 @@
-# LoadModer Official Website (GitHub Pages Branch)
+# LoadModer Official Website (`gh-pages`)
 
-Branch ini (`gh-pages`) didedikasikan secara khusus untuk menampung berkas website promosi dan landing page resmi **LoadModer** yang dipublikasikan secara otomatis melalui **GitHub Pages**.
+Branch **`gh-pages`** adalah *orphan branch* yang didedikasikan khusus untuk menampung situs landing page resmi **LoadModer** yang dipublikasikan secara otomatis melalui **GitHub Pages**.
 
 ---
 
-## 🌐 Cara Menghubungkan Custom Domain (CNAME)
+## 1. Informasi Branch & Website
 
-Jika Anda ingin menggunakan domain kustom (misal `loadmoder.com`, `loadmoder.app`, atau `getloadmoder.xyz`):
+### Peta 4 Branch Repositori LoadModer
 
-1. **Buat file `CNAME`** di root branch ini dengan nama domain Anda (contoh isi: `loadmoder.com`).
-2. **Arahkan DNS di Registrar Domain Anda**:
-   - Untuk **Apex Domain** (`loadmoder.com`), buat 4 DNS Record tipe `A`:
+| Branch | Peran | URL / Trigger | Catatan |
+| :--- | :--- | :--- | :--- |
+| **`gh-pages`** *(branch ini)* | Situs web statis resmi LoadModer (`v2.14.0`) | `https://loadmoder.crft.my.id` | *Orphan branch*, terisolasi penuh dari kode aplikasi |
+| **`main`** | Rilis stabil aplikasi Desktop & CLI | Tag `v*` → `release.yml` | `README.md` khusus pengguna akhir & link unduhan |
+| **`dev`** | Integrasi fitur, bugfix, & tes otomatis | Push/PR → `ci.yml` | `README.md` khusus developer & arsitektur sistem |
+| **`mc-mod`** | Sumber Java **LoadModer Companion Mod** (10 target) | Tag `mod-v*` → `build-mod.yml` | Dikelola via `git worktree` terpisah |
+
+### Ringkasan Website Live
+- **Domain Utama (Custom Domain):** `https://loadmoder.crft.my.id/`
+- **URL Fallback GitHub Pages:** `https://2hafast8.github.io/LoadModer/`
+- **Versi yang Ditampilkan:** LoadModer **`v2.14.0`** & Companion Mod **`v2.0.0`** (10 target MC `1.20.1`–`26.4.1`, `438` tes lulus)
+- **Teknologi:** HTML5 + CSS3 + Vanilla JS statis murni tanpa bundler (`.nojekyll` aktif agar seluruh berkas dilayani apa adanya oleh GitHub Pages).
+- **Lisensi:** **`GPL-3.0-or-later`** — pencipta asli **`Hafast2008` (Hafiz Noval Rianto / `@2Hafast8`)**.
+
+### Struktur Direktori Branch `gh-pages`
+```text
+gh-pages/
+├── index.html          # Halaman utama (Hero, Fitur & CLI, Kompatibilitas, Instalasi, FAQ)
+├── styles.css          # Token warna, sudut piksel (clip-path), layout responsif
+├── app.js              # Progress bar scroll, tombol salin, count-up & reveal, FAQ accordion
+├── CNAME               # Konfigurasi custom domain (loadmoder.crft.my.id)
+├── .nojekyll           # Nonaktifkan pemrosesan Jekyll GitHub Pages
+├── README.md           # Informasi branch & tutorial kustomisasi ini
+└── assets/
+    ├── icon.png & favicon*   # Logo & ikon aplikasi LoadModer
+    ├── site.webmanifest      # Web app manifest
+    ├── mc/                   # Tekstur SVG piksel prosedural (dirt, stone, bedrock)
+    ├── icons/                # 18 ikon SVG 16x16 untuk kartu fitur & rel kompatibilitas
+    └── media/                # 4 ilustrasi voxel (hero-bg, photo-band, card-overlay, card-desktop)
+```
+
+---
+
+## 2. Tutorial Mengubah & Mengkustomisasi GitHub Pages
+
+### A. Mengganti atau Menghapus Custom Domain (`CNAME`)
+Saat ini situs terhubung ke domain `loadmoder.crft.my.id` melalui berkas `CNAME`.
+
+#### 1. Mengganti ke Domain Baru
+1. Ubah isi berkas **`CNAME`** di root branch ini menjadi domain baru Anda (1 baris saja, tanpa `https://` atau `/` di akhir), misalnya:
+   ```text
+   loadmoder.example.com
+   ```
+2. Atur DNS record di panel registrar domain Anda:
+   - **Apex Domain** (`example.com`), tambahkan 4 DNS record tipe **`A`**:
      - `185.199.108.153`
      - `185.199.109.153`
      - `185.199.110.153`
      - `185.199.111.153`
-   - Untuk **Subdomain** (`www.loadmoder.com`), buat DNS Record tipe `CNAME`:
+   - **Subdomain** (`www.example.com` atau `loadmoder.example.com`), tambahkan DNS record tipe **`CNAME`**:
      - Target: `2hafast8.github.io`
-3. **Aktifkan HTTPS**: Di menu *Settings > Pages* di repository GitHub, centang *"Enforce HTTPS"*.
+3. Buka menu **Settings → Pages** di repositori GitHub:
+   - Pastikan **Source** mengarah ke branch **`gh-pages`** dan folder **`/ (root)`**.
+   - Tunggu propagasi DNS & penerbitan sertifikat TLS, lalu centang **Enforce HTTPS**.
 
-Jika tanpa custom domain, website dapat langsung diakses di:  
-👉 **`https://2hafast8.github.io/LoadModer/`**
+#### 2. Kembali ke Domain Bawaan GitHub (`github.io`)
+1. Hapus berkas `CNAME` dari branch `gh-pages`.
+2. Hapus nilai *Custom domain* di **Settings → Pages** dan simpan.
+3. Situs otomatis kembali dapat diakses di **`https://2hafast8.github.io/LoadModer/`**.
 
 ---
 
-## 📦 Isolasi Branch
+### B. Mengubah Konten, Tautan Rilis, Tema, & Aset
 
-Branch ini beroperasi sebagai **orphan branch** yang terpisah dari branch aplikasi utama (`dev` dan `main`), sehingga berkas website tidak akan pernah mencemari atau memperberat kode sumber aplikasi LoadModer.
+| Ingin Mengubah | Berkas Target | Panduan Singkat |
+| :--- | :--- | :--- |
+| **Versi, teks, & link download `.exe`** | `index.html` | Perbarui nomor `v2.14.0`, link `releases/download/...`, jumlah tes (`438`), dan tabel kompatibilitas |
+| **Palet warna & font** | `styles.css` | Ubah CSS variables di `:root` (`--color-paper*`, `--mc-gold-*`, `--font-display`, `--font-pixel`, `--font-body`) |
+| **Gambar latar & ilustrasi kartu** | `assets/media/` | Ganti `hero-bg.jpg`, `photo-band.jpg`, `card-overlay.jpg`, atau `card-desktop.jpg` dengan nama file yang sama |
+| **Ikon piksel & tekstur strip** | `assets/icons/`, `assets/mc/` | Ganti berkas `.svg` dengan menjaga ukuran/viewBox (`16x16` untuk ikon, `32x14` / `32x32` untuk tekstur) |
+| **Perilaku salin / FAQ / animasi** | `app.js` | Sesuaikan teks `"Tersalin!"`, durasi count-up, atau threshold `IntersectionObserver` |
+
+> **Penting:** Pastikan file **`.nojekyll`** tetap ada di root branch dan gunakan path relatif (`assets/...`) agar situs berfungsi baik di custom domain maupun di URL fallback `2hafast8.github.io/LoadModer/`.
+
+---
+
+### C. Alur Edit Aman Menggunakan `git worktree` (Disarankan)
+
+Agar perubahan website tidak mengganggu branch kerja `dev` atau `main`, gunakan `git worktree`:
+
+```bash
+# 1. Buat folder kerja sementara untuk branch gh-pages
+git worktree add ../LoadModer-ghpages gh-pages
+cd ../LoadModer-ghpages
+
+# 2. Preview lokal di browser sebelum push
+npx serve .
+# atau menggunakan Python 3:
+python -m http.server 8080
+
+# 3. Simpan & deploy perubahan ke GitHub Pages
+git add -A
+git commit -m "docs(website): update content"
+git push origin gh-pages
+
+# 4. Bersihkan worktree sementara setelah selesai
+cd ../LoadModer
+git worktree remove ../LoadModer-ghpages
+```
+
+Perubahan biasanya aktif di `https://loadmoder.crft.my.id/` dalam 1–2 menit setelah `git push origin gh-pages`.

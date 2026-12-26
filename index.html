@@ -1,1086 +1,560 @@
 <!DOCTYPE html>
-<html lang="en" class="dark scroll-smooth">
+<html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LoadModer — Mod & Modpack Manager for Minecraft</title>
-  <!-- Favicon & App Icons -->
-  <link rel="icon" type="image/x-icon" href="/assets/favicon.ico" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png" />
-  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16x16.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png" />
-  <link rel="manifest" href="/assets/site.webmanifest" />
-  <meta name="description" content="Fast package manager and desktop client for Minecraft mods, modpacks (.mrpack), shaders, and resource packs via Modrinth API v2. Available for Windows and CLI." />
-  <meta name="keywords" content="minecraft, mod manager, modpack, mrpack, modrinth, fabric, forge, neoforge, quilt, cli, desktop app" />
-
-  <!-- Open Graph -->
-  <meta property="og:type" content="website" />
-  <meta property="og:title" content="LoadModer — Mod & Modpack Manager for Minecraft" />
-  <meta property="og:description" content="Discover, install, and manage mods, modpacks, shaders, and resource packs with automatic dependency resolution and crash diagnostics." />
-  <meta property="og:url" content="https://loadmoder.crft.my.id/" />
-  <meta property="og:image" content="https://loadmoder.crft.my.id/assets/logo-dark.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://loadmoder.crft.my.id/assets/logo-dark.png" />
-
-  <!-- Google Fonts: Inter & JetBrains Mono -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
-  <!-- Tailwind CSS via CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            obsidian: {
-              DEFAULT: '#070A08',
-              surface: '#0D1210',
-              elevated: '#121A16',
-              border: '#1A2420',
-              borderStrong: '#25352E',
-              hover: '#17221D',
-            },
-            emerald: {
-              brand: '#10B981',
-              brandLight: '#34D399',
-              brandDark: '#059669',
-              subtle: 'rgba(16, 185, 129, 0.08)',
-              borderSubtle: 'rgba(16, 185, 129, 0.22)',
-            },
-            nordic: {
-              text: '#F2F6F4',
-              muted: '#8A9992',
-              dim: '#52625B',
-            }
-          },
-          fontFamily: {
-            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          }
-        }
-      }
-    };
-  </script>
-
-  <style>
-    body {
-      background-color: #070A08;
-      color: #F2F6F4;
-      font-family: 'Inter', sans-serif;
-    }
-
-    /* Subtle grid with radial vignette */
-    .bg-editorial-grid {
-      background-size: 40px 40px;
-      background-image: 
-        linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-      mask-image: radial-gradient(ellipse at 50% 18%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0) 75%);
-      -webkit-mask-image: radial-gradient(ellipse at 50% 18%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0) 75%);
-    }
-
-    /* Purposeful glow caps */
-    .glow-brand-subtle {
-      box-shadow: 0 0 32px -8px rgba(16, 185, 129, 0.22);
-    }
-
-    /* Hardware accelerated smooth transitions */
-    .transition-all-smooth {
-      transition-property: all;
-      transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-      transition-duration: 200ms;
-    }
-
-    /* Custom thin scrollbar */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #070A08;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #1A2420;
-      border-radius: 3px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #25352E;
-    }
-
-    pre, code {
-      font-family: 'JetBrains Mono', monospace;
-    }
-  </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LoadModer v2.14.0 — Mod Manager &amp; In-Game Overlay Minecraft</title>
+  <meta name="description" content="Manajer mod, modpack (.mrpack), shader, resource pack, Flashback replay, dan Fullscreen In-Game Overlay Minecraft untuk Desktop GUI, TUI, dan CLI. Mendukung MC 1.20.1 sampai 26.4.1.">
+  <meta name="theme-color" content="#241a08">
+  <link rel="canonical" href="https://loadmoder.crft.my.id/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://loadmoder.crft.my.id/">
+  <meta property="og:title" content="LoadModer v2.14.0 — Mod Manager &amp; In-Game Overlay Minecraft">
+  <meta property="og:description" content="Desktop GUI, CLI/TUI, Ultra-Light In-Game Overlay (Shift+Tab), dan Companion Mod v2.0.0 untuk 10 target Minecraft 1.20.1–26.4.1.">
+  <meta property="og:image" content="https://loadmoder.crft.my.id/assets/media/hero-bg.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="LoadModer v2.14.0 — Mod Manager &amp; In-Game Overlay Minecraft">
+  <meta name="twitter:description" content="Desktop GUI, CLI/TUI, Ultra-Light In-Game Overlay, dan Companion Mod v2.0.0.">
+  <meta name="twitter:image" content="https://loadmoder.crft.my.id/assets/media/hero-bg.jpg">
+  <link rel="icon" href="assets/favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/png" href="assets/favicon-32x32.png" sizes="32x32">
+  <link rel="icon" type="image/png" href="assets/favicon-16x16.png" sizes="16x16">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="manifest" href="assets/site.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Pixelify+Sans:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap">
+  <link rel="stylesheet" href="styles.css">
 </head>
-<body class="min-h-screen flex flex-col bg-obsidian text-nordic-text antialiased selection:bg-emerald-brand selection:text-black">
+<body>
+  <a class="skip" href="#main">Lewati ke konten</a>
+  <div class="scroll-progress" aria-hidden="true"></div>
 
-  <!-- Background Grid & Gradient -->
-  <div class="fixed inset-0 bg-editorial-grid pointer-events-none z-0"></div>
-  <div class="fixed -top-48 left-1/2 -translate-x-1/2 w-[720px] h-[360px] bg-emerald-brand/10 blur-[130px] pointer-events-none z-0"></div>
-
-  <!-- Sticky Navigation Header -->
-  <header class="sticky top-0 z-50 w-full backdrop-blur-md bg-obsidian/85 border-b border-obsidian-border">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-      
-      <!-- Brand Logo -->
-      <a href="#" class="flex items-center space-x-2.5 group">
-        <img src="/assets/favicon-32x32.png" alt="LoadModer" class="w-7 h-7 rounded-md group-hover:scale-105 transition-transform duration-200 object-contain shadow-sm" />
-        <div class="flex items-center space-x-2">
-          <span class="font-bold tracking-tight text-sm text-nordic-text">LoadModer</span>
-          <span class="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-obsidian-elevated text-nordic-muted border border-obsidian-border">
-            v2.13.1
-          </span>
-        </div>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="#">
+        <img class="brand-logo" src="assets/icon.png" alt="LoadModer" width="32" height="32">
+        <span>LoadModer</span>
       </a>
-
-      <!-- Desktop Navigation Menu -->
-      <nav class="hidden md:flex items-center space-x-6 text-xs text-nordic-muted font-medium">
-        <a href="#overview" class="hover:text-nordic-text transition-colors">Overview</a>
-        <a href="#interactive-preview" class="hover:text-nordic-text transition-colors">Interactive Demo</a>
-        <a href="#capabilities" class="hover:text-nordic-text transition-colors">Features</a>
-        <a href="#launchers" class="hover:text-nordic-text transition-colors">Launchers</a>
-        <a href="#download" class="hover:text-nordic-text transition-colors">Download</a>
+      <nav aria-label="Navigasi utama">
+        <ul class="nav-links">
+          <li><a href="#features">Fitur</a></li>
+          <li><a href="#compat">Kompatibilitas</a></li>
+          <li><a href="#install">Instalasi</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ul>
       </nav>
-
-      <!-- Action Buttons -->
-      <div class="flex items-center space-x-2.5">
-        <a href="https://github.com/2Hafast8/LoadModer" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg border border-obsidian-border bg-obsidian-surface text-xs text-nordic-muted hover:text-nordic-text hover:border-obsidian-borderStrong transition-colors">
-          <svg class="w-3.5 h-3.5 text-nordic-dim" fill="currentColor" viewBox="0 0 24 24">
-            <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
-          </svg>
-          <span class="font-mono text-[11px]">GitHub</span>
-        </a>
-
-        <a href="#download" class="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-emerald-brand text-black font-semibold text-xs hover:bg-emerald-brandLight transition-colors">
-          <span>Get LoadModer</span>
-        </a>
-
-        <!-- Mobile Menu Toggle -->
-        <button onclick="toggleMobileNav()" class="md:hidden p-1.5 rounded-lg border border-obsidian-border text-nordic-muted hover:text-nordic-text" aria-label="Toggle Navigation">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
-      </div>
-
-    </div>
-
-    <!-- Mobile Navigation Drawer -->
-    <div id="mobile-nav" class="hidden md:hidden px-4 pt-2 pb-4 bg-obsidian-surface border-b border-obsidian-border space-y-2 text-xs font-medium">
-      <a href="#overview" onclick="toggleMobileNav()" class="block py-1.5 text-nordic-muted hover:text-nordic-text">Overview</a>
-      <a href="#interactive-preview" onclick="toggleMobileNav()" class="block py-1.5 text-nordic-muted hover:text-nordic-text">Interactive Demo</a>
-      <a href="#capabilities" onclick="toggleMobileNav()" class="block py-1.5 text-nordic-muted hover:text-nordic-text">Features</a>
-      <a href="#launchers" onclick="toggleMobileNav()" class="block py-1.5 text-nordic-muted hover:text-nordic-text">Launchers</a>
-      <a href="#download" onclick="toggleMobileNav()" class="block py-1.5 text-nordic-muted hover:text-nordic-text">Download</a>
+      <a class="btn btn--accent nav-action" href="#install">Unduh</a>
     </div>
   </header>
 
-  <!-- Main Content Wrapper -->
-  <main class="relative z-10 flex-1">
-
-    <!-- HERO SECTION -->
-    <section id="overview" class="max-w-4xl mx-auto px-4 pt-16 pb-12 sm:pt-24 sm:pb-16 text-center">
-      
-      <!-- Primary Title -->
-      <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.15] text-nordic-text">
-        The package manager <br class="hidden sm:inline" />
-        <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-brand via-emerald-brandLight to-teal-200">
-          for Minecraft mods.
-        </span>
-      </h1>
-
-      <!-- Precise Subtitle -->
-      <p class="mt-5 max-w-2xl mx-auto text-sm sm:text-base text-nordic-muted leading-relaxed">
-        Discover, install, hot-swap, and update mods, modpacks (<span class="font-mono text-emerald-brandLight">.mrpack</span>), shaders, and resource packs across your launchers — now featuring a <span class="font-semibold text-nordic-text">Fullscreen In-Game Overlay (<span class="font-mono text-emerald-brandLight">Shift+Tab</span>)</span> powered by our multi-loader Companion Mod.
-      </p>
-
-      <!-- Action Bar -->
-      <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3.5">
-        <a href="https://github.com/2Hafast8/LoadModer/releases/latest/download/LoadModer-Setup-2.13.1.exe" class="w-full sm:w-auto inline-flex items-center justify-center space-x-2 px-5 py-3 rounded-xl bg-emerald-brand text-black font-semibold text-xs hover:bg-emerald-brandLight transition-all glow-brand-subtle">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
-          <span>Download Windows Setup (v2.13.1)</span>
-        </a>
-
-        <!-- Copyable CLI Command -->
-        <div class="w-full sm:w-auto flex items-center justify-between space-x-3 px-3.5 py-2.5 rounded-xl bg-obsidian-surface border border-obsidian-border text-xs font-mono text-nordic-text">
-          <div class="flex items-center space-x-2">
-            <span class="text-emerald-brand select-none">$</span>
-            <span>npm i -g loadmoder</span>
-          </div>
-          <button onclick="copyCommand('npm i -g loadmoder', 'hero-copy-btn')" id="hero-copy-btn" class="p-1 rounded text-nordic-muted hover:text-emerald-brand transition-colors" title="Copy CLI Command">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <!-- Key Specifications List -->
-      <div class="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] font-mono text-nordic-dim">
-        <span>Windows 10 / 11 Native (.exe)</span>
-        <span>•</span>
-        <span>Modrinth API v2</span>
-        <span>•</span>
-        <span>Fabric, Forge, NeoForge, Quilt</span>
-        <span>•</span>
-        <span>361 Tests Passing</span>
-      </div>
-
-    </section>
-
-    <!-- SECTION: INTERACTIVE PRODUCT STAGE (#interactive-preview) -->
-    <section id="interactive-preview" class="max-w-5xl mx-auto px-4 py-8">
-      
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-4 border-b border-obsidian-border pb-3 gap-2">
+  <main id="main">
+    <section class="hero">
+      <div class="container hero-grid">
         <div>
-          <span class="text-[11px] font-mono text-emerald-brand uppercase tracking-wider font-semibold">Live Interactive Stage</span>
-          <h2 class="text-lg sm:text-xl font-bold text-nordic-text">Try LoadModer in your browser</h2>
-        </div>
-        
-        <!-- Tab Mode Switcher -->
-        <div class="inline-flex p-1 rounded-lg bg-obsidian-surface border border-obsidian-border text-xs font-mono">
-          <button id="stage-tab-gui" onclick="switchStageMode('gui')" class="px-3 py-1 rounded bg-emerald-subtle text-emerald-brandLight border border-emerald-borderSubtle transition-all-smooth">
-            Desktop Client
-          </button>
-          <button id="stage-tab-cli" onclick="switchStageMode('cli')" class="px-3 py-1 rounded text-nordic-muted hover:text-nordic-text border border-transparent transition-all-smooth">
-            Terminal CLI
-          </button>
-        </div>
-      </div>
-
-      <!-- Window Frame -->
-      <div class="rounded-2xl border border-obsidian-border bg-obsidian-surface overflow-hidden shadow-2xl">
-        
-        <!-- Titlebar -->
-        <div class="h-9 px-4 bg-obsidian-elevated border-b border-obsidian-border flex items-center justify-between select-none">
-          <div class="flex items-center space-x-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-red-500/70"></span>
-            <span class="w-2.5 h-2.5 rounded-full bg-amber-500/70"></span>
-            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/70"></span>
-            <span class="ml-2 font-mono text-[11px] text-nordic-muted font-medium" id="stage-window-title">LoadModer — Active Instance: Fabulously Optimized (Fabric 1.21.1)</span>
-          </div>
-          <div class="flex items-center space-x-2 text-[10px] font-mono text-nordic-dim">
-            <span class="px-1.5 py-0.5 rounded bg-emerald-subtle text-emerald-brand">SYNCED</span>
+          <h1>Mod manager tanpa repot</h1>
+          <p class="lead">Kelola mod, modpack .mrpack, shader, resource pack, Flashback replay, dan Fullscreen In-Game Overlay dari satu aplikasi Desktop, TUI, dan CLI.</p>
+          <div class="hero-actions">
+            <a class="btn btn--accent" href="https://github.com/2Hafast8/LoadModer/releases/tag/v2.14.0" target="_blank" rel="noopener noreferrer">Unduh v2.14.0</a>
+            <a class="btn btn--quiet" href="#features">Fitur &amp; CLI</a>
           </div>
         </div>
 
-        <!-- STAGE 1: DESKTOP CLIENT SIMULATOR -->
-        <div id="stage-gui-view" class="p-4 sm:p-6 block">
-          
-          <!-- Metrics Ribbon -->
-          <div class="mb-4 p-3 rounded-xl bg-obsidian border border-obsidian-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs font-mono">
-            <div class="flex items-center space-x-5">
+        <div class="hero-panel">
+          <aside class="address-card" aria-label="Pasang cepat LoadModer">
+            <p class="address-label">Pasang cepat</p>
+            <div class="address-list">
+              <div class="address-row">
+                <div class="address-line">
+                  <span class="address-edition">CLI via NPM</span>
+                  <button type="button" class="copy" data-copy="npm install -g loadmoder" aria-label="Salin npm install -g loadmoder">
+                    <span>Salin</span>
+                  </button>
+                </div>
+                <span class="address-value">npm install -g loadmoder</span>
+              </div>
+              <div class="address-row">
+                <div class="address-line">
+                  <span class="address-edition">Windows Desktop</span>
+                  <a class="copy" href="https://github.com/2Hafast8/LoadModer/releases/download/v2.14.0/LoadModer-Setup-2.14.0.exe">
+                    <span>Unduh</span>
+                  </a>
+                </div>
+                <span class="address-value">LoadModer-Setup-2.14.0.exe</span>
+              </div>
+            </div>
+            <dl class="address-meta">
               <div>
-                <span class="text-nordic-dim">Active Mods: </span>
-                <span id="active-mods-count" class="font-bold text-emerald-brandLight">5</span>
-                <span class="text-nordic-dim"> / 5</span>
+                <dt>Versi rilis</dt>
+                <dd>v2.14.0 (Mod v2.0.0)</dd>
               </div>
               <div>
-                <span class="text-nordic-dim">Storage Used: </span>
-                <span id="storage-used-display" class="font-bold text-nordic-text">16.4 MB</span>
+                <dt>Minecraft</dt>
+                <dd>1.20.1 – 26.4.1</dd>
               </div>
-            </div>
+            </dl>
+            <p class="address-hint">Otomatis mendeteksi Official Launcher, Prism, MultiMC, Modrinth App, CurseForge, TLauncher, dan Legacy Launcher lintas drive.</p>
+          </aside>
 
-            <!-- Bulk Update Interactive Button -->
-            <button id="bulk-update-btn" onclick="runBulkUpdateDemo()" class="px-2.5 py-1 rounded bg-obsidian-elevated border border-obsidian-borderStrong text-nordic-muted hover:text-emerald-brand text-[11px] transition-colors">
-              Update All (1 outdated)
-            </button>
-          </div>
-
-          <!-- Capacity Bar -->
-          <div class="w-full bg-obsidian h-1.5 rounded-full overflow-hidden mb-5">
-            <div id="storage-progress-bar" class="bg-emerald-brand h-full transition-all duration-300" style="width: 32.8%;"></div>
-          </div>
-
-          <!-- Interactive Mod Items -->
-          <div class="space-y-2.5">
-            
-            <!-- Mod 1: Sodium -->
-            <div class="p-3 rounded-xl bg-obsidian border border-obsidian-border hover:border-obsidian-borderStrong transition-all-smooth flex items-center justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="w-8 h-8 rounded-lg bg-obsidian-elevated border border-obsidian-border flex items-center justify-center font-mono text-xs font-bold text-emerald-brand">
-                  SD
-                </div>
-                <div>
-                  <div class="flex items-center space-x-2">
-                    <span class="text-xs font-semibold text-nordic-text">Sodium</span>
-                    <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-subtle text-emerald-brand" id="badge-sodium">Active</span>
-                  </div>
-                  <div class="text-[11px] text-nordic-dim font-mono">sodium-fabric-0.5.11+mc1.21.1.jar • 4.8 MB</div>
-                </div>
-              </div>
-              <button onclick="toggleMod('sodium', 4.8)" id="btn-sodium" class="px-2.5 py-1 rounded border border-obsidian-border text-[11px] font-mono text-nordic-muted hover:text-nordic-text transition-colors">
-                Disable
-              </button>
-            </div>
-
-            <!-- Mod 2: Iris Shaders -->
-            <div class="p-3 rounded-xl bg-obsidian border border-obsidian-border hover:border-obsidian-borderStrong transition-all-smooth flex items-center justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="w-8 h-8 rounded-lg bg-obsidian-elevated border border-obsidian-border flex items-center justify-center font-mono text-xs font-bold text-teal-400">
-                  IR
-                </div>
-                <div>
-                  <div class="flex items-center space-x-2">
-                    <span class="text-xs font-semibold text-nordic-text">Iris Shaders</span>
-                    <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-subtle text-emerald-brand" id="badge-iris">Active</span>
-                  </div>
-                  <div class="text-[11px] text-nordic-dim font-mono">iris-fabric-1.7.5+mc1.21.1.jar • 5.2 MB</div>
-                </div>
-              </div>
-              <button onclick="toggleMod('iris', 5.2)" id="btn-iris" class="px-2.5 py-1 rounded border border-obsidian-border text-[11px] font-mono text-nordic-muted hover:text-nordic-text transition-colors">
-                Disable
-              </button>
-            </div>
-
-            <!-- Mod 3: Lithium -->
-            <div class="p-3 rounded-xl bg-obsidian border border-obsidian-border hover:border-obsidian-borderStrong transition-all-smooth flex items-center justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="w-8 h-8 rounded-lg bg-obsidian-elevated border border-obsidian-border flex items-center justify-center font-mono text-xs font-bold text-amber-400">
-                  LT
-                </div>
-                <div>
-                  <div class="flex items-center space-x-2">
-                    <span class="text-xs font-semibold text-nordic-text">Lithium</span>
-                    <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-subtle text-emerald-brand" id="badge-lithium">Active</span>
-                  </div>
-                  <div class="text-[11px] text-nordic-dim font-mono">lithium-fabric-0.12.7+mc1.21.1.jar • 1.6 MB</div>
-                </div>
-              </div>
-              <button onclick="toggleMod('lithium', 1.6)" id="btn-lithium" class="px-2.5 py-1 rounded border border-obsidian-border text-[11px] font-mono text-nordic-muted hover:text-nordic-text transition-colors">
-                Disable
-              </button>
-            </div>
-
-            <!-- Mod 4: Fabric API -->
-            <div class="p-3 rounded-xl bg-obsidian border border-obsidian-border hover:border-obsidian-borderStrong transition-all-smooth flex items-center justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="w-8 h-8 rounded-lg bg-obsidian-elevated border border-obsidian-border flex items-center justify-center font-mono text-xs font-bold text-blue-400">
-                  FA
-                </div>
-                <div>
-                  <div class="flex items-center space-x-2">
-                    <span class="text-xs font-semibold text-nordic-text">Fabric API</span>
-                    <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-subtle text-emerald-brand" id="badge-fabric-api">Active</span>
-                  </div>
-                  <div class="text-[11px] text-nordic-dim font-mono">fabric-api-0.102.1+1.21.1.jar • 2.8 MB</div>
-                </div>
-              </div>
-              <button onclick="toggleMod('fabric-api', 2.8)" id="btn-fabric-api" class="px-2.5 py-1 rounded border border-obsidian-border text-[11px] font-mono text-nordic-muted hover:text-nordic-text transition-colors">
-                Disable
-              </button>
-            </div>
-
-            <!-- Mod 5: FerriteCore -->
-            <div class="p-3 rounded-xl bg-obsidian border border-obsidian-border hover:border-obsidian-borderStrong transition-all-smooth flex items-center justify-between">
-              <div class="flex items-center space-x-3">
-                <div class="w-8 h-8 rounded-lg bg-obsidian-elevated border border-obsidian-border flex items-center justify-center font-mono text-xs font-bold text-purple-400">
-                  FC
-                </div>
-                <div>
-                  <div class="flex items-center space-x-2">
-                    <span class="text-xs font-semibold text-nordic-text">FerriteCore</span>
-                    <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-subtle text-emerald-brand" id="badge-ferrite">Active</span>
-                  </div>
-                  <div class="text-[11px] text-nordic-dim font-mono">ferritecore-7.0.0-fabric.jar • 2.0 MB</div>
-                </div>
-              </div>
-              <button onclick="toggleMod('ferrite', 2.0)" id="btn-ferrite" class="px-2.5 py-1 rounded border border-obsidian-border text-[11px] font-mono text-nordic-muted hover:text-nordic-text transition-colors">
-                Disable
-              </button>
-            </div>
-
-          </div>
-
-          <div class="mt-4 text-[11px] text-nordic-dim font-mono text-center">
-            Click 'Disable' on any mod above to test real-time state toggling and storage recalculation.
-          </div>
-
+          <a class="discord-card" href="https://github.com/2Hafast8/LoadModer" target="_blank" rel="noopener noreferrer">
+            <img class="discord-avatar" src="assets/icon.png" alt="" width="44" height="44">
+            <span class="discord-body">
+              <span class="discord-name">GitHub Repository</span>
+              <span class="discord-meta">
+                <span class="discord-dot" aria-hidden="true"></span>
+                Open Source · GPL-3.0+ · 438 Tests
+              </span>
+            </span>
+            <span class="discord-cta" aria-hidden="true">Buka</span>
+          </a>
         </div>
-
-        <!-- STAGE 2: TERMINAL CLI SIMULATOR -->
-        <div id="stage-cli-view" class="p-4 sm:p-6 hidden">
-          
-          <!-- Command Presets -->
-          <div class="flex flex-wrap items-center gap-2 mb-4">
-            <span class="text-xs font-mono text-nordic-dim">Run Sample Command:</span>
-            <button onclick="runCliCommand('install')" class="px-2.5 py-1 rounded bg-obsidian-elevated border border-obsidian-border text-[11px] font-mono text-emerald-brand hover:border-emerald-borderSubtle transition-colors">
-              lm install sodium iris
-            </button>
-            <button onclick="runCliCommand('diagnose')" class="px-2.5 py-1 rounded bg-obsidian-elevated border border-obsidian-border text-[11px] font-mono text-nordic-muted hover:text-nordic-text hover:border-obsidian-borderStrong transition-colors">
-              lm diagnose
-            </button>
-            <button onclick="runCliCommand('switch')" class="px-2.5 py-1 rounded bg-obsidian-elevated border border-obsidian-border text-[11px] font-mono text-nordic-muted hover:text-nordic-text hover:border-obsidian-borderStrong transition-colors">
-              lm modpack switch "fabulously"
-            </button>
-          </div>
-
-          <!-- Console Window -->
-          <div class="bg-black/95 p-4 rounded-xl border border-obsidian-border font-mono text-xs leading-relaxed overflow-x-auto min-h-[220px]" id="cli-console-output">
-            <div class="text-nordic-dim"># Click a command preset above to view live execution logs.</div>
-            <div class="text-emerald-brand font-bold mt-1">$ lm install sodium iris</div>
-            <div class="text-nordic-muted mt-2">◇  Querying Modrinth API v2 for 'sodium' and 'iris'...</div>
-            <div class="text-nordic-muted">◇  Resolving dependencies: found 'fabric-api' (mandatory library).</div>
-            <div class="text-nordic-muted">◇  Streaming download with SHA-512 checksum verification...</div>
-            <div class="text-emerald-brandLight font-medium mt-1">✔  3 mods installed to active instance (1.21.1 / Fabric).</div>
-          </div>
-
-        </div>
-
       </div>
-
     </section>
 
-    <!-- SECTION: CORE CAPABILITIES (#capabilities) -->
-    <section id="capabilities" class="max-w-5xl mx-auto px-4 py-16 border-t border-obsidian-border">
-      
-      <div class="mb-12 text-center max-w-2xl mx-auto">
-        <span class="text-xs font-mono font-semibold text-emerald-brand uppercase tracking-wider">Capabilities</span>
-        <h2 class="text-2xl sm:text-3xl font-extrabold text-nordic-text mt-1.5">Engineered for Modding at Scale</h2>
-        <p class="text-xs sm:text-sm text-nordic-muted mt-2">
-          From individual mod installation to complete modpack migration and crash debugging, LoadModer handles the entire lifecycle.
-        </p>
+    <div class="strip strip--dirt" aria-hidden="true"></div>
+
+    <section class="section section--tight band-2">
+      <div class="container figures">
+        <div class="figure" data-reveal>
+          <p class="figure-value">10 target</p>
+          <p>Companion Mod v2.0.0 untuk MC 1.20.1 sampai 26.4.1 lintas Fabric, Forge, dan NeoForge.</p>
+        </div>
+        <div class="figure" data-reveal>
+          <p class="figure-value" data-count="438">438</p>
+          <p>Pengujian otomatis lulus pada 57 file test suite TypeScript &amp; Vitest.</p>
+        </div>
+        <div class="figure" data-reveal>
+          <p class="figure-value">0% idle</p>
+          <p>Mode Ultra-Light dengan Native Overlay, auto-hibernate launcher, dan Master Kill Switch.</p>
+        </div>
       </div>
-
-      <!-- Capability 1: Binary Search Crash Bisect (Asymmetrical 5/7 Split) -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start mb-16">
-        
-        <div class="lg:col-span-5 space-y-3.5">
-          <div class="text-xs font-mono font-semibold text-emerald-brand uppercase tracking-wider">Crash Diagnostics</div>
-          <h3 class="text-xl sm:text-2xl font-bold text-nordic-text leading-tight">
-            Isolate crashing mods in 5 binary search steps.
-          </h3>
-          <p class="text-xs sm:text-sm text-nordic-muted leading-relaxed">
-            Troubleshooting crashes by disabling mods one by one takes hours. LoadModer implements a binary search (<span class="text-nordic-text font-mono font-medium">bisect</span>) routine that automatically divides candidate mods into test partitions until the root cause is isolated.
-          </p>
-          
-          <div class="p-3.5 rounded-xl bg-obsidian-surface border border-obsidian-border text-xs font-mono space-y-1.5">
-            <div class="flex justify-between text-nordic-dim">
-              <span>Linear Search:</span>
-              <span class="text-red-400 font-bold">O(N) &mdash; 32 game restarts</span>
-            </div>
-            <div class="flex justify-between text-nordic-dim">
-              <span>Binary Bisect:</span>
-              <span class="text-emerald-brand font-bold">O(log N) &mdash; 5 game restarts</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="lg:col-span-7 p-5 rounded-2xl bg-obsidian-surface border border-obsidian-border">
-          <div class="flex items-center justify-between pb-3 mb-4 border-b border-obsidian-border">
-            <div class="text-xs font-mono text-nordic-muted">
-              <span>Step: </span>
-              <span id="bisect-step-number" class="text-emerald-brand font-bold">1 / 5</span>
-            </div>
-            <button onclick="advanceBisect()" id="bisect-action-btn" class="px-3 py-1 rounded bg-emerald-subtle border border-emerald-borderSubtle text-emerald-brand text-xs font-mono hover:bg-emerald-brand hover:text-black transition-colors">
-              Test Partition &rarr;
-            </button>
-          </div>
-
-          <div class="mb-4">
-            <div class="flex justify-between text-[11px] font-mono text-nordic-dim mb-2">
-              <span>Remaining Candidates:</span>
-              <span id="bisect-candidates-count" class="text-nordic-text">32 Mods</span>
-            </div>
-            <div class="grid grid-cols-8 gap-1.5" id="bisect-grid-dots">
-              <!-- Rendered via JS -->
-            </div>
-          </div>
-
-          <div class="p-3 rounded-xl bg-obsidian border border-obsidian-border text-xs font-mono" id="bisect-status-box">
-            <span class="text-nordic-dim">Status: </span>
-            <span class="text-nordic-muted">Partition A (16 mods) temporarily disabled. Launch Minecraft to verify if crash persists.</span>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- Capability 2: DAG Dependency Resolution (Asymmetrical 7/5 Split) -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center mb-16">
-        
-        <div class="lg:col-span-7 p-5 rounded-2xl bg-obsidian-surface border border-obsidian-border order-2 lg:order-1">
-          <div class="text-xs font-mono text-nordic-dim mb-3">
-            Click on the target mod to trace its required dependency chain:
-          </div>
-
-          <div class="space-y-3">
-            <button onclick="highlightDag()" class="w-full p-3 rounded-xl bg-obsidian border border-emerald-borderSubtle flex items-center justify-between text-left transition-all-smooth">
-              <div>
-                <div class="text-xs font-bold text-nordic-text font-mono">1. Iris Shaders (Selected by User)</div>
-                <div class="text-[11px] text-nordic-dim">Requested installation target</div>
-              </div>
-              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-subtle text-emerald-brand font-semibold">Target</span>
-            </button>
-
-            <div class="pl-6 border-l-2 border-dashed border-emerald-brand/40 space-y-2 py-1">
-              <div id="dag-node-sodium" class="p-2.5 rounded-lg bg-obsidian border border-obsidian-borderStrong flex items-center justify-between text-xs font-mono transition-all-smooth">
-                <div>
-                  <span class="font-semibold text-emerald-brandLight">&rarr; Sodium</span>
-                  <span class="text-nordic-dim text-[10px] block">Rendering engine dependency</span>
-                </div>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-obsidian-elevated text-nordic-dim">Depth 1</span>
-              </div>
-
-              <div id="dag-node-fabric" class="p-2.5 rounded-lg bg-obsidian border border-obsidian-borderStrong flex items-center justify-between text-xs font-mono transition-all-smooth">
-                <div>
-                  <span class="font-semibold text-emerald-brandLight">&rarr; Fabric API</span>
-                  <span class="text-nordic-dim text-[10px] block">Event hooking framework</span>
-                </div>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-obsidian-elevated text-nordic-dim">Depth 2</span>
-              </div>
-            </div>
-
-            <div class="p-2.5 rounded-lg bg-emerald-subtle/50 border border-emerald-borderSubtle text-[11px] font-mono text-emerald-brand flex items-center justify-between">
-              <span>Atomic Resolution: 3 jars verified via Modrinth API v2</span>
-              <span>SHA-512 Valid</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="lg:col-span-5 space-y-3.5 order-1 lg:order-2">
-          <div class="text-xs font-mono font-semibold text-emerald-brand uppercase tracking-wider">Dependency Graph</div>
-          <h3 class="text-xl sm:text-2xl font-bold text-nordic-text leading-tight">
-            Recursive resolution prevents missing library errors.
-          </h3>
-          <p class="text-xs sm:text-sm text-nordic-muted leading-relaxed">
-            Every install operation traverses a Directed Acyclic Graph (DAG) built from Modrinth metadata. Version constraints, loader targets, and secondary libraries are validated before any files are written to disk.
-          </p>
-          <ul class="text-xs text-nordic-muted space-y-2 font-mono">
-            <li class="flex items-center space-x-2">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-brand"></span>
-              <span>Version constraint validation per Minecraft release</span>
-            </li>
-            <li class="flex items-center space-x-2">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-brand"></span>
-              <span>Duplicate jar detection and clean replacement</span>
-            </li>
-            <li class="flex items-center space-x-2">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-brand"></span>
-              <span>Atomic file writing with rollback on network failure</span>
-            </li>
-          </ul>
-        </div>
-
-      </div>
-
-      <!-- Capability 3: Full Ecosystem Management (3-Panel Technical Breakdown) -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-5 pt-4">
-        
-        <div class="p-5 rounded-2xl bg-obsidian-surface border border-obsidian-border space-y-2.5">
-          <div class="text-xs font-mono text-emerald-brand font-semibold">01 / In-Game Overlay (Shift+Tab)</div>
-          <h4 class="text-sm font-bold text-nordic-text">Fullscreen OSR &amp; Frosted Glass</h4>
-          <p class="text-xs text-nordic-muted leading-relaxed">
-            Control mods, shaders, and telemetry directly inside Exclusive Fullscreen Minecraft via Electron Off-Screen Rendering, Snap Layouts, and Pinned 2-way HUD.
-          </p>
-        </div>
-
-        <div class="p-5 rounded-2xl bg-obsidian-surface border border-obsidian-border space-y-2.5">
-          <div class="text-xs font-mono text-emerald-brand font-semibold">02 / Live Actions &amp; Companion Mod</div>
-          <h4 class="text-sm font-bold text-nordic-text">Hot-Swap 3B &amp; 1-Click Relaunch</h4>
-          <p class="text-xs text-nordic-muted leading-relaxed">
-            Bundled multi-loader Companion Mod (Fabric, Forge, NeoForge 1.20.1–26.3) supports Homescreen hot-swap, JBR DCEVM, and safe In-World relaunch queues.
-          </p>
-        </div>
-
-        <div class="p-5 rounded-2xl bg-obsidian-surface border border-obsidian-border space-y-2.5">
-          <div class="text-xs font-mono text-emerald-brand font-semibold">03 / Desktop, Tray &amp; CLI</div>
-          <h4 class="text-sm font-bold text-nordic-text">Bilingual App, Subfolders &amp; .mrpack</h4>
-          <p class="text-xs text-nordic-muted leading-relaxed">
-            Includes System Tray background mode, instant EN/ID switching, recursive <code class="text-emerald-brandLight">mods/</code> subfolder support, baseline snapshots, and scriptable <code class="text-emerald-brandLight">lm</code> CLI.
-          </p>
-        </div>
-
-      </div>
-
     </section>
 
-    <!-- SECTION: LAUNCHER COMPATIBILITY (#launchers) -->
-    <section id="launchers" class="max-w-5xl mx-auto px-4 py-16 border-t border-obsidian-border">
-      
-      <div class="mb-10 text-center max-w-2xl mx-auto">
-        <span class="text-xs font-mono font-semibold text-emerald-brand uppercase tracking-wider">Multi-Launcher Adaptation</span>
-        <h2 class="text-2xl sm:text-3xl font-extrabold text-nordic-text mt-1.5">Native Support for Your Existing Setup</h2>
-        <p class="text-xs sm:text-sm text-nordic-muted mt-2">
-          LoadModer detects your installed Minecraft environments automatically without requiring manual directory migrations.
-        </p>
-      </div>
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">
+            <span class="eyebrow-num">01</span>
+            <span class="eyebrow-sep" aria-hidden="true">&gt;</span>
+            <span>Fitur dan command</span>
+          </p>
+          <h2>Sepuluh sistem, satu ekosistem</h2>
+          <p class="lead">Dari In-Game Overlay Ultra-Light, Flashback Replay Studio, hingga Crash Bisect otomatis. Tiap sistem punya pintasan dan command sendiri.</p>
+        </div>
 
-      <!-- Launcher Spec Table -->
-      <div class="rounded-xl border border-obsidian-border bg-obsidian-surface overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs font-mono">
-            <thead class="bg-obsidian-elevated border-b border-obsidian-border text-nordic-dim">
+        <div class="cards">
+          <article class="card card--wide" data-reveal>
+            <div class="card-media">
+              <img src="assets/media/card-overlay.jpg" alt="Ilustrasi In-Game Overlay melayang di dalam dunia Minecraft" loading="lazy">
+            </div>
+            <div class="card-body">
+              <img class="card-icon pixelated" src="assets/icons/overlay.svg" alt="" width="40" height="40" loading="lazy">
+              <h3>In-Game Overlay &amp; Hot-Swap</h3>
+              <p>Buka workspace multi-panel Frosted Glass langsung di atas Minecraft (Native di Borderless/Windowed, OSR di Exclusive Fullscreen) lengkap dengan Snap Layouts, Pinned HUD 2-arah, Radial Quick Wheel, dan Hot-Swap JBR DCEVM.</p>
+              <ul class="card-cmds">
+                <li><code class="cmd">Shift + Tab</code><span class="desc">Buka atau tutup In-Game Overlay.</span></li>
+                <li><code class="cmd">Alt + Q</code><span class="desc">Radial Quick Wheel langsung di game.</span></li>
+                <li><code class="cmd">Homescreen 3B</code><span class="desc">Hot-swap mod tanpa restart game.</span></li>
+                <li><code class="cmd">In-World 3A</code><span class="desc">Antrekan perubahan &amp; 1-klik relaunch aman.</span></li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="card card--wide" data-reveal>
+            <div class="card-media">
+              <img src="assets/media/card-desktop.jpg" alt="Ilustrasi meja kerja voxel manajemen mod LoadModer" loading="lazy">
+            </div>
+            <div class="card-body">
+              <img class="card-icon pixelated" src="assets/icons/desktop.svg" alt="" width="40" height="40" loading="lazy">
+              <h3>Desktop GUI &amp; CLI Engine</h3>
+              <p>Satu mesin domain dengan resolusi dependensi DAG otomatis, lockfile atomik SHA-512, dukungan subfolder mods, drag-and-drop arsip (.jar/.zip/.mrpack), dan isolasi profil Golden Baseline.</p>
+              <ul class="card-cmds">
+                <li><code class="cmd">lm home</code><span class="desc">Dashboard TUI interaktif berbasis keyboard.</span></li>
+                <li><code class="cmd">lm install &lt;mod&gt;</code><span class="desc">Pasang mod beserta dependensi wajib (DAG).</span></li>
+                <li><code class="cmd">lm update -y</code><span class="desc">Perbarui semua mod secara batch.</span></li>
+                <li><code class="cmd">lm remove --prune</code><span class="desc">Hapus mod beserta library yatim.</span></li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="card" data-reveal>
+            <div class="card-body">
+              <img class="card-icon pixelated" src="assets/icons/flashback.svg" alt="" width="40" height="40" loading="lazy">
+              <h3>Flashback Replay Studio</h3>
+              <p>Saat mod Flashback terpasang, panel Recorder otomatis berganti menjadi kontrol Replay Studio penuh: rekam, playback, ekspor, atur TPS (manual=true), tambah marker 6 warna ARGB, jelajah pustaka replay streaming, hingga remote OBS opsional.</p>
+              <ul class="card-cmds">
+                <li><code class="cmd">Start / Finish</code><span class="desc">Kontrol rekaman replay langsung dari overlay.</span></li>
+                <li><code class="cmd">Markers ARGB</code><span class="desc">Tandai momen penting lengkap dengan dimensi.</span></li>
+                <li><code class="cmd">Library Browser</code><span class="desc">Inspeksi metadata.json &amp; ikon secara streaming.</span></li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="card" data-reveal>
+            <div class="card-body">
+              <img class="card-icon pixelated" src="assets/icons/shader.svg" alt="" width="40" height="40" loading="lazy">
+              <h3>Mod Menu &amp; Shader Live</h3>
+              <p>Panel Mod Menu overlay lengkap dengan thumbnail ikon, tombol buka config in-game, dan editor file config/ atomik. Pengaturan Shader 2-kolom untuk Iris, Oculus, dan OptiFine dengan live reload tanpa layar blank.</p>
+              <ul class="card-cmds">
+                <li><code class="cmd">config/*.json|toml</code><span class="desc">Validasi sintaks &amp; simpan atomik.</span></li>
+                <li><code class="cmd">Iris.reload()</code><span class="desc">Terapkan preset &amp; opsi shader live.</span></li>
+                <li><code class="cmd">Keybind Conflict</code><span class="desc">Deteksi bentrok tombol + Controlling.</span></li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="card" data-reveal>
+            <div class="card-body">
+              <img class="card-icon pixelated" src="assets/icons/litematica.svg" alt="" width="40" height="40" loading="lazy">
+              <h3>Litematica &amp; Resource Pack</h3>
+              <p>Pratinjau .litematic/.schem/.schematic non-blocking di worker dengan 3 mode (2D slice X+/X-/Y+/Y-, 3D WebGL on-demand, atau List Only) plus checklist material. Kelola urutan Resource Pack dan apply live.</p>
+              <ul class="card-cmds">
+                <li><code class="cmd">2D / 3D / List</code><span class="desc">Otomatis 2D di profil Eco/iGPU.</span></li>
+                <li><code class="cmd">Apply Live</code><span class="desc">Sinkron options.txt &amp; urutan vanilla.</span></li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="card" data-reveal>
+            <div class="card-body">
+              <img class="card-icon pixelated" src="assets/icons/ultralight.svg" alt="" width="40" height="40" loading="lazy">
+              <h3>Ultra-Light &amp; Kill Switch</h3>
+              <p>Dirancang ringan untuk laptop iGPU &amp; RAM 8–16 GB. Auto-hibernate launcher saat bermain, lazy tray window, partial dirty-rect texture upload (&lt;26.1), Sodium Inline Performance Panel, dan Master Kill Switch total.</p>
+              <ul class="card-cmds">
+                <li><code class="cmd">overlayEnabled</code><span class="desc">Matikan total bridge, watcher &amp; Mixin hook.</span></li>
+                <li><code class="cmd">4 Power Profiles</code><span class="desc">Ultra-Light, Balanced, Full, atau Custom.</span></li>
+                <li><code class="cmd">Sodium Settings</code><span class="desc">Atur performa overlay langsung di video settings.</span></li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="card" data-reveal>
+            <div class="card-body">
+              <img class="card-icon pixelated" src="assets/icons/music.svg" alt="" width="40" height="40" loading="lazy">
+              <h3>Music, Lirik &amp; Voice Chat</h3>
+              <p>Pemutar audio lokal berbasis streaming, sinkron Windows SMTC tanpa polling PowerShell 3 detik, lirik pinned &amp; 3D floating lyrics di dunia game, auto-mute musik vanilla (Melody), dan kontrol Simple Voice Chat.</p>
+              <ul class="card-cmds">
+                <li><code class="cmd">SMTC Sync</code><span class="desc">Now Playing &amp; kontrol media ringan.</span></li>
+                <li><code class="cmd">3D Lyrics</code><span class="desc">Lirik mengambang mengikuti arah kamera.</span></li>
+                <li><code class="cmd">Voice Chat</code><span class="desc">Status mic, mute/deafen &amp; grup suara.</span></li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="card" data-reveal>
+            <div class="card-body">
+              <img class="card-icon pixelated" src="assets/icons/waypoint.svg" alt="" width="40" height="40" loading="lazy">
+              <h3>Waypoints &amp; Chat History</h3>
+              <p>Simpan koordinat waypoint secara atomik beserta Auto Death Pin dan kompas jarak di Pinned HUD. Waypoint dan riwayat chat dipisahkan ketat per-world dan per-server dengan sinkron dua arah Xaero's Map.</p>
+              <ul class="card-cmds">
+                <li><code class="cmd">Xaero Sync</code><span class="desc">Sinkron dua arah direktori waypoint Xaero.</span></li>
+                <li><code class="cmd">Mention Alert</code><span class="desc">Ring buffer maks 300 pesan + filter cari.</span></li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="card" data-reveal>
+            <div class="card-body">
+              <img class="card-icon pixelated" src="assets/icons/server.svg" alt="" width="40" height="40" loading="lazy">
+              <h3>Server Info &amp; Diagnostik</h3>
+              <p>Pantau nama, IP (auto-blur Privacy Guard), MOTD, versi, daftar pemain online, ping, dan estimasi TPS. Tab Performance Diagnostics 100% on-demand dengan Spark Bridge dan pencari entity/block-entity lag.</p>
+              <ul class="card-cmds">
+                <li><code class="cmd">Privacy Guard</code><span class="desc">Samarkan IP server otomatis saat merekam.</span></li>
+                <li><code class="cmd">Spark On-Demand</code><span class="desc">0 beban CPU/RAM selama tab ditutup.</span></li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="card" data-reveal>
+            <div class="card-body">
+              <img class="card-icon pixelated" src="assets/icons/bisect.svg" alt="" width="40" height="40" loading="lazy">
+              <h3>Crash Bisect &amp; Profil</h3>
+              <p>Lacak mod penyebab crash lewat algoritma binary search O(log N) dan regex analyzer crash-reports. Beralih modpack dan snapshot versi game dengan aman tanpa mengunduh ulang aset berkat Golden Baseline.</p>
+              <ul class="card-cmds">
+                <li><code class="cmd">lm diagnose</code><span class="desc">Pindai latest.log &amp; crash-reports.</span></li>
+                <li><code class="cmd">lm bisect start</code><span class="desc">Isolasi mod bermasalah otomatis.</span></li>
+                <li><code class="cmd">lm modpack switch</code><span class="desc">Ganti wadah modpack secara instan.</span></li>
+              </ul>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <div class="photo-band" aria-hidden="true">
+      <img src="assets/media/photo-band.jpg" alt="" loading="lazy">
+    </div>
+
+    <section class="section band-3" id="compat">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">
+            <span class="eyebrow-num">02</span>
+            <span class="eyebrow-sep" aria-hidden="true">&gt;</span>
+            <span>Kompatibilitas</span>
+          </p>
+          <h2>Auto-compat &amp; sepuluh target</h2>
+          <p class="lead">Semua integrasi mod eksternal bersifat zero-hard-dependency. Fitur mati total bila mod terkait belum terpasang di instance aktif.</p>
+        </div>
+
+        <div class="rank-rail" data-reveal>
+          <div class="rank-step">
+            <img class="pixelated" src="assets/icons/compat-modmenu.svg" alt="" width="34" height="34" loading="lazy">
+            <span>ModMenu</span>
+          </div>
+          <div class="rank-step">
+            <img class="pixelated" src="assets/icons/compat-iris.svg" alt="" width="34" height="34" loading="lazy">
+            <span>Iris/Oculus</span>
+          </div>
+          <div class="rank-step">
+            <img class="pixelated" src="assets/icons/compat-sodium.svg" alt="" width="34" height="34" loading="lazy">
+            <span>Sodium</span>
+          </div>
+          <div class="rank-step">
+            <img class="pixelated" src="assets/icons/compat-litematica.svg" alt="" width="34" height="34" loading="lazy">
+            <span>Litematica</span>
+          </div>
+          <div class="rank-step">
+            <img class="pixelated" src="assets/icons/compat-flashback.svg" alt="" width="34" height="34" loading="lazy">
+            <span>Flashback</span>
+          </div>
+          <div class="rank-step">
+            <img class="pixelated" src="assets/icons/compat-voicechat.svg" alt="" width="34" height="34" loading="lazy">
+            <span>Voice Chat</span>
+          </div>
+          <div class="rank-step">
+            <img class="pixelated" src="assets/icons/compat-xaero.svg" alt="" width="34" height="34" loading="lazy">
+            <span>Xaero Map</span>
+          </div>
+          <div class="rank-step">
+            <img class="pixelated" src="assets/icons/compat-spark.svg" alt="" width="34" height="34" loading="lazy">
+            <span>Spark</span>
+          </div>
+        </div>
+
+        <div class="table-wrap" data-reveal>
+          <table class="table">
+            <thead>
               <tr>
-                <th class="py-3 px-4 font-semibold">Launcher</th>
-                <th class="py-3 px-4 font-semibold">Engine Directory</th>
-                <th class="py-3 px-4 font-semibold">Mods Location</th>
-                <th class="py-3 px-4 font-semibold">Profile Strategy</th>
+                <th>Versi Minecraft</th>
+                <th>Fabric / Quilt</th>
+                <th>NeoForge</th>
+                <th>Forge</th>
+                <th>Java Toolchain</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-obsidian-border text-nordic-muted">
-              <tr class="hover:bg-obsidian-hover/50">
-                <td class="py-3 px-4 font-bold text-nordic-text">Official Mojang</td>
-                <td class="py-3 px-4 font-mono text-[11px]">.minecraft/versions/</td>
-                <td class="py-3 px-4 font-mono text-[11px]">.minecraft/mods/</td>
-                <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-emerald-subtle text-emerald-brand">Baseline Guard</span></td>
+            <tbody>
+              <tr>
+                <td>26.4 / 26.4.1 (Unified)</td>
+                <td>v2.0.0</td>
+                <td>v2.0.0</td>
+                <td>—</td>
+                <td>Java 25</td>
               </tr>
-              <tr class="hover:bg-obsidian-hover/50">
-                <td class="py-3 px-4 font-bold text-nordic-text">Prism / MultiMC</td>
-                <td class="py-3 px-4 font-mono text-[11px]">instances/&lt;name&gt;/</td>
-                <td class="py-3 px-4 font-mono text-[11px]">instances/&lt;name&gt;/.minecraft/mods/</td>
-                <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-emerald-subtle text-emerald-brand">Native Instance</span></td>
+              <tr>
+                <td>26.3</td>
+                <td>v2.0.0</td>
+                <td>v2.0.0</td>
+                <td>—</td>
+                <td>Java 25</td>
               </tr>
-              <tr class="hover:bg-obsidian-hover/50">
-                <td class="py-3 px-4 font-bold text-nordic-text">Legacy Launcher</td>
-                <td class="py-3 px-4 font-mono text-[11px]">game/versions/</td>
-                <td class="py-3 px-4 font-mono text-[11px]">game/home/&lt;profile&gt;/mods/</td>
-                <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-emerald-subtle text-emerald-brand">tl.properties Sync</span></td>
+              <tr>
+                <td>1.21.4</td>
+                <td>v2.0.0</td>
+                <td>v2.0.0</td>
+                <td>—</td>
+                <td>Java 21</td>
               </tr>
-              <tr class="hover:bg-obsidian-hover/50">
-                <td class="py-3 px-4 font-bold text-nordic-text">TLauncher</td>
-                <td class="py-3 px-4 font-mono text-[11px]">versions/&lt;name&gt;/</td>
-                <td class="py-3 px-4 font-mono text-[11px]">.loadmoder/profiles/</td>
-                <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-emerald-subtle text-emerald-brand">Profile Vault</span></td>
+              <tr>
+                <td>1.21.1</td>
+                <td>v2.0.0</td>
+                <td>v2.0.0</td>
+                <td>—</td>
+                <td>Java 21</td>
               </tr>
-              <tr class="hover:bg-obsidian-hover/50">
-                <td class="py-3 px-4 font-bold text-nordic-text">Modrinth / Theseus</td>
-                <td class="py-3 px-4 font-mono text-[11px]">profiles/&lt;id&gt;/</td>
-                <td class="py-3 px-4 font-mono text-[11px]">profiles/&lt;id&gt;/mods/</td>
-                <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-emerald-subtle text-emerald-brand">Direct Manifest</span></td>
+              <tr>
+                <td>1.20.1</td>
+                <td>v2.0.0</td>
+                <td>—</td>
+                <td>v2.0.0</td>
+                <td>Java 17</td>
               </tr>
             </tbody>
           </table>
         </div>
+        <p class="table-note">Target <code class="cmd">26.4</code> terverifikasi 0 diff API terhadap <code class="cmd">26.4.1</code> sehingga satu berkas JAR melayani keduanya.</p>
       </div>
-
     </section>
 
-    <!-- SECTION: UNIFIED DOWNLOAD HUB (#download) -->
-    <section id="download" class="max-w-4xl mx-auto px-4 py-20 border-t border-obsidian-border">
-      
-      <div class="text-center mb-10">
-        <span class="text-xs font-mono font-semibold text-emerald-brand uppercase tracking-wider">Official Distribution Hub</span>
-        <h2 class="text-3xl font-extrabold text-nordic-text mt-1.5">Download LoadModer v2.13.1</h2>
-        <p class="text-xs sm:text-sm text-nordic-muted mt-2">Zero advertising, no third-party telemetry, 100% open-source under GNU GPL v3.0+ with attribution to creator Hafast2008.</p>
-      </div>
+    <div class="strip strip--stone" aria-hidden="true"></div>
 
-      <!-- Download Console Box -->
-      <div class="rounded-2xl border border-obsidian-border bg-obsidian-surface p-6 sm:p-8">
-        
-        <!-- Platform Selector Tabs -->
-        <div class="flex items-center justify-center space-x-2 pb-6 border-b border-obsidian-border text-xs font-mono">
-          <button id="dl-tab-setup" onclick="switchDownloadTab('setup')" class="px-4 py-2 rounded-lg bg-emerald-subtle text-emerald-brandLight border border-emerald-borderSubtle transition-all-smooth font-medium">
-            Windows Setup (.exe)
-          </button>
-          <button id="dl-tab-portable" onclick="switchDownloadTab('portable')" class="px-4 py-2 rounded-lg text-nordic-muted hover:text-nordic-text border border-transparent transition-all-smooth font-medium">
-            Portable Standalone
-          </button>
-          <button id="dl-tab-cli" onclick="switchDownloadTab('cli')" class="px-4 py-2 rounded-lg text-nordic-muted hover:text-nordic-text border border-transparent transition-all-smooth font-medium">
-            Node.js CLI (npm)
-          </button>
+    <section class="section band-2" id="install">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">
+            <span class="eyebrow-num">03</span>
+            <span class="eyebrow-sep" aria-hidden="true">&gt;</span>
+            <span>Mulai pakai</span>
+          </p>
+          <h2>Cara instalasi</h2>
+          <p class="lead">Pilih Desktop App Windows atau CLI Terminal, lalu ikuti empat langkah singkat di bawah.</p>
         </div>
 
-        <!-- Tab 1: Windows Setup -->
-        <div id="dl-panel-setup" class="pt-6 block space-y-6">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div class="flex items-center space-x-2">
-                <span class="font-bold text-sm text-nordic-text">LoadModer-Setup-2.13.1.exe</span>
-                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-subtle text-emerald-brand font-semibold">Recommended</span>
-              </div>
-              <p class="text-xs text-nordic-muted mt-1">Standard Windows NSIS setup wizard with desktop shortcut, System Tray, bundled Companion Mod JARs, and clean uninstaller.</p>
-            </div>
-            <a href="https://github.com/2Hafast8/LoadModer/releases/latest/download/LoadModer-Setup-2.13.1.exe" class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 rounded-xl bg-emerald-brand text-black font-semibold text-xs hover:bg-emerald-brandLight transition-colors">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-              <span>Download Installer (~85 MB)</span>
-            </a>
+        <div class="join-grid" data-reveal>
+          <div class="join-col">
+            <h3>Desktop App Windows</h3>
+            <ol class="join-steps">
+              <li>Unduh <strong>LoadModer-Setup-2.14.0.exe</strong> (installer lengkap) atau versi Portable dari GitHub Releases.</li>
+              <li>Jalankan aplikasi; pemindai otomatis mendeteksi launcher dan instance Minecraft lintas drive.</li>
+              <li>Aktifkan profil daya (Ultra-Light otomatis disarankan untuk iGPU / RAM &le;16 GB) dan pasang Companion Mod 1-klik.</li>
+              <li>Buka Minecraft lalu tekan <code class="cmd">Shift + Tab</code> untuk membuka Overlay atau <code class="cmd">Alt + Q</code> untuk Radial Wheel.</li>
+            </ol>
           </div>
-
-          <!-- Integrity Check Box -->
-          <div class="p-3.5 rounded-xl bg-obsidian border border-obsidian-border text-xs font-mono space-y-1.5">
-            <div class="flex items-center justify-between text-nordic-dim text-[11px]">
-              <span>SHA-256 Checksum:</span>
-              <button onclick="copyCommand('LoadModer-Setup-2.13.1.exe', 'copy-hash-btn')" id="copy-hash-btn" class="text-emerald-brand hover:underline">
-                Copy Filename
-              </button>
-            </div>
-            <div class="text-[11px] text-nordic-muted break-all select-all font-mono">
-              Published on official GitHub Release via SHA256SUMS.txt
-            </div>
+          <div class="join-col">
+            <h3>CLI Terminal</h3>
+            <ol class="join-steps">
+              <li>Pastikan Node.js 20.0.0 atau lebih baru sudah terpasang di sistem Anda.</li>
+              <li>Jalankan <code class="cmd">npm install -g loadmoder</code> atau langsung coba dengan <code class="cmd">npx loadmoder</code>.</li>
+              <li>Inisialisasi instance target dengan <code class="cmd">lm init</code> untuk menyimpan konfigurasi lokal secara atomik.</li>
+              <li>Jalankan <code class="cmd">lm home</code> untuk TUI interaktif atau perintah langsung seperti <code class="cmd">lm install sodium</code>.</li>
+            </ol>
           </div>
         </div>
 
-        <!-- Tab 2: Portable Executable -->
-        <div id="dl-panel-portable" class="pt-6 hidden space-y-6">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div class="flex items-center space-x-2">
-                <span class="font-bold text-sm text-nordic-text">LoadModer-2.13.1-Portable.exe</span>
-                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-obsidian-elevated text-nordic-muted">Portable</span>
-              </div>
-              <p class="text-xs text-nordic-muted mt-1">Single standalone executable requiring no installation. Run directly from USB drives or any directory.</p>
-            </div>
-            <a href="https://github.com/2Hafast8/LoadModer/releases/latest/download/LoadModer-2.13.1-Portable.exe" class="inline-flex items-center justify-center space-x-2 px-5 py-2.5 rounded-xl bg-obsidian-elevated border border-obsidian-borderStrong text-nordic-text font-semibold text-xs hover:border-emerald-borderSubtle transition-colors">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-              </svg>
-              <span>Download Portable (~85 MB)</span>
-            </a>
+        <div class="join-after" data-reveal>
+          <div>
+            <h3>Sebelum mulai</h3>
+            <p><strong>Tutup Minecraft sebelum mengubah file mod lewat CLI/Desktop biasa</strong> agar Process Guard tidak memblokir operasi hapus atau pembaruan akibat file lock Windows (<code class="cmd">EBUSY</code>). Untuk modifikasi saat bermain, gunakan In-Game Overlay (3B Hot-Swap / 3A Auto-Relaunch).</p>
+            <p>Seluruh konfigurasi disimpan lokal sebagai JSON atomik di <code class="cmd">~/.loadmoder/</code> tanpa database eksternal atau daemon berat di latar belakang.</p>
           </div>
-        </div>
-
-        <!-- Tab 3: Node CLI -->
-        <div id="dl-panel-cli" class="pt-6 hidden space-y-6">
-          <div class="space-y-3">
-            <span class="font-bold text-sm text-nordic-text">Global NPM Package</span>
-            <p class="text-xs text-nordic-muted">Install globally across any terminal for automated server administration, CI tasks, or headless environments.</p>
-            
-            <div class="p-3.5 rounded-xl bg-obsidian border border-obsidian-border flex items-center justify-between font-mono text-xs">
-              <div class="flex items-center space-x-2">
-                <span class="text-emerald-brand">$</span>
-                <span>npm install -g loadmoder</span>
-              </div>
-              <button onclick="copyCommand('npm install -g loadmoder', 'copy-npm-btn')" id="copy-npm-btn" class="px-2 py-1 rounded bg-obsidian-elevated text-nordic-muted hover:text-emerald-brand text-[11px]">
-                Copy
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Changelog Expander -->
-        <div class="mt-8 pt-6 border-t border-obsidian-border">
-          <button onclick="toggleChangelogDrawer()" class="w-full flex items-center justify-between text-xs font-mono text-nordic-muted hover:text-nordic-text transition-colors">
-            <span>Official Release Notes (v2.13.1)</span>
-            <span id="changelog-indicator" class="transition-transform duration-200">&darr;</span>
-          </button>
-          
-          <div id="changelog-drawer" class="hidden mt-4 p-4 rounded-xl bg-obsidian border border-obsidian-border text-xs font-mono space-y-3 text-nordic-muted">
-            <div class="font-bold text-nordic-text">Release Highlights in Version 2.13.1:</div>
-            <ul class="list-disc list-inside space-y-1.5 text-[11px] leading-relaxed">
-              <li><strong class="text-nordic-text">Fixed Snap Layouts Dropdown &amp; Slot Picker</strong>: Rendered the Overlay Snap Layouts popover via body portal (fixing 44px header clipping) and preserved <code>CustomSelect</code> slot dropdown clicks inside the popover.</li>
-              <li><strong class="text-nordic-text">Node 20 &amp; 22 CI Parity</strong>: Replaced global WebSocket usage in bridge tests with a zero-dependency RFC 6455 client; all 49 test suites passing (361/361 tests).</li>
-              <li><strong class="text-nordic-text">Dedicated User &amp; Developer READMEs</strong>: Preserved the original visual showcase README on <code>main</code> and added a deep-dive Developer &amp; Systems Architecture README on <code>dev</code>.</li>
-              <li><strong class="text-nordic-text">Includes Everything in v2.13.0</strong>: Fullscreen In-Game Overlay (<code>Shift+Tab</code>), 10-step Full Overlay Tour, 8-target Companion Mod, Pinned HUD 2-way sync, Hot-Swap 3B / Relaunch 3A, and GNU GPL v3.0+ attribution (<code>Hafast2008</code>).</li>
+          <div>
+            <h3>Unduhan rilis v2.14.0</h3>
+            <ul class="channel-list">
+              <li>
+                <a href="https://github.com/2Hafast8/LoadModer/releases/download/v2.14.0/LoadModer-Setup-2.14.0.exe"><code class="cmd">Setup .exe</code></a>
+                <span>Installer NSIS Windows + 10 JAR Companion Mod</span>
+              </li>
+              <li>
+                <a href="https://github.com/2Hafast8/LoadModer/releases/download/v2.14.0/LoadModer-2.14.0-Portable.exe"><code class="cmd">Portable .exe</code></a>
+                <span>Langsung jalan tanpa instalasi (cocok untuk USB)</span>
+              </li>
+              <li>
+                <a href="https://github.com/2Hafast8/LoadModer/releases/tag/mod-v2.0.0" target="_blank" rel="noopener noreferrer"><code class="cmd">mod-v2.0.0</code></a>
+                <span>10 arsip Companion Mod &amp; companion-manifest.json</span>
+              </li>
+              <li>
+                <a href="https://github.com/2Hafast8/LoadModer/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer"><code class="cmd">CHANGELOG.md</code></a>
+                <span>Catatan perubahan lengkap v2.14.0</span>
+              </li>
             </ul>
           </div>
         </div>
-
       </div>
-
     </section>
 
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">
+            <span class="eyebrow-num">04</span>
+            <span class="eyebrow-sep" aria-hidden="true">&gt;</span>
+            <span>Tanya jawab</span>
+          </p>
+          <h2>Pertanyaan umum</h2>
+        </div>
+
+        <div class="faq-grid" data-reveal>
+          <div class="faq-item" data-open="true">
+            <button type="button" class="faq-q" aria-expanded="true">
+              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Apakah LoadModer gratis dan open source?</span>
+              <span class="faq-icon" aria-hidden="true">–</span>
+            </button>
+            <div class="faq-a-wrap">
+              <div class="faq-a-inner">
+                <p class="faq-a">Ya. LoadModer dan LoadModer Companion 100% open source di bawah lisensi GNU GPL v3.0 or later (GPL-3.0-or-later) dengan atribusi pencipta asli Hafast2008.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="faq-item" data-open="false">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Apakah berat untuk laptop iGPU dan RAM 8 GB?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a-wrap">
+              <div class="faq-a-inner">
+                <p class="faq-a">Profil Ultra-Light otomatis aktif pada perangkat iGPU atau RAM &le;16 GB: menggunakan Native Overlay di Borderless/Windowed, auto-hibernate launcher, lazy tray window, dan fitur mod opsional mati total bila modnya tidak terpasang.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="faq-item" data-open="false">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Apa beda mod 26.4 dan 26.4.1?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a-wrap">
+              <div class="faq-a-inner">
+                <p class="faq-a">Tidak perlu unduh dua file. Hasil audit API menunjukkan 0 perbedaan antara Minecraft 26.4 dan 26.4.1, sehingga JAR Companion Mod v2.0.0 untuk 26.4 langsung kompatibel di keduanya.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="faq-item" data-open="false">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Harus pasang Litematica, Iris, atau Flashback?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a-wrap">
+              <div class="faq-a-inner">
+                <p class="faq-a">Tidak wajib. Companion Mod menganut prinsip zero-hard-dependency. Jika mod kompatibel tidak terpasang, modul dan hook terkait mati otomatis tanpa menguras FPS atau RAM.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="faq-item" data-open="false">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Bisa mematikan In-Game Overlay sepenuhnya?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a-wrap">
+              <div class="faq-a-inner">
+                <p class="faq-a">Bisa. Aktifkan Master Kill Switch dari Desktop Settings, System Tray, atau layar pengaturan LoadModer in-game untuk menutup WebSocket bridge, watcher, dan menghentikan seluruh Mixin hook (~0% overhead).</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="faq-item" data-open="false">
+            <button type="button" class="faq-q" aria-expanded="false">
+              <span class="faq-q-text"><span class="faq-dot" aria-hidden="true"></span>Launcher apa saja yang didukung?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-a-wrap">
+              <div class="faq-a-inner">
+                <p class="faq-a">Official Minecraft Launcher, Prism Launcher, MultiMC, Modrinth App, CurseForge, TLauncher, Legacy Launcher, dan SKLauncher — termasuk pemetaan folder kustom lintas drive.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
-  <!-- Architectural Minimalist Footer -->
-  <footer class="relative z-10 border-t border-obsidian-border bg-obsidian/90 py-10 text-xs font-mono text-nordic-muted">
-    <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-      <div class="flex items-center space-x-2">
-        <span class="font-bold text-nordic-text">LoadModer</span>
-        <span>•</span>
-        <span>Created by <a href="https://github.com/2Hafast8" target="_blank" rel="noopener noreferrer" class="text-emerald-brand hover:underline">Hafast2008 / Hafiz Noval Rianto (@2Hafast8)</a></span>
+  <footer class="site-footer">
+    <div class="container footer-bar">
+      <div>
+        <p>&copy; 2026 LoadModer oleh Hafast2008 (Hafiz Noval Rianto) · Lisensi GNU GPL v3.0+</p>
+        <p class="footer-credit">Bukan produk resmi Mojang atau Microsoft. Tidak terafiliasi dengan Mojang Studios.</p>
       </div>
-
-      <div class="flex items-center space-x-6">
-        <a href="https://github.com/2Hafast8/LoadModer/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" class="hover:text-nordic-text transition-colors">GPL-3.0+ License</a>
-        <a href="https://github.com/2Hafast8/LoadModer/blob/main/NOTICE" target="_blank" rel="noopener noreferrer" class="hover:text-nordic-text transition-colors">Fork &amp; Attribution Notice</a>
-        <a href="https://github.com/2Hafast8/LoadModer/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer" class="hover:text-nordic-text transition-colors">Changelog</a>
-        <a href="https://github.com/2Hafast8/LoadModer" target="_blank" rel="noopener noreferrer" class="hover:text-nordic-text transition-colors">GitHub Repository</a>
+      <div class="footer-links">
+        <a href="https://github.com/2Hafast8/LoadModer" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/2Hafast8/LoadModer/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/2Hafast8/LoadModer/releases/tag/mod-v2.0.0" target="_blank" rel="noopener noreferrer">Companion Mod</a>
+        <a href="https://github.com/2Hafast8/LoadModer/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
       </div>
     </div>
   </footer>
 
-  <!-- Script Logic -->
-  <script>
-    // 1. Mobile Menu
-    function toggleMobileNav() {
-      const menu = document.getElementById('mobile-nav');
-      if (menu) menu.classList.toggle('hidden');
-    }
-
-    // 2. Clipboard Utility
-    function copyCommand(text, buttonId) {
-      navigator.clipboard.writeText(text).then(() => {
-        const btn = document.getElementById(buttonId);
-        if (btn) {
-          const original = btn.innerHTML;
-          btn.innerHTML = '<span class="text-emerald-brand font-bold text-[10px]">Copied!</span>';
-          setTimeout(() => {
-            btn.innerHTML = original;
-          }, 1800);
-        }
-      });
-    }
-
-    // 3. Stage Mode Switcher (GUI vs CLI)
-    function switchStageMode(mode) {
-      const gui = document.getElementById('stage-gui-view');
-      const cli = document.getElementById('stage-cli-view');
-      const tabGui = document.getElementById('stage-tab-gui');
-      const tabCli = document.getElementById('stage-tab-cli');
-      const title = document.getElementById('stage-window-title');
-
-      const activeStyle = 'px-3 py-1 rounded bg-emerald-subtle text-emerald-brandLight border border-emerald-borderSubtle transition-all-smooth';
-      const inactiveStyle = 'px-3 py-1 rounded text-nordic-muted hover:text-nordic-text border border-transparent transition-all-smooth';
-
-      if (mode === 'gui') {
-        gui.classList.remove('hidden');
-        gui.classList.add('block');
-        cli.classList.add('hidden');
-        tabGui.className = activeStyle;
-        tabCli.className = inactiveStyle;
-        if (title) title.innerText = 'LoadModer — Active Instance: Fabulously Optimized (Fabric 1.21.1)';
-      } else {
-        gui.classList.add('hidden');
-        cli.classList.remove('hidden');
-        cli.classList.add('block');
-        tabGui.className = inactiveStyle;
-        tabCli.className = activeStyle;
-        if (title) title.innerText = 'LoadModer CLI — bash ~/minecraft';
-      }
-    }
-
-    // 4. Mod Toggle Simulation
-    const modItems = {
-      sodium: { active: true, size: 4.8 },
-      iris: { active: true, size: 5.2 },
-      lithium: { active: true, size: 1.6 },
-      'fabric-api': { active: true, size: 2.8 },
-      ferrite: { active: true, size: 2.0 },
-    };
-
-    function toggleMod(id, size) {
-      const mod = modItems[id];
-      if (!mod) return;
-      mod.active = !mod.active;
-
-      const badge = document.getElementById('badge-' + id);
-      const btn = document.getElementById('btn-' + id);
-
-      if (mod.active) {
-        if (badge) {
-          badge.innerText = 'Active';
-          badge.className = 'text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-subtle text-emerald-brand';
-        }
-        if (btn) {
-          btn.innerText = 'Disable';
-          btn.className = 'px-2.5 py-1 rounded border border-obsidian-border text-[11px] font-mono text-nordic-muted hover:text-nordic-text transition-colors';
-        }
-      } else {
-        if (badge) {
-          badge.innerText = 'Disabled';
-          badge.className = 'text-[10px] font-mono px-1.5 py-0.2 rounded bg-obsidian-elevated text-nordic-dim';
-        }
-        if (btn) {
-          btn.innerText = 'Enable';
-          btn.className = 'px-2.5 py-1 rounded border border-emerald-borderSubtle bg-emerald-subtle text-[11px] font-mono text-emerald-brand transition-colors';
-        }
-      }
-
-      // Recompute metrics
-      let count = 0;
-      let total = 0;
-      for (const k in modItems) {
-        if (modItems[k].active) {
-          count++;
-          total += modItems[k].size;
-        }
-      }
-
-      const countEl = document.getElementById('active-mods-count');
-      const sizeEl = document.getElementById('storage-used-display');
-      const barEl = document.getElementById('storage-progress-bar');
-
-      if (countEl) countEl.innerText = count;
-      if (sizeEl) sizeEl.innerText = total.toFixed(1) + ' MB';
-      if (barEl) {
-        const pct = Math.min(100, Math.round((total / 50.0) * 100));
-        barEl.style.width = pct + '%';
-      }
-    }
-
-    // 5. Bulk Update Simulation
-    function runBulkUpdateDemo() {
-      const btn = document.getElementById('bulk-update-btn');
-      if (!btn) return;
-      btn.disabled = true;
-      btn.innerText = 'Updating dependencies (85%)...';
-      btn.className = 'px-2.5 py-1 rounded bg-emerald-subtle text-emerald-brand font-mono text-[11px]';
-
-      setTimeout(() => {
-        btn.innerText = 'All Mods Up to Date';
-        btn.disabled = false;
-        btn.className = 'px-2.5 py-1 rounded bg-obsidian-elevated text-nordic-dim font-mono text-[11px]';
-      }, 1200);
-    }
-
-    // 6. CLI Command Simulation
-    function runCliCommand(type) {
-      const out = document.getElementById('cli-console-output');
-      if (!out) return;
-
-      if (type === 'install') {
-        out.innerHTML = `
-          <div class="text-nordic-dim"># Resolving package graph with Modrinth API v2:</div>
-          <div class="text-emerald-brand font-bold mt-1">$ lm install sodium iris</div>
-          <div class="text-nordic-muted mt-2">&diam;  Querying Modrinth API v2 for 'sodium' and 'iris'...</div>
-          <div class="text-nordic-muted">&diam;  Found: sodium-fabric-0.5.11+mc1.21.1.jar (4.8 MB)</div>
-          <div class="text-nordic-muted">&diam;  Found: iris-fabric-1.7.5+mc1.21.1.jar (5.2 MB)</div>
-          <div class="text-nordic-muted">&diam;  Resolving dependencies: pulling 'fabric-api' (2.8 MB) automatically.</div>
-          <div class="text-emerald-brandLight font-medium mt-1">&check;  3 mods installed. SHA-512 streaming checksum valid.</div>
-        `;
-      } else if (type === 'diagnose') {
-        out.innerHTML = `
-          <div class="text-nordic-dim"># Scanning latest.log and crash report traces:</div>
-          <div class="text-emerald-brand font-bold mt-1">$ lm diagnose</div>
-          <div class="text-nordic-muted mt-2">&diam;  Reading crash-reports/crash-2026-10-20.txt...</div>
-          <div class="text-amber-400 mt-1">&excl;  Detected Exception: java.lang.IncompatibleClassChangeError</div>
-          <div class="text-nordic-muted">&diam;  Root Cause: 'optifine-conflict.jar' collides with Iris Shaders OpenGL pipeline.</div>
-          <div class="text-emerald-brandLight font-medium mt-1">&check;  Recommended Action: Execute 'lm toggle optifine-conflict.jar --disable'.</div>
-        `;
-      } else if (type === 'switch') {
-        out.innerHTML = `
-          <div class="text-nordic-dim"># Switching to isolated modpack profile:</div>
-          <div class="text-emerald-brand font-bold mt-1">$ lm modpack switch "fabulously-optimized"</div>
-          <div class="text-nordic-muted mt-2">&diam;  Archiving active profile into .loadmoder/profiles/backup-active/</div>
-          <div class="text-nordic-muted">&diam;  Applying Zero-Delete baseline preservation policy.</div>
-          <div class="text-nordic-muted">&diam;  Mounting profile 'fabulously-optimized' (31 mods, 4 configs).</div>
-          <div class="text-emerald-brandLight font-medium mt-1">&check;  Switched in 380ms. Game ready to launch.</div>
-        `;
-      }
-    }
-
-    // 7. Bisect Simulation
-    let bisectCurrentStep = 1;
-    const bisectDots = document.getElementById('bisect-grid-dots');
-
-    function updateBisectDisplay() {
-      if (!bisectDots) return;
-      bisectDots.innerHTML = '';
-      
-      const total = 32;
-      let threshold = 32;
-      if (bisectCurrentStep === 1) threshold = 32;
-      else if (bisectCurrentStep === 2) threshold = 16;
-      else if (bisectCurrentStep === 3) threshold = 8;
-      else if (bisectCurrentStep === 4) threshold = 4;
-      else if (bisectCurrentStep === 5) threshold = 1;
-
-      for (let i = 0; i < total; i++) {
-        const dot = document.createElement('div');
-        dot.className = 'h-5 rounded flex items-center justify-center font-mono text-[10px] transition-all-smooth ';
-        if (bisectCurrentStep === 5 && i === 13) {
-          dot.className += 'bg-red-500 text-white font-bold animate-pulse';
-          dot.innerText = '!';
-        } else if (i < threshold) {
-          dot.className += 'bg-emerald-subtle text-emerald-brand border border-emerald-borderSubtle';
-          dot.innerText = (i + 1);
-        } else {
-          dot.className += 'bg-obsidian border border-obsidian-border text-nordic-dim';
-          dot.innerText = 'x';
-        }
-        bisectDots.appendChild(dot);
-      }
-    }
-    updateBisectDisplay();
-
-    function advanceBisect() {
-      bisectCurrentStep = bisectCurrentStep >= 5 ? 1 : bisectCurrentStep + 1;
-      
-      const step = document.getElementById('bisect-step-number');
-      const count = document.getElementById('bisect-candidates-count');
-      const box = document.getElementById('bisect-status-box');
-      const btn = document.getElementById('bisect-action-btn');
-
-      if (step) step.innerText = bisectCurrentStep + ' / 5';
-
-      if (bisectCurrentStep === 1) {
-        if (count) count.innerText = '32 Mods';
-        if (box) box.innerHTML = '<span class="text-nordic-dim">Status: </span><span class="text-nordic-muted">Dividing initial candidate pool (32 mods) into 2 test partitions.</span>';
-        if (btn) btn.innerText = 'Test Partition \u2192';
-      } else if (bisectCurrentStep === 2) {
-        if (count) count.innerText = '16 Mods';
-        if (box) box.innerHTML = '<span class="text-nordic-dim">Status: </span><span class="text-nordic-muted">Crash reproduced in Partition B. Search pool narrowed to 16 mods.</span>';
-      } else if (bisectCurrentStep === 3) {
-        if (count) count.innerText = '8 Mods';
-        if (box) box.innerHTML = '<span class="text-nordic-dim">Status: </span><span class="text-nordic-muted">Partition halved again. Remaining candidates: 8 mods.</span>';
-      } else if (bisectCurrentStep === 4) {
-        if (count) count.innerText = '4 Mods';
-        if (box) box.innerHTML = '<span class="text-nordic-dim">Status: </span><span class="text-nordic-muted">Binary level 4 testing. 2 high-probability candidates remaining.</span>';
-      } else if (bisectCurrentStep === 5) {
-        if (count) count.innerText = '1 Mod (Isolated)';
-        if (box) box.innerHTML = '<span class="text-red-400 font-bold">Root Cause Isolated: </span><span class="text-nordic-text">Mod #14 (\'corrupted-hud.jar\') causes crash. LoadModer can disable it immediately.</span>';
-        if (btn) btn.innerText = 'Restart Simulation \u21ba';
-      }
-
-      updateBisectDisplay();
-    }
-
-    // 8. DAG Dependency Highlight
-    function highlightDag() {
-      const sod = document.getElementById('dag-node-sodium');
-      const fab = document.getElementById('dag-node-fabric');
-      if (sod && fab) {
-        sod.classList.add('border-emerald-brand');
-        fab.classList.add('border-emerald-brand');
-        setTimeout(() => {
-          sod.classList.remove('border-emerald-brand');
-          fab.classList.remove('border-emerald-brand');
-        }, 1200);
-      }
-    }
-
-    // 9. Download Tab Switcher
-    function switchDownloadTab(tab) {
-      const setup = document.getElementById('dl-panel-setup');
-      const portable = document.getElementById('dl-panel-portable');
-      const cli = document.getElementById('dl-panel-cli');
-
-      const btnSetup = document.getElementById('dl-tab-setup');
-      const btnPortable = document.getElementById('dl-tab-portable');
-      const btnCli = document.getElementById('dl-tab-cli');
-
-      const active = 'px-4 py-2 rounded-lg bg-emerald-subtle text-emerald-brandLight border border-emerald-borderSubtle transition-all-smooth font-medium';
-      const inactive = 'px-4 py-2 rounded-lg text-nordic-muted hover:text-nordic-text border border-transparent transition-all-smooth font-medium';
-
-      setup.classList.add('hidden');
-      portable.classList.add('hidden');
-      cli.classList.add('hidden');
-
-      btnSetup.className = inactive;
-      btnPortable.className = inactive;
-      btnCli.className = inactive;
-
-      if (tab === 'setup') {
-        setup.classList.remove('hidden');
-        btnSetup.className = active;
-      } else if (tab === 'portable') {
-        portable.classList.remove('hidden');
-        btnPortable.className = active;
-      } else if (tab === 'cli') {
-        cli.classList.remove('hidden');
-        btnCli.className = active;
-      }
-    }
-
-    // 10. Changelog Drawer Toggle
-    function toggleChangelogDrawer() {
-      const drawer = document.getElementById('changelog-drawer');
-      const ind = document.getElementById('changelog-indicator');
-      if (drawer && ind) {
-        drawer.classList.toggle('hidden');
-        ind.innerHTML = drawer.classList.contains('hidden') ? '&darr;' : '&uarr;';
-      }
-    }
-  </script>
+  <script src="app.js" defer></script>
 </body>
 </html>
-
-
-
