@@ -1017,9 +1017,7 @@ export const ExploreView: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full bg-obsidian-bg">
-      {/* 2-Tier Header Toolbar */}
       <div className="border-b border-obsidian-border bg-obsidian-surface divide-y divide-obsidian-border/50 shrink-0">
-        {/* Tier 1: Pencarian & Pemilihan Tipe Aset */}
         <div className="p-3 cq-pad-compact flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
             <form
@@ -1078,7 +1076,6 @@ export const ExploreView: React.FC = () => {
             </button>
           </div>
 
-          {/* Tipe Asset Selector Tabs */}
           <div data-tour="explore-type-filters" className="flex flex-wrap items-center gap-0.5 bg-obsidian-card border border-obsidian-border rounded p-0.5 text-xs max-w-full">
             <button
               onClick={() => handleSelectProjectType('mod')}
@@ -1129,7 +1126,6 @@ export const ExploreView: React.FC = () => {
           </div>
         </div>
 
-        {/* Tier 2: Bilah Filter & Pengurutan */}
         <div className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5 bg-obsidian-card/30 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center space-x-1 text-nordic-muted text-[11px] font-semibold uppercase font-mono mr-1">

@@ -211,7 +211,6 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
         <div className="bg-obsidian-surface border border-obsidian-border rounded-xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
-          {/* Header */}
           <div className="px-5 py-4 border-b border-obsidian-border flex items-center justify-between bg-obsidian-card/60 shrink-0">
             <div className="flex items-center space-x-2.5">
               <div className="w-8 h-8 rounded-lg bg-emerald-tint border border-emerald-primary/30 flex items-center justify-center text-emerald-primary">
@@ -227,7 +226,6 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             </button>
           </div>
 
-          {/* Body */}
           <div className="p-6 space-y-5 text-center overflow-y-auto flex-1 min-h-0">
             <div className="w-16 h-16 rounded-full bg-emerald-tint border border-emerald-primary/40 flex items-center justify-center mx-auto text-emerald-primary shadow-lg shadow-emerald-950/20">
               <ShieldCheck className="w-8 h-8" />
@@ -262,7 +260,6 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               </div>
             </div>
 
-            {/* Optional Collapsible Release Notes */}
             {updateInfo.releaseNotes && (
               <div className="text-left border border-obsidian-border rounded-lg overflow-hidden bg-obsidian-card/30">
                 <button
@@ -282,7 +279,6 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             )}
           </div>
 
-          {/* Footer */}
           <div className="px-5 py-3.5 border-t border-obsidian-border bg-obsidian-card/40 flex items-center justify-between">
             <button
               onClick={handleOpenGitHub}
@@ -320,7 +316,6 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-200">
       <div className="bg-obsidian-surface border border-obsidian-border rounded-xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
-        {/* Header */}
         <div className="px-5 py-4 border-b border-obsidian-border flex items-center justify-between bg-obsidian-card/60">
           <div className="flex items-center space-x-2.5">
             <div className="w-8 h-8 rounded-lg bg-emerald-tint border border-emerald-primary/30 flex items-center justify-center text-emerald-primary">
@@ -361,9 +356,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           </button>
         </div>
 
-        {/* Content Body */}
         <div className="p-5 flex-1 overflow-y-auto space-y-4">
-          {/* Status Banners */}
           {errorMessage && (
             <div className="p-3 bg-red-950/40 border border-red-500/30 rounded-lg flex items-start space-x-2.5 text-xs text-red-300">
               <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
@@ -390,7 +383,6 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             </div>
           )}
 
-          {/* SmartScreen guidance notice only when preparing to download */}
           {!downloadedFilePath && (
             <div className="p-3 bg-obsidian-card/60 border border-obsidian-border rounded-lg text-[11px] text-nordic-muted flex items-start space-x-2">
               <Info className="w-4 h-4 text-emerald-primary shrink-0 mt-0.5" />
@@ -401,7 +393,6 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             </div>
           )}
 
-          {/* Download Progress Bar */}
           {downloading && downloadProgress && (
             <div className="p-4 bg-obsidian-card border border-emerald-primary/20 rounded-lg space-y-2">
               <div className="flex items-center justify-between text-xs">
@@ -414,7 +405,6 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 </div>
               </div>
 
-              {/* Progress track */}
               <div className="w-full bg-obsidian-border rounded-full h-2 overflow-hidden">
                 <div
                   className="bg-emerald-primary h-2 rounded-full transition-all duration-200"
@@ -431,7 +421,6 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             </div>
           )}
 
-          {/* Release Notes Section */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-nordic-text uppercase tracking-wider">
@@ -451,7 +440,6 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           </div>
         </div>
 
-        {/* Footer Actions */}
         <div className="px-5 py-3.5 border-t border-obsidian-border bg-obsidian-card/40 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-center space-x-3">
             <button

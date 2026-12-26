@@ -70,7 +70,7 @@ Dashboard utama menggunakan kombinasi banner Figlet ASCII dengan **Nordic Cyber 
   ███████╗╚██████╔╝██║  ██║██████╔╝██║ ╚═╝ ██║╚██████╔╝██████╔╝███████╗██║  ██║
   ╚══════╝ ╚═════╝ ╚═╝  ╚═╝╚═════╝ ╚═╝     ╚═╝ ╚═════╝ ╚═════╝ ╚══════╝╚═╝  ╚═╝
 
-  v2.13.1  •  Minecraft Mod & Modpack Manager  •  Nordic Clean TUI
+  v2.14.0  •  Minecraft Mod & Modpack Manager  •  Nordic Clean TUI
 
 ╭  ❖ STATUS INSTANCE  ─────────────────────────────────────────────────────╮
 │  Instance : Official Minecraft (Default)   •   Loader : FABRIC 1.21.1    │
@@ -80,7 +80,7 @@ Dashboard utama menggunakan kombinasi banner Figlet ASCII dengan **Nordic Cyber 
 
 Pada sub-halaman (Browser, Manager, Detail, Profil), sistem otomatis beralih ke **Compact Header (1 Baris)** untuk menghemat ruang vertikal:
 ```text
- LOADMODER  v2.13.1 • [Official Minecraft (Default)] • FABRIC 1.21.1
+ LOADMODER  v2.14.0 • [Official Minecraft (Default)] • FABRIC 1.21.1
 ```
 
 ### 3.2 Live Badges pada Menu Navigasi Utama (`src/ui/dashboard/home.ts`)
@@ -161,4 +161,4 @@ Aplikasi desktop LoadModer mengimplementasikan bahasa visual Nordic Clean melalu
 
 ## 6. Verifikasi Kualitas UI/UX
 
-Seluruh implementasi di atas telah terverifikasi melalui 49 berkas pengujian unit, integrasi, dan E2E (`npm test` 361/361 lulus) serta kompilasi bundel produksi (`npm run build:all`).
+Seluruh implementasi di atas telah terverifikasi melalui 57 berkas pengujian unit, integrasi, dan E2E (`npm test` 438/438 lulus) serta kompilasi bundel produksi (`npm run build:all`).

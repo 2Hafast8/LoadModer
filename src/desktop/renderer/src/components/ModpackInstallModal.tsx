@@ -109,7 +109,6 @@ export const ModpackInstallModal: React.FC<ModpackInstallModalProps> = ({
   const modalContent = (
     <div className="fixed inset-0 z-[8000] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
       <div className="bg-obsidian-surface border border-obsidian-border rounded-lg shadow-2xl max-w-lg w-full max-h-[88vh] overflow-hidden flex flex-col">
-        {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-obsidian-border bg-obsidian-card/40 shrink-0">
           <div className="flex items-center space-x-2.5 min-w-0">
             <div className="w-8 h-8 rounded bg-emerald-primary/10 border border-emerald-primary/30 flex items-center justify-center shrink-0">
@@ -133,9 +132,7 @@ export const ModpackInstallModal: React.FC<ModpackInstallModalProps> = ({
           </button>
         </div>
 
-        {/* Content */}
         <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs overflow-y-auto flex-1 min-h-0">
-          {/* Target Container Box */}
           <div className="p-3.5 rounded bg-obsidian-card border border-obsidian-border space-y-2">
             <div className="flex items-center justify-between text-nordic-muted">
               <span className="font-semibold text-[11px] flex items-center space-x-1">
@@ -170,7 +167,6 @@ export const ModpackInstallModal: React.FC<ModpackInstallModalProps> = ({
             )}
           </div>
 
-          {/* Active Conflict Warning */}
           {containerInfo?.activeProfile && (
             <div className="p-3 rounded bg-amber-950/20 border border-amber-600/40 space-y-2">
               <div className="flex items-start space-x-2 text-amber-400">
@@ -197,13 +193,11 @@ export const ModpackInstallModal: React.FC<ModpackInstallModalProps> = ({
             </div>
           )}
 
-          {/* Install Mode Selection */}
           <div className="space-y-2">
             <span className="font-semibold text-nordic-text text-[11px] block">
               {t.modpackModal.installMode}
             </span>
             <div className="grid grid-cols-1 gap-2.5">
-              {/* Option 1: Mods Only */}
               <div
                 onClick={() => setModsOnly(true)}
                 className={`p-3 rounded border transition-all cursor-pointer flex items-start space-x-3 ${
@@ -235,7 +229,6 @@ export const ModpackInstallModal: React.FC<ModpackInstallModalProps> = ({
                 </div>
               </div>
 
-              {/* Option 2: Full Modpack */}
               <div
                 onClick={() => setModsOnly(false)}
                 className={`p-3 rounded border transition-all cursor-pointer flex items-start space-x-3 ${
@@ -269,7 +262,6 @@ export const ModpackInstallModal: React.FC<ModpackInstallModalProps> = ({
             </div>
           </div>
 
-          {/* Action Buttons */}
           <div className="flex items-center justify-end space-x-2.5 pt-3 border-t border-obsidian-border">
             <button
               type="button"

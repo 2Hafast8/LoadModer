@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   HelpCircle,
   BookOpen,
@@ -10,10 +10,8 @@ import {
   Sliders,
   Sparkles,
   ChevronRight,
-  Layers,
   Wrench,
   CheckCircle2,
-  Terminal,
   FileArchive,
   PackageCheck,
   Monitor,
@@ -23,9 +21,14 @@ import {
   Cpu,
   Gauge,
   Zap,
+  SlidersHorizontal,
+  Compass,
+  Music,
+  ShieldCheck,
 } from 'lucide-react';
 import { CustomSelect } from '../components/CustomSelect.js';
 import { useLanguage } from '../i18n/LanguageContext.js';
+import { getHelpGuideBundle, type ExtendedFaqItem } from './helpGuideContent.js';
 
 interface LauncherGuide {
   id: string;
@@ -274,178 +277,45 @@ const LAUNCHER_GUIDES_EN: LauncherGuide[] = [
   },
 ];
 
-interface FAQItem {
-  id: string;
-  category: 'overlay' | 'crash' | 'mods' | 'launcher' | 'antivirus';
-  title: string;
-  summary: string;
-  solution: string;
-  tags: string[];
-}
-
-const FAQ_LIST_ID: FAQItem[] = [
-  {
-    id: 'crash-oom',
-    category: 'crash',
-    title: 'Game Crash: OutOfMemoryError (Java heap space)',
-    summary: 'Minecraft kehabisan alokasi memori RAM saat memuat banyak mod atau shader berat.',
-    solution: 'Buka pengaturan launcher Minecraft Anda (misal: Launcher Profil / Java Settings), naikkan alokasi RAM minimal ke 4096 MB (4 GB) atau 6144 MB (6 GB) menggunakan argumen -Xmx4G atau -Xmx6G.',
-    tags: ['crash', 'ram', 'memory', 'oom', 'heap'],
-  },
-  {
-    id: 'crash-java-version',
-    category: 'crash',
-    title: 'Crash: UnsupportedClassVersionError (Java Version Mismatch)',
-    summary: 'Versi Java yang dijalankan di launcher tidak sesuai dengan persyaratan versi Minecraft atau Loader.',
-    solution: 'Pastikan versi Java launcher Anda cocok: Minecraft 1.16 kebawah membutuhkan Java 8; Minecraft 1.17 - 1.20.4 membutuhkan Java 17; Minecraft 1.20.5+ membutuhkan Java 21.',
-    tags: ['java', 'version', 'class', 'incompatible'],
-  },
-  {
-    id: 'crash-missing-dep',
-    category: 'crash',
-    title: 'Crash: ClassNotFoundException / Missing Dependency',
-    summary: 'Ada mod yang memerlukan library atau API pendukung yang belum terpasang (contoh: Fabric API, Cloth Config, Architecture API).',
-    solution: 'Buka tab Diagnostics di LoadModer, periksa nama library yang hilang pada Crash Analyzer, lalu cari dan unduh mod dependensi tersebut di tab Explore Mods.',
-    tags: ['dependency', 'fabric api', 'cloth config', 'library'],
-  },
-  {
-    id: 'antivirus-false-positive',
-    category: 'antivirus',
-    title: 'Pembaruan Terblokir atau File .exe Hilang (Antivirus / SmartScreen)',
-    summary: 'Windows Defender atau antivirus pihak ketiga menandai installer LoadModer sebagai unknown binary atau false positive.',
-    solution: 'Ketika muncul popup "Windows protected your PC", klik "More info" ➔ "Run anyway". Tambahkan folder %LOCALAPPDATA%\\Programs\\loadmoder atau folder instalasi ke daftar pengecualian (whitelist) antivirus Anda.',
-    tags: ['antivirus', 'smartscreen', 'defender', 'update', 'blocked'],
-  },
-  {
-    id: 'mods-drag-drop',
-    category: 'mods',
-    title: 'Cara Pasang Mod, Shader, atau Resourcepack Lewat Drag & Drop',
-    summary: 'LoadModer mendukung pemasangan cepat hanya dengan menyeret berkas ke jendela aplikasi.',
-    solution: 'Tarik berkas .jar (mod), .zip (shader / resourcepack), atau .mrpack langsung dari File Explorer dan lepaskan ke tab Mods atau Explore. LoadModer akan otomatis mendeteksi tipe berkas dan menempatkannya ke direktori yang tepat.',
-    tags: ['drag', 'drop', 'install', 'shader', 'resourcepack'],
-  },
-  {
-    id: 'overlay-not-opening',
-    category: 'overlay',
-    title: 'In-Game Overlay Tidak Muncul Saat Tekan Shift + Tab',
-    summary: 'Hotkey Shift+Tab tidak memunculkan panel overlay di dalam Minecraft.',
-    solution: 'Pastikan 3 hal: (1) LoadModer Desktop masih aktif di jendela utama atau System Tray Windows, (2) LoadModer Companion Mod sudah terpasang di folder mods/ dengan versi MC & loader yang tepat, dan (3) tidak ada overlay lain (seperti Steam Overlay) yang mengambil tombol Shift+Tab — ubah keybind lewat Settings → Keybind Overlay.',
-    tags: ['overlay', 'shift+tab', 'keybind', 'companion', 'tray'],
-  },
-  {
-    id: 'overlay-hotswap-relaunch',
-    category: 'overlay',
-    title: 'Perbedaan Hot-Swap Homescreen (3B / JBR) dan Auto-Relaunch (3A)',
-    summary: 'Kapan mod langsung aktif tanpa restart dan kapan perlu klik Relaunch MC.',
-    solution: 'Shader & Resource Pack selalu reload langsung baik di Homescreen maupun In-World. Mod baru yang dipasang di Homescreen dicoba dimuat langsung (aktifkan JBR DCEVM di tab Live/Settings untuk mod Mixin berat seperti JEI/Litematica). Jika Anda berada di dalam World atau menghapus/menonaktifkan mod yang file-nya terkunci Windows, perubahan otomatis masuk antrean aman dan diterapkan lewat 1-Klik Relaunch MC.',
-    tags: ['overlay', 'hotswap', 'jbr', 'dcevm', 'relaunch', 'live'],
-  },
-  {
-    id: 'overlay-black-screen',
-    category: 'overlay',
-    title: 'Overlay Layar Hitam atau Berkedip dengan Sodium / Iris / Oculus',
-    summary: 'Tampilan overlay tampak gelap atau berkedip pada pipeline shader tertentu.',
-    solution: 'Buka pengaturan mod LoadModer Companion di dalam Minecraft (Sodium → LoadModer, Mod Menu, atau Options → LoadModer...) lalu masuk ke tab Grafis & Performa dan ubah mode upload GPU ke Safe Full Upload.',
-    tags: ['overlay', 'sodium', 'iris', 'oculus', 'embeddium', 'flicker', 'black'],
-  },
-  {
-    id: 'launcher-mode-difference',
-    category: 'launcher',
-    title: 'Perbedaan Mode Standar (.minecraft) vs Mode Wadah Modpack',
-    summary: 'Kapan harus menggunakan mode default dan kapan harus menggunakan mode wadah client.',
-    solution: 'Mode Standar menggunakan folder root .minecraft/mods langsung (cocok untuk game harian). Mode Wadah Modpack mengisolasi mod dan shader ke profil versi mandiri (contoh: versions/MyPack/) agar mod tidak tercampur saat berganti modpack.',
-    tags: ['mode', 'container', 'default', 'profile', 'isolation'],
-  },
-];
-
-const FAQ_LIST_EN: FAQItem[] = [
-  {
-    id: 'crash-oom',
-    category: 'crash',
-    title: 'Game Crash: OutOfMemoryError (Java heap space)',
-    summary: 'Minecraft ran out of allocated RAM when loading heavy mods or shaders.',
-    solution: 'Open your Minecraft launcher settings (e.g. Launcher Profile / Java Settings) and increase allocated RAM to at least 4096 MB (4 GB) or 6144 MB (6 GB) using arguments -Xmx4G or -Xmx6G.',
-    tags: ['crash', 'ram', 'memory', 'oom', 'heap'],
-  },
-  {
-    id: 'crash-java-version',
-    category: 'crash',
-    title: 'Crash: UnsupportedClassVersionError (Java Version Mismatch)',
-    summary: 'The Java runtime used by the launcher does not match Minecraft or mod loader requirements.',
-    solution: 'Ensure your Java runtime matches: Minecraft 1.16 and older requires Java 8; Minecraft 1.17 - 1.20.4 requires Java 17; Minecraft 1.20.5+ requires Java 21.',
-    tags: ['java', 'version', 'class', 'incompatible'],
-  },
-  {
-    id: 'crash-missing-dep',
-    category: 'crash',
-    title: 'Crash: ClassNotFoundException / Missing Dependency',
-    summary: 'A mod requires a library or helper API that is not installed (e.g. Fabric API, Cloth Config, Architecture API).',
-    solution: 'Open the Diagnostics tab in LoadModer, check the missing library name in Crash Analyzer, then search and install the dependency from the Explore tab.',
-    tags: ['dependency', 'fabric api', 'cloth config', 'library'],
-  },
-  {
-    id: 'antivirus-false-positive',
-    category: 'antivirus',
-    title: 'Update Blocked or .exe Missing (Antivirus / SmartScreen)',
-    summary: 'Windows Defender or third-party antivirus flagged LoadModer installer as an unknown binary (false positive).',
-    solution: 'When the "Windows protected your PC" dialog appears, click "More info" ➔ "Run anyway". Add %LOCALAPPDATA%\\Programs\\loadmoder or the install directory to your antivirus whitelist.',
-    tags: ['antivirus', 'smartscreen', 'defender', 'update', 'blocked'],
-  },
-  {
-    id: 'mods-drag-drop',
-    category: 'mods',
-    title: 'Installing Mods, Shaders, or Resource Packs via Drag & Drop',
-    summary: 'LoadModer supports instant installation by dragging files directly into the window.',
-    solution: 'Drag .jar (mods), .zip (shaders / resource packs), or .mrpack files from File Explorer and drop them onto the Mods or Explore tab. LoadModer detects the file type and places it in the right directory.',
-    tags: ['drag', 'drop', 'install', 'shader', 'resourcepack'],
-  },
-  {
-    id: 'overlay-not-opening',
-    category: 'overlay',
-    title: 'In-Game Overlay Does Not Open When Pressing Shift + Tab',
-    summary: 'Pressing Shift+Tab inside Minecraft does not display the overlay workspace.',
-    solution: 'Verify 3 items: (1) LoadModer Desktop is running (check the Windows System Tray), (2) LoadModer Companion Mod is installed in mods/ matching your exact Minecraft version and loader, and (3) no other overlay (such as Steam Overlay) conflicts with Shift+Tab — rebind anytime in Settings → Overlay Keybind.',
-    tags: ['overlay', 'shift+tab', 'keybind', 'companion', 'tray'],
-  },
-  {
-    id: 'overlay-hotswap-relaunch',
-    category: 'overlay',
-    title: 'Homescreen Hot-Swap (3B / JBR) vs 1-Click Auto-Relaunch (3A)',
-    summary: 'When mods apply immediately without restarting versus using the Relaunch queue.',
-    solution: 'Shaders and Resource Packs always live-reload both at the Homescreen and In-World. Mods added at the Homescreen attempt live hot-swap (enable JBR DCEVM in Live/Settings for heavy structural Mixin mods like JEI/Litematica). While In-World or deleting/disabling Windows-locked JARs, changes stage safely until you click 1-Click Relaunch MC.',
-    tags: ['overlay', 'hotswap', 'jbr', 'dcevm', 'relaunch', 'live'],
-  },
-  {
-    id: 'overlay-black-screen',
-    category: 'overlay',
-    title: 'Overlay Black Screen or Flickering with Sodium / Iris / Oculus',
-    summary: 'Overlay texture flickers or renders dark under certain shader or GPU pipelines.',
-    solution: 'Open LoadModer Companion Config inside Minecraft (Sodium → LoadModer, Mod Menu, or Options → LoadModer...), open the Graphics & Performance tab, and switch GPU Upload mode to Safe Full Upload.',
-    tags: ['overlay', 'sodium', 'iris', 'oculus', 'embeddium', 'flicker', 'black'],
-  },
-  {
-    id: 'launcher-mode-difference',
-    category: 'launcher',
-    title: 'Standard Mode (.minecraft) vs Modpack Container Mode',
-    summary: 'When to use default mode versus isolated client container mode.',
-    solution: 'Standard Mode uses the root .minecraft/mods folder directly (great for daily play). Modpack Container Mode isolates mods and shaders into separate version profiles (e.g. versions/MyPack/) so packs never conflict.',
-    tags: ['mode', 'container', 'default', 'profile', 'isolation'],
-  },
+const OVERLAY_SYSTEM_ICONS = [
+  Cpu,
+  LayoutGrid,
+  Sliders,
+  Compass,
+  Music,
+  Gauge,
+  Zap,
+  ShieldCheck,
 ];
 
 interface HelpViewProps {
   onStartTour?: () => void;
   onOpenDiagnostics?: () => void;
+  onOpenSettings?: () => void;
 }
 
-export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnostics }) => {
+type HelpTabId = 'overlay' | 'performance' | 'faq' | 'launcher' | 'quicktools';
+type FaqCategoryFilter = 'all' | ExtendedFaqItem['category'];
+type ImpactFilter = 'ALL' | 'FPS' | 'RAM' | 'GPU' | 'CPU';
+
+export const HelpView: React.FC<HelpViewProps> = ({
+  onStartTour,
+  onOpenDiagnostics,
+  onOpenSettings,
+}) => {
   const { t, language } = useLanguage();
+  const isEn = language === 'en';
+  const guideBundle = useMemo(() => getHelpGuideBundle(isEn ? 'en' : 'id'), [isEn]);
+
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [activeTab, setActiveTab] = useState<'overlay' | 'faq' | 'launcher' | 'quicktools'>('overlay');
+  const [activeTab, setActiveTab] = useState<HelpTabId>('overlay');
   const [searchQuery, setSearchQuery] = useState('');
+  const [faqCategory, setFaqCategory] = useState<FaqCategoryFilter>('all');
+  const [impactFilter, setImpactFilter] = useState<ImpactFilter>('ALL');
   const [selectedLauncherId, setSelectedLauncherId] = useState<string>('official');
-  const [expandedFaqId, setExpandedFaqId] = useState<string | null>('crash-oom');
+  const [expandedFaqId, setExpandedFaqId] = useState<string | null>('perf-fps-shader-drop');
   const [expandedOverlaySystemId, setExpandedOverlaySystemId] = useState<string | null>('sys1');
+  const [expandedRecipeId, setExpandedRecipeId] = useState<string | null>('recipe-igpu');
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [companionStatus, setCompanionStatus] = useState<{
     installed: boolean;
@@ -508,6 +378,17 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
     };
   }, []);
 
+  const showNotice = (msg: string) => {
+    if (noticeTimerRef.current) {
+      clearTimeout(noticeTimerRef.current);
+    }
+    setActionNotice(msg);
+    noticeTimerRef.current = setTimeout(() => {
+      setActionNotice(null);
+      noticeTimerRef.current = null;
+    }, 3000);
+  };
+
   const handleInstallCompanion = async () => {
     if (installingCompanion) return;
     setInstallingCompanion(true);
@@ -543,20 +424,36 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
     }
   };
 
-  const launcherGuides = language === 'en' ? LAUNCHER_GUIDES_EN : LAUNCHER_GUIDES_ID;
-  const faqList = language === 'en' ? FAQ_LIST_EN : FAQ_LIST_ID;
+  const launcherGuides = isEn ? LAUNCHER_GUIDES_EN : LAUNCHER_GUIDES_ID;
   const activeLauncher = launcherGuides.find((l) => l.id === selectedLauncherId) || launcherGuides[0];
 
-  const filteredFaq = faqList.filter((item) => {
-    if (!searchQuery.trim()) return true;
+  const filteredFaq = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    return (
-      item.title.toLowerCase().includes(q) ||
-      item.summary.toLowerCase().includes(q) ||
-      item.solution.toLowerCase().includes(q) ||
-      item.tags.some((tag) => tag.includes(q))
-    );
-  });
+    return guideBundle.faqs.filter((item) => {
+      if (faqCategory !== 'all' && item.category !== faqCategory) return false;
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.summary.toLowerCase().includes(q) ||
+        item.solution.toLowerCase().includes(q) ||
+        item.tags.some((tag) => tag.includes(q))
+      );
+    });
+  }, [guideBundle.faqs, faqCategory, searchQuery]);
+
+  const filteredControls = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return guideBundle.controlDictionary.filter((ctrl) => {
+      if (impactFilter !== 'ALL' && !ctrl.impacts.includes(impactFilter)) return false;
+      if (!q) return true;
+      return (
+        ctrl.name.toLowerCase().includes(q) ||
+        ctrl.whatItDoes.toLowerCase().includes(q) ||
+        ctrl.impactDetail.toLowerCase().includes(q) ||
+        ctrl.recommendation.toLowerCase().includes(q)
+      );
+    });
+  }, [guideBundle.controlDictionary, impactFilter, searchQuery]);
 
   const handleOpenActiveFolder = async () => {
     try {
@@ -575,20 +472,8 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
     }
   };
 
-  const showNotice = (msg: string) => {
-    if (noticeTimerRef.current) {
-      clearTimeout(noticeTimerRef.current);
-    }
-    setActionNotice(msg);
-    noticeTimerRef.current = setTimeout(() => {
-      setActionNotice(null);
-      noticeTimerRef.current = null;
-    }, 3000);
-  };
-
   return (
     <div className="flex flex-col h-full bg-obsidian-bg">
-      {/* Header Bar */}
       <div className="p-4 border-b border-obsidian-border bg-obsidian-surface flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center space-x-2">
@@ -598,11 +483,10 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
             </h2>
           </div>
           <p className="text-[11px] text-nordic-muted truncate">
-            {t.help?.subtitle || 'Panduan solusi masalah, struktur direktori launcher, dan alat darurat'}
+            {t.help?.subtitle || 'Panduan fitur Overlay, pengaturan Performa & Custom, FAQ, dan struktur launcher'}
           </p>
         </div>
 
-        {/* Search Bar */}
         <div data-tour="help-search-box" className="relative flex-1 min-w-[180px] max-w-xs">
           <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-nordic-muted pointer-events-none" />
           <input
@@ -611,17 +495,16 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
             onChange={(e) => {
               const val = e.target.value;
               setSearchQuery(val);
-              if (val.trim() && activeTab !== 'faq') {
+              if (val.trim() && activeTab !== 'faq' && activeTab !== 'performance') {
                 setActiveTab('faq');
               }
             }}
-            placeholder={t.help?.searchPlaceholder || 'Cari solusi kendala & panduan...'}
+            placeholder={t.help?.searchPlaceholder || 'Cari solusi kendala, performa, atau kontrol...'}
             className="pl-8 pr-3 py-1.5 bg-obsidian-card border border-obsidian-border rounded text-xs text-nordic-text placeholder-nordic-muted focus:outline-none focus:border-emerald-primary/60 w-full transition-colors"
           />
         </div>
       </div>
 
-      {/* Notice Banner */}
       {actionNotice && (
         <div className="px-4 py-2 text-xs flex items-center space-x-2 bg-emerald-dark/30 border-b border-emerald-primary text-emerald-active animate-fade-in">
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -629,8 +512,10 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
         </div>
       )}
 
-      {/* Navigation Sub-Tabs */}
-      <div data-tour="help-subtabs" className="px-4 pt-3 border-b border-obsidian-border bg-obsidian-surface/60 flex items-center space-x-1 sm:space-x-2 overflow-x-auto no-scrollbar">
+      <div
+        data-tour="help-subtabs"
+        className="px-4 pt-3 border-b border-obsidian-border bg-obsidian-surface/60 flex items-center space-x-1 sm:space-x-2 overflow-x-auto no-scrollbar"
+      >
         <button
           onClick={() => setActiveTab('overlay')}
           className={`flex items-center space-x-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
@@ -641,6 +526,19 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
         >
           <Monitor className="w-3.5 h-3.5 shrink-0" />
           <span>{t.helpOverlay.tabLabel}</span>
+        </button>
+
+        <button
+          data-tour="help-perf-tab"
+          onClick={() => setActiveTab('performance')}
+          className={`flex items-center space-x-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            activeTab === 'performance'
+              ? 'border-emerald-primary text-emerald-active'
+              : 'border-transparent text-nordic-muted hover:text-nordic-text'
+          }`}
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+          <span>{t.help?.tabPerformance || (isEn ? 'Performance & Custom Guide' : 'Panduan Performa & Custom')}</span>
         </button>
 
         <button
@@ -680,19 +578,14 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
         </button>
       </div>
 
-      {/* Main Content Area */}
       <div data-tour="help-content-card" className="flex-1 overflow-y-auto p-4 space-y-4">
-        {/* TAB 0: In-Game Overlay & Companion Mod (.zip / 1-Click Installer + Full Guide) */}
         {activeTab === 'overlay' && (
           <div className="space-y-4">
-            {/* Companion Mod Status & Installer Card */}
             <section className="border border-emerald-primary/35 bg-obsidian-card rounded-xl p-4 space-y-3.5 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-obsidian-border pb-3">
                 <div className="space-y-1 min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-sm font-bold text-nordic-text">
-                      {t.helpOverlay.cardTitle}
-                    </h3>
+                    <h3 className="text-sm font-bold text-nordic-text">{t.helpOverlay.cardTitle}</h3>
                     <span
                       className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
                         companionStatus?.installed
@@ -713,10 +606,10 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
                   </p>
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
-                      Fabric / Quilt: 1.20.1 • 1.21.1 • 1.21.4 • 26.3
+                      Fabric / Quilt: 1.20.1 • 1.21.1 • 1.21.4 • 26.3 • 26.4 / 26.4.1
                     </span>
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/30 text-sky-300">
-                      NeoForge: 1.21.1 • 1.21.4 • 26.3
+                      NeoForge: 1.21.1 • 1.21.4 • 26.3 • 26.4 / 26.4.1
                     </span>
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300">
                       Forge: 1.20.1
@@ -802,6 +695,15 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
                   <span>{t.helpOverlay.exportZipBtn}</span>
                 </button>
 
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('performance')}
+                  className="px-3.5 py-2 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>{t.help?.tabPerformance || (isEn ? 'Performance & Custom Guide' : 'Panduan Performa & Custom')}</span>
+                </button>
+
                 {onStartTour && (
                   <button
                     type="button"
@@ -819,7 +721,6 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
               </div>
             </section>
 
-            {/* Full 5-Step Quick Start Flow */}
             <section className="border border-obsidian-border bg-obsidian-card rounded-xl p-4 space-y-3 shadow-sm">
               <div className="border-b border-obsidian-border pb-2.5">
                 <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase tracking-wider">
@@ -847,81 +748,25 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
                       <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 shrink-0">
                         {step.num}
                       </span>
-                      <span className="text-xs font-bold text-nordic-text leading-snug">
-                        {step.title}
-                      </span>
+                      <span className="text-xs font-bold text-nordic-text leading-snug">{step.title}</span>
                     </div>
-                    <p className="text-[11px] text-nordic-muted leading-relaxed">
-                      {step.desc}
-                    </p>
+                    <p className="text-[11px] text-nordic-muted leading-relaxed">{step.desc}</p>
                   </div>
                 ))}
               </div>
             </section>
 
-            {/* Complete Guide to All 6 Overlay Subsystems */}
             <section className="space-y-2.5">
               <div className="px-0.5">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-nordic-text">
                   {t.helpOverlay.systemsTitle}
                 </h3>
-                <p className="text-[11px] text-nordic-muted mt-0.5">
-                  {t.helpOverlay.systemsSubtitle}
-                </p>
+                <p className="text-[11px] text-nordic-muted mt-0.5">{t.helpOverlay.systemsSubtitle}</p>
               </div>
 
               <div className="space-y-2">
-                {[
-                  {
-                    id: 'sys1',
-                    icon: Cpu,
-                    badge: t.helpOverlay.sys1Badge,
-                    title: t.helpOverlay.sys1Title,
-                    summary: t.helpOverlay.sys1Summary,
-                    details: [t.helpOverlay.sys1Detail1, t.helpOverlay.sys1Detail2, t.helpOverlay.sys1Detail3],
-                  },
-                  {
-                    id: 'sys2',
-                    icon: LayoutGrid,
-                    badge: t.helpOverlay.sys2Badge,
-                    title: t.helpOverlay.sys2Title,
-                    summary: t.helpOverlay.sys2Summary,
-                    details: [t.helpOverlay.sys2Detail1, t.helpOverlay.sys2Detail2, t.helpOverlay.sys2Detail3],
-                  },
-                  {
-                    id: 'sys3',
-                    icon: Gauge,
-                    badge: t.helpOverlay.sys3Badge,
-                    title: t.helpOverlay.sys3Title,
-                    summary: t.helpOverlay.sys3Summary,
-                    details: [t.helpOverlay.sys3Detail1, t.helpOverlay.sys3Detail2, t.helpOverlay.sys3Detail3],
-                  },
-                  {
-                    id: 'sys4',
-                    icon: Zap,
-                    badge: t.helpOverlay.sys4Badge,
-                    title: t.helpOverlay.sys4Title,
-                    summary: t.helpOverlay.sys4Summary,
-                    details: [t.helpOverlay.sys4Detail1, t.helpOverlay.sys4Detail2, t.helpOverlay.sys4Detail3],
-                  },
-                  {
-                    id: 'sys5',
-                    icon: Keyboard,
-                    badge: t.helpOverlay.sys5Badge,
-                    title: t.helpOverlay.sys5Title,
-                    summary: t.helpOverlay.sys5Summary,
-                    details: [t.helpOverlay.sys5Detail1, t.helpOverlay.sys5Detail2, t.helpOverlay.sys5Detail3],
-                  },
-                  {
-                    id: 'sys6',
-                    icon: ShieldAlert,
-                    badge: t.helpOverlay.sys6Badge,
-                    title: t.helpOverlay.sys6Title,
-                    summary: t.helpOverlay.sys6Summary,
-                    details: [t.helpOverlay.sys6Detail1, t.helpOverlay.sys6Detail2, t.helpOverlay.sys6Detail3],
-                  },
-                ].map((sys) => {
-                  const Icon = sys.icon;
+                {guideBundle.overlaySystems.map((sys, idx) => {
+                  const Icon = OVERLAY_SYSTEM_ICONS[idx % OVERLAY_SYSTEM_ICONS.length] || Keyboard;
                   const isOpen = expandedOverlaySystemId === sys.id;
                   return (
                     <div
@@ -946,13 +791,9 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
                               <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/30 text-emerald-300">
                                 {sys.badge}
                               </span>
-                              <h4 className="text-xs font-bold text-nordic-text">
-                                {sys.title}
-                              </h4>
+                              <h4 className="text-xs font-bold text-nordic-text">{sys.title}</h4>
                             </div>
-                            <p className="text-[11px] text-nordic-muted leading-relaxed">
-                              {sys.summary}
-                            </p>
+                            <p className="text-[11px] text-nordic-muted leading-relaxed">{sys.summary}</p>
                           </div>
                         </div>
                         <ChevronRight
@@ -965,8 +806,8 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
                       {isOpen && (
                         <div className="px-4 pb-3.5 pt-2.5 border-t border-obsidian-border/70 bg-obsidian-surface/65 space-y-2 animate-fade-in">
                           <ul className="space-y-1.5 text-[11px] text-nordic-text leading-relaxed">
-                            {sys.details.map((line, idx) => (
-                              <li key={idx} className="flex items-start gap-2">
+                            {sys.details.map((line, dIdx) => (
+                              <li key={dIdx} className="flex items-start gap-2">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-primary shrink-0 mt-1.5" />
                                 <span>{line}</span>
                               </li>
@@ -982,28 +823,297 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
           </div>
         )}
 
-        {/* TAB 1: FAQ & Troubleshooting */}
-        {activeTab === 'faq' && (
-          <div className="space-y-3">
-            <div className="text-[11px] font-mono text-nordic-muted flex items-center justify-between">
-              <span>
-                {(t.help?.showingSolutions || 'Menampilkan {count} solusi permasalahan umum')
-                  .replace('{count}', String(filteredFaq.length))}
-              </span>
-              {searchQuery && (
+        {activeTab === 'performance' && (
+          <div className="space-y-5">
+            <section className="border border-emerald-primary/35 bg-obsidian-card rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase tracking-wider">
+                  <Gauge className="w-4 h-4 shrink-0" />
+                  <span>
+                    {isEn
+                      ? 'Complete Performance, Power Profile & Custom Tuning Guide'
+                      : 'Panduan Lengkap Performa, Profil Daya & Pengaturan Custom'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-nordic-muted leading-relaxed">
+                  {isEn
+                    ? 'Learn what every performance toggle does, follow ready-made Custom recipes for your hardware, and avoid Minecraft JVM RAM over-allocation stutters.'
+                    : 'Pelajari fungsi setiap sakelar performa, ikuti resep Custom siap pakai sesuai spesifikasi PC Anda, dan hindari stutter akibat salah alokasi RAM JVM Minecraft.'}
+                </p>
+              </div>
+              {onOpenSettings && (
                 <button
-                  onClick={() => setSearchQuery('')}
-                  className="text-emerald-primary hover:underline cursor-pointer"
+                  type="button"
+                  onClick={onOpenSettings}
+                  className="px-3.5 py-2 rounded-lg bg-emerald-primary hover:bg-emerald-active text-black font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
                 >
-                  {t.help?.resetSearch || 'Reset Pencarian'}
+                  <Sliders className="w-3.5 h-3.5" />
+                  <span>{isEn ? 'Open Performance Settings' : 'Buka Pengaturan Performa'}</span>
                 </button>
               )}
+            </section>
+
+            <section className="border border-obsidian-border bg-obsidian-card rounded-xl p-4 space-y-3 shadow-sm">
+              <div className="border-b border-obsidian-border pb-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-nordic-text">
+                  {isEn ? '1. Power Profile Comparison (Auto-Detected on Startup)' : '1. Perbandingan 4 Profil Daya (Deteksi Hardware Otomatis)'}
+                </h3>
+                <p className="text-[11px] text-nordic-muted mt-0.5">
+                  {isEn
+                    ? 'LoadModer checks your RAM and GPU at startup. Changing any individual switch automatically transitions to Custom.'
+                    : 'LoadModer mengecek RAM & GPU saat awal buka. Mengubah salah satu sakelar manual otomatis memindahkan profil ke Custom.'}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+                {guideBundle.powerMatrix.map((row) => (
+                  <div
+                    key={row.id}
+                    className="p-3 rounded-lg bg-obsidian-surface border border-obsidian-border space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-emerald-300">{row.label}</span>
+                      <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-obsidian-card border border-obsidian-border text-nordic-muted">
+                        {row.id}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-nordic-text">
+                      <strong className="text-nordic-muted">Target: </strong>
+                      {row.targetHardware}
+                    </div>
+                    <div className="text-[10px] text-nordic-muted leading-relaxed space-y-0.5 font-mono">
+                      <div>• {row.windowBehavior}</div>
+                      <div>• {row.visualAndOsr}</div>
+                      <div>• {row.smtcAndHeavy}</div>
+                    </div>
+                    <p className="text-[11px] text-nordic-text/90 pt-1 border-t border-obsidian-border/60">
+                      {row.whenToUse}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="space-y-2.5">
+              <div className="px-0.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-nordic-text">
+                  {isEn ? '2. Ready-to-Use Custom Setup Recipes by PC Spec' : '2. Resep Setting Custom Siap Pakai Berdasarkan Spesifikasi PC'}
+                </h3>
+                <p className="text-[11px] text-nordic-muted mt-0.5">
+                  {isEn
+                    ? 'Unsure how to configure Custom mode? Click the scenario that matches your PC and apply each listed value in Settings.'
+                    : 'Bingung cara mengatur mode Custom? Klik skenario yang paling cocok dengan PC Anda dan tiru setelannya di Pengaturan.'}
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                {guideBundle.customRecipes.map((recipe) => {
+                  const isOpen = expandedRecipeId === recipe.id;
+                  return (
+                    <div
+                      key={recipe.id}
+                      className={`border rounded-xl overflow-hidden transition-colors shadow-sm ${
+                        isOpen ? 'border-emerald-primary/50 bg-obsidian-card' : 'border-obsidian-border bg-obsidian-card/90'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setExpandedRecipeId(isOpen ? null : recipe.id)}
+                        className="w-full p-3.5 text-left flex items-start justify-between gap-3 hover:bg-obsidian-hover transition-colors cursor-pointer"
+                      >
+                        <div className="space-y-0.5 min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/35 text-emerald-300">
+                              {recipe.badge}
+                            </span>
+                            <h4 className="text-xs font-bold text-nordic-text">{recipe.title}</h4>
+                          </div>
+                          <p className="text-[10px] font-mono text-sky-300/90">{recipe.targetSpec}</p>
+                          <p className="text-[11px] text-nordic-muted leading-relaxed">{recipe.summary}</p>
+                        </div>
+                        <ChevronRight
+                          className={`w-4 h-4 text-nordic-muted shrink-0 mt-1 transition-transform ${
+                            isOpen ? 'rotate-90 text-emerald-primary' : ''
+                          }`}
+                        />
+                      </button>
+
+                      {isOpen && (
+                        <div className="px-4 pb-4 pt-2.5 border-t border-obsidian-border/70 bg-obsidian-surface/65 space-y-2 animate-fade-in">
+                          {recipe.settings.map((s, idx) => (
+                            <div
+                              key={idx}
+                              className="p-2.5 rounded-lg bg-obsidian-bg border border-obsidian-border/80 flex flex-col sm:flex-row sm:items-start justify-between gap-2 text-[11px]"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="font-semibold text-nordic-text">{s.control}</div>
+                                <div className="text-[10px] text-nordic-muted mt-0.5 leading-relaxed">{s.reason}</div>
+                              </div>
+                              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 shrink-0 self-start">
+                                {s.value}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="border border-obsidian-border bg-obsidian-card rounded-xl p-4 space-y-3 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-obsidian-border pb-2.5">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-nordic-text">
+                    {isEn ? '3. Complete Dictionary of All 12 Custom Controls' : '3. Kamus Rinci Seluruh 12 Kontrol Custom & Kompatibilitas'}
+                  </h3>
+                  <p className="text-[11px] text-nordic-muted mt-0.5">
+                    {isEn
+                      ? 'Filter by hardware impact (FPS, RAM, GPU, CPU) or use the search bar above.'
+                      : 'Filter berdasarkan dampak ke FPS, RAM, GPU, atau CPU, atau cari langsung lewat kotak pencarian di atas.'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 flex-wrap">
+                  {(['ALL', 'FPS', 'RAM', 'GPU', 'CPU'] as const).map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => setImpactFilter(tag)}
+                      className={`px-2 py-1 rounded text-[10px] font-mono font-bold border cursor-pointer transition-colors ${
+                        impactFilter === tag
+                          ? 'bg-emerald-tint border-emerald-primary/60 text-emerald-300'
+                          : 'bg-obsidian-surface border-obsidian-border text-nordic-muted hover:text-nordic-text'
+                      }`}
+                    >
+                      {tag === 'ALL' ? (isEn ? 'All' : 'Semua') : tag}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredControls.length === 0 ? (
+                <div className="p-6 text-center text-xs text-nordic-muted border border-dashed border-obsidian-border rounded-lg">
+                  {isEn ? 'No performance controls matched your filter.' : 'Tidak ada kontrol performa yang cocok dengan pencarian Anda.'}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+                  {filteredControls.map((ctrl) => (
+                    <div
+                      key={ctrl.id}
+                      className="p-3 rounded-lg bg-obsidian-surface border border-obsidian-border space-y-1.5 flex flex-col justify-between"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-start justify-between gap-1.5">
+                          <h4 className="text-xs font-bold text-nordic-text leading-snug">{ctrl.name}</h4>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {ctrl.impacts.map((imp) => (
+                              <span
+                                key={imp}
+                                className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-obsidian-card border border-emerald-500/30 text-emerald-300"
+                              >
+                                {imp}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-nordic-text/90 leading-relaxed">{ctrl.whatItDoes}</p>
+                        <p className="text-[10px] text-nordic-muted leading-relaxed">
+                          <strong className="text-sky-300">{isEn ? 'Impact: ' : 'Dampak: '}</strong>
+                          {ctrl.impactDetail}
+                        </p>
+                      </div>
+                      <div className="pt-1.5 border-t border-obsidian-border/70 text-[10px] text-emerald-300/95 leading-relaxed">
+                        <strong>{isEn ? 'Recommended: ' : 'Rekomendasi: '}</strong>
+                        {ctrl.recommendation}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="border border-obsidian-border bg-obsidian-card rounded-xl p-4 space-y-2.5 shadow-sm">
+              <div className="border-b border-obsidian-border pb-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-nordic-text">
+                  {isEn ? '4. In-Game Companion Mod Settings (5 Tabs inside Minecraft)' : '4. Pengaturan Companion Mod In-Game (5 Tab di Dalam Minecraft)'}
+                </h3>
+                <p className="text-[11px] text-nordic-muted mt-0.5">
+                  {isEn
+                    ? 'Open via Options → Video Settings → LoadModer (Sodium), Mod Menu, Mods → Config, or Options → LoadModer...'
+                    : 'Buka lewat Options → Video Settings → LoadModer (Sodium), Mod Menu, Mods → Config, atau Options → LoadModer...'}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {guideBundle.companionConfigTips.map((item) => (
+                  <div
+                    key={item.tab}
+                    className="p-2.5 rounded-lg bg-obsidian-surface border border-obsidian-border text-[11px] leading-relaxed"
+                  >
+                    <span className="font-bold text-emerald-300 block">{item.tab}</span>
+                    <span className="text-nordic-muted">{item.tip}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {activeTab === 'faq' && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1 flex-wrap">
+                {([
+                  { id: 'all', label: isEn ? 'All' : 'Semua' },
+                  { id: 'performance', label: isEn ? 'Performance & RAM' : 'Performa & RAM' },
+                  { id: 'overlay', label: 'Overlay' },
+                  { id: 'crash', label: 'Crash' },
+                  { id: 'mods', label: 'Mods' },
+                  { id: 'launcher', label: 'Launcher' },
+                  { id: 'antivirus', label: 'Antivirus' },
+                ] as const).map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setFaqCategory(cat.id)}
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border cursor-pointer transition-colors ${
+                      faqCategory === cat.id
+                        ? 'bg-emerald-tint border-emerald-primary/60 text-emerald-300'
+                        : 'bg-obsidian-surface border-obsidian-border text-nordic-muted hover:text-nordic-text'
+                    }`}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="text-[11px] font-mono text-nordic-muted flex items-center gap-2">
+                <span>
+                  {(t.help?.showingSolutions || 'Menampilkan {count} solusi permasalahan umum').replace(
+                    '{count}',
+                    String(filteredFaq.length)
+                  )}
+                </span>
+                {(searchQuery || faqCategory !== 'all') && (
+                  <button
+                    onClick={() => {
+                      setSearchQuery('');
+                      setFaqCategory('all');
+                    }}
+                    className="text-emerald-primary hover:underline cursor-pointer"
+                  >
+                    {t.help?.resetSearch || 'Reset Pencarian'}
+                  </button>
+                )}
+              </div>
             </div>
 
             {filteredFaq.length === 0 ? (
               <div className="p-8 text-center border border-dashed border-obsidian-border rounded-lg text-xs text-nordic-muted">
-                {(t.help?.noMatchingTopic || 'Tidak ada topik solusi yang cocok dengan kata kunci "{query}".')
-                  .replace('{query}', searchQuery)}
+                {(t.help?.noMatchingTopic || 'Tidak ada topik solusi yang cocok dengan kata kunci "{query}".').replace(
+                  '{query}',
+                  searchQuery || faqCategory
+                )}
               </div>
             ) : (
               filteredFaq.map((item) => {
@@ -1024,9 +1134,7 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
                           </span>
                           <h3 className="text-xs font-bold text-nordic-text">{item.title}</h3>
                         </div>
-                        <p className="text-[11px] text-nordic-muted leading-relaxed">
-                          {item.summary}
-                        </p>
+                        <p className="text-[11px] text-nordic-muted leading-relaxed">{item.summary}</p>
                       </div>
                       <ChevronRight
                         className={`w-4 h-4 text-nordic-muted shrink-0 mt-1 transition-transform ${
@@ -1062,10 +1170,8 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
           </div>
         )}
 
-        {/* TAB 2: Launcher Structure Guide */}
         {activeTab === 'launcher' && (
           <div className="flex flex-wrap items-start gap-4">
-            {/* Sidebar Daftar Launcher */}
             <div className="flex-[1_1_200px] min-w-0 space-y-2">
               <div className="text-[11px] font-bold text-nordic-muted uppercase tracking-wider px-1">
                 {t.help?.selectLauncher || 'Pilih Launcher Minecraft'}
@@ -1087,14 +1193,15 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
                         <div className="truncate">{launcher.name}</div>
                         <div className="text-[10px] font-mono opacity-70 truncate">{launcher.badge}</div>
                       </div>
-                      <ChevronRight className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-emerald-primary' : 'text-nordic-muted'}`} />
+                      <ChevronRight
+                        className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-emerald-primary' : 'text-nordic-muted'}`}
+                      />
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Detail Struktur Direktori Launcher */}
             <div className="flex-[2_1_300px] min-w-0 border border-obsidian-border bg-obsidian-card rounded-lg p-4 space-y-4 shadow-sm">
               <div className="border-b border-obsidian-border pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
@@ -1103,9 +1210,7 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
                     {activeLauncher.badge}
                   </span>
                 </div>
-                <p className="text-xs text-nordic-muted leading-relaxed">
-                  {activeLauncher.notes}
-                </p>
+                <p className="text-xs text-nordic-muted leading-relaxed">{activeLauncher.notes}</p>
               </div>
 
               <div className="space-y-2 text-xs">
@@ -1139,7 +1244,6 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
           </div>
         )}
 
-        {/* TAB 3: Quick Tools & Emergency Actions */}
         {activeTab === 'quicktools' && (
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(220px,100%),1fr))] gap-3.5">
             <div className="p-4 rounded-lg bg-obsidian-card border border-obsidian-border space-y-2.5 flex flex-col justify-between">
@@ -1209,10 +1313,32 @@ export const HelpView: React.FC<HelpViewProps> = ({ onStartTour, onOpenDiagnosti
                 <span>{t.help?.openDiagnosticsTab || 'Buka Tab Diagnostics'}</span>
               </button>
             </div>
+
+            {onOpenSettings && (
+              <div className="p-4 rounded-lg bg-obsidian-card border border-obsidian-border space-y-2.5 flex flex-col justify-between">
+                <div className="space-y-1.5">
+                  <div className="flex items-center space-x-2 text-sky-400 font-bold text-xs">
+                    <SlidersHorizontal className="w-4 h-4" />
+                    <span>{isEn ? 'Performance & Auto-Compat Settings' : 'Pengaturan Performa & Auto-Compat'}</span>
+                  </div>
+                  <p className="text-[11px] text-nordic-muted leading-relaxed">
+                    {isEn
+                      ? 'Jump directly to Master Kill Switch, Power Profiles (Ultra-Light/Balanced/Full/Custom), and per-module compat overrides.'
+                      : 'Lompat langsung ke Master Kill Switch, Profil Daya (Ultra-Light/Balanced/Full/Custom), dan override kompatibilitas per modul.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 rounded bg-sky-500/15 border border-sky-500/40 text-xs font-semibold text-sky-300 hover:bg-sky-500/25 transition-colors cursor-pointer"
+                >
+                  <span>{isEn ? 'Open Settings' : 'Buka Pengaturan'}</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
     </div>
   );
 };
-

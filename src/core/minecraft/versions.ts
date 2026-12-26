@@ -8,6 +8,8 @@ const CACHE_FILE_PATH = path.join(GLOBAL_CONFIG_DIR, "cache", "minecraft_version
 const CACHE_TTL_MS = 60 * 60 * 1000;
 
 export const FALLBACK_MINECRAFT_VERSIONS: string[] = [
+  "26.4.1",
+  "26.4",
   "26.3",
   "26.2",
   "26.1",

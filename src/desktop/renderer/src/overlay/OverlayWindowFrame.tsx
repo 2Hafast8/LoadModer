@@ -57,11 +57,14 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
   const { t } = useLanguage();
   const frameRef = useRef<HTMLElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const activeInteractionCleanupRef = useRef<(() => void) | null>(null);
   const [activeResizeDir, setActiveResizeDir] = useState<ResizeDirection | null>(null);
   const [hoveredResizeDir, setHoveredResizeDir] = useState<ResizeDirection | null>(null);
 
   useEffect(() => {
     return () => {
+      activeInteractionCleanupRef.current?.();
+      activeInteractionCleanupRef.current = null;
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
       }
@@ -85,6 +88,8 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
     const el = frameRef.current;
     const initialBounds = boundsRef.current?.getBoundingClientRect();
     if (!el || !initialBounds) return;
+
+    activeInteractionCleanupRef.current?.();
 
     const startMouseX = e.clientX;
     const startMouseY = e.clientY;
@@ -120,15 +125,23 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
       }
     };
 
-    const handleMouseUp = () => {
+    const cleanup = () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('blur', handleMouseUp);
+      if (activeInteractionCleanupRef.current === cleanup) {
+        activeInteractionCleanupRef.current = null;
+      }
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
       el.style.transform = '';
       el.style.willChange = '';
+    };
+
+    const handleMouseUp = () => {
+      cleanup();
       if (moved) {
         el.style.left = `${pendingX}px`;
         el.style.top = `${pendingY}px`;
@@ -136,8 +149,10 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
       }
     };
 
+    activeInteractionCleanupRef.current = cleanup;
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
     window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('blur', handleMouseUp);
   };
 
   const handleResizeStart = (dir: ResizeDirection) => (e: React.MouseEvent) => {
@@ -149,6 +164,8 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
     const el = frameRef.current;
     const initialBounds = boundsRef.current?.getBoundingClientRect();
     if (!el || !initialBounds) return;
+
+    activeInteractionCleanupRef.current?.();
 
     const boundsW = Math.floor(initialBounds.width);
     const boundsH = Math.floor(initialBounds.height);
@@ -230,9 +247,13 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
       }
     };
 
-    const handleMouseUp = () => {
+    const cleanup = () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('blur', handleMouseUp);
+      if (activeInteractionCleanupRef.current === cleanup) {
+        activeInteractionCleanupRef.current = null;
+      }
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -241,6 +262,10 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
       setActiveResizeDir(null);
       setHoveredResizeDir(null);
       onResizeCursorChange?.(null);
+    };
+
+    const handleMouseUp = () => {
+      cleanup();
       if (resized) {
         el.style.left = `${pendingX}px`;
         el.style.top = `${pendingY}px`;
@@ -250,8 +275,10 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
       }
     };
 
+    activeInteractionCleanupRef.current = cleanup;
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
     window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('blur', handleMouseUp);
   };
 
   const makeHandleHoverProps = (dir: ResizeDirection) => ({
@@ -306,7 +333,6 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
           : 'border-obsidian-border/90'
       }`}
     >
-      {/* Draggable Panel Titlebar */}
       <div
         onMouseDown={handleDragStart}
         onDoubleClick={onToggleMaximize}
@@ -343,13 +369,10 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
         </div>
       </div>
 
-      {/* Panel Body (container query host + selectable + frosted glass inside Overlay) */}
       <div className="flex-1 min-h-0 overflow-hidden relative select-text panel-cq overlay-glass-body">{children}</div>
 
-      {/* Full 8-Direction Resize Handles (4 Edges + 4 Corners) with Clear Emerald Indicators */}
       {!maximized && (
         <>
-          {/* Top Edge (N) */}
           <div
             onMouseDown={handleResizeStart('n')}
             {...makeHandleHoverProps('n')}
@@ -358,7 +381,6 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
               highlightedDir === 'n' ? 'bg-emerald-primary/80' : 'hover:bg-emerald-primary/45'
             }`}
           />
-          {/* Bottom Edge (S) */}
           <div
             onMouseDown={handleResizeStart('s')}
             {...makeHandleHoverProps('s')}
@@ -367,7 +389,6 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
               highlightedDir === 's' ? 'bg-emerald-primary/80' : 'hover:bg-emerald-primary/45'
             }`}
           />
-          {/* Left Edge (W) */}
           <div
             onMouseDown={handleResizeStart('w')}
             {...makeHandleHoverProps('w')}
@@ -376,7 +397,6 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
               highlightedDir === 'w' ? 'bg-emerald-primary/80' : 'hover:bg-emerald-primary/45'
             }`}
           />
-          {/* Right Edge (E) */}
           <div
             onMouseDown={handleResizeStart('e')}
             {...makeHandleHoverProps('e')}
@@ -386,7 +406,6 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
             }`}
           />
 
-          {/* Top-Left Corner (NW) */}
           <div
             onMouseDown={handleResizeStart('nw')}
             {...makeHandleHoverProps('nw')}
@@ -399,7 +418,6 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
               }`}
             />
           </div>
-          {/* Top-Right Corner (NE) */}
           <div
             onMouseDown={handleResizeStart('ne')}
             {...makeHandleHoverProps('ne')}
@@ -412,7 +430,6 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
               }`}
             />
           </div>
-          {/* Bottom-Left Corner (SW) */}
           <div
             onMouseDown={handleResizeStart('sw')}
             {...makeHandleHoverProps('sw')}
@@ -425,7 +442,6 @@ export const OverlayWindowFrame: React.FC<OverlayWindowFrameProps> = React.memo(
               }`}
             />
           </div>
-          {/* Bottom-Right Corner (SE) */}
           <div
             onMouseDown={handleResizeStart('se')}
             {...makeHandleHoverProps('se')}

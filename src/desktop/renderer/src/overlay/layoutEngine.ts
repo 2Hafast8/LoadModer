@@ -1,4 +1,13 @@
-export type PanelId = 'mods' | 'explore' | 'live' | 'bisect' | 'help' | 'settings' | 'hud';
+export type CorePanelId = 'mods' | 'explore' | 'live' | 'bisect' | 'help' | 'settings' | 'hud';
+export type HubPanelId = 'hub-media' | 'hub-game' | 'hub-social' | 'hub-world' | 'hub-perf';
+export type PopoutPanelId =
+  | 'popout-recorder'
+  | 'popout-screenshots'
+  | 'popout-stream-chat'
+  | 'popout-perf'
+  | 'popout-litematica';
+
+export type PanelId = CorePanelId | HubPanelId | PopoutPanelId;
 
 export const ALL_PANEL_IDS: PanelId[] = [
   'mods',
@@ -8,6 +17,16 @@ export const ALL_PANEL_IDS: PanelId[] = [
   'help',
   'settings',
   'hud',
+  'hub-media',
+  'hub-game',
+  'hub-social',
+  'hub-world',
+  'hub-perf',
+  'popout-recorder',
+  'popout-screenshots',
+  'popout-stream-chat',
+  'popout-perf',
+  'popout-litematica',
 ];
 
 export interface PanelWindowState {
@@ -210,6 +229,96 @@ export function createDefaultWindows(
       width: hudW,
       height: safeH,
       zIndex: 3,
+      maximized: false,
+    },
+    'hub-media': {
+      open: false,
+      x: 40,
+      y: 24,
+      width: floatW,
+      height: floatH,
+      zIndex: 1,
+      maximized: false,
+    },
+    'hub-game': {
+      open: false,
+      x: 56,
+      y: 32,
+      width: floatW,
+      height: floatH,
+      zIndex: 1,
+      maximized: false,
+    },
+    'hub-social': {
+      open: false,
+      x: 72,
+      y: 40,
+      width: floatW,
+      height: floatH,
+      zIndex: 1,
+      maximized: false,
+    },
+    'hub-world': {
+      open: false,
+      x: 88,
+      y: 48,
+      width: floatW,
+      height: floatH,
+      zIndex: 1,
+      maximized: false,
+    },
+    'hub-perf': {
+      open: false,
+      x: 64,
+      y: 36,
+      width: Math.max(c.minWidth, Math.round(safeW * 0.5)),
+      height: Math.max(c.minHeight, Math.round(safeH * 0.78)),
+      zIndex: 1,
+      maximized: false,
+    },
+    'popout-recorder': {
+      open: false,
+      x: 44,
+      y: 28,
+      width: Math.max(c.minWidth, Math.round(safeW * 0.46)),
+      height: Math.max(c.minHeight, Math.round(safeH * 0.76)),
+      zIndex: 1,
+      maximized: false,
+    },
+    'popout-screenshots': {
+      open: false,
+      x: 80,
+      y: 34,
+      width: Math.max(c.minWidth, Math.round(safeW * 0.56)),
+      height: Math.max(c.minHeight, Math.round(safeH * 0.8)),
+      zIndex: 1,
+      maximized: false,
+    },
+    'popout-stream-chat': {
+      open: false,
+      x: Math.max(0, safeW - Math.max(c.minWidth, 380)),
+      y: 28,
+      width: Math.max(c.minWidth, 380),
+      height: Math.max(c.minHeight, Math.round(safeH * 0.68)),
+      zIndex: 1,
+      maximized: false,
+    },
+    'popout-perf': {
+      open: false,
+      x: 52,
+      y: 36,
+      width: Math.max(c.minWidth, Math.round(safeW * 0.46)),
+      height: Math.max(c.minHeight, Math.round(safeH * 0.72)),
+      zIndex: 1,
+      maximized: false,
+    },
+    'popout-litematica': {
+      open: false,
+      x: 68,
+      y: 34,
+      width: Math.max(c.minWidth, Math.round(safeW * 0.56)),
+      height: Math.max(c.minHeight, Math.round(safeH * 0.78)),
+      zIndex: 1,
       maximized: false,
     },
   };

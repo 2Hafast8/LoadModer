@@ -233,7 +233,6 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
         <div className="absolute inset-0 bg-obsidian-bg/85 transition-opacity duration-200" />
       )}
 
-      {/* Floating Tooltip Card */}
       <div
         ref={cardRef}
         style={tooltipStyle}
@@ -266,7 +265,6 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
           </p>
         </div>
 
-        {/* Action Controls */}
         <div className="flex items-center justify-between pt-1 border-t border-obsidian-border">
           <button
             onClick={handleSkip}

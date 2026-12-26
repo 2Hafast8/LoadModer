@@ -22,7 +22,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/loadmoder?color=blue&logo=npm)](https://www.npmjs.com/package/loadmoder)
 [![Releases](https://img.shields.io/github/v/release/2Hafast8/LoadModer?color=a855f7&label=Windows%20App&logo=windows)](https://github.com/2Hafast8/LoadModer/releases)
 [![CI](https://github.com/2Hafast8/LoadModer/actions/workflows/ci.yml/badge.svg)](https://github.com/2Hafast8/LoadModer/actions/workflows/ci.yml)
-[![Vitest](https://img.shields.io/badge/tests-361%20passed-34d399.svg?logo=vitest)](https://vitest.dev/)
+[![Vitest](https://img.shields.io/badge/tests-438%20passed-34d399.svg?logo=vitest)](https://vitest.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-3178c6.svg?logo=typescript)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/badge/license-GPLv3%2B-34d399.svg)](https://github.com/2Hafast8/LoadModer/blob/main/LICENSE)
 [![Website](https://img.shields.io/badge/website-loadmoder.crft.my.id-0284c7)](https://loadmoder.crft.my.id)
@@ -74,7 +74,7 @@ Dijalankan via perintah `lm` atau `lm home`. Menyajikan kontrol keyboard ergonom
  | |   / _ \ / _` | / _` | |\/| |/ _ \ / _` |/ _ \ '__|
  | |__| (_) | (_| || (_| | |  | | (_) | (_| |  __/ |   
  |_____\___/ \__,_| \__,_|_|  |_|\___/ \__,_|\___|_|   
-  v2.13.1  •  Minecraft Mod & Modpack Manager  •  Nordic Clean TUI
+  v2.14.0  •  Minecraft Mod & Modpack Manager  •  Nordic Clean TUI
 
 ┌────────────────────────────────────────────────────────────────────────┐
 │  Instance Aktif : Prism Launcher (Fabric 1.21.1) • Modrinth API v2     │
@@ -119,10 +119,11 @@ $ lm install iris
 
 ---
 
-### 🎮 4. Fullscreen In-Game Overlay (`Shift+Tab`) & Companion Mod
-Kelola mod, shader, resource pack, diagnostik, dan telemetri langsung di dalam Minecraft—bahkan dalam mode **Exclusive Fullscreen**—tanpa perlu Alt+Tab:
-* **Frosted Dark Glass Workspace & Snap Layouts**: Jalankan beberapa panel sekaligus (*Mods*, *Explore*, *Live*, *Diagnostics*, *Help*, *Settings*, *HUD*) dengan 5 template Snap Layout, `Custom Full`, skala `85% / 100% / 115%`, dan **10-Step Interactive Full Tour** saat pertama kali membuka Overlay.
-* **Companion Mod Multi-Loader (8 Target)**: Mendukung **Fabric / Quilt (`1.20.1`–`26.3`)**, **NeoForge (`1.21.1`–`26.3`)**, dan **Forge (`1.20.1`)** dengan kompatibilitas penuh Sodium, Iris, Embeddium, Oculus, dan layar konfigurasi in-game 4-tab.
+### 🎮 4. Fullscreen In-Game Overlay (`Shift+Tab`) & Companion Mod (`v2.0.0`)
+Kelola mod, shader, resource pack, schematic, rekaman Flashback, voice chat, musik, server, dan diagnostik langsung di dalam Minecraft—bahkan dalam mode **Exclusive Fullscreen**—tanpa perlu Alt+Tab:
+* **Frosted Dark Glass Workspace & Snap Layouts**: Jalankan beberapa panel sekaligus (*Mod Menu*, *Shaders*, *Resource Packs*, *Litematica*, *Keybinds*, *Flashback Replay Studio*, *Voice Chat*, *Music & Lyrics*, *Waypoints*, *Chat History*, *Server Info*, *Diagnostics*, *Live*, *HUD*) dengan 5 template Snap Layout, `Custom Full`, skala `85% / 100% / 115%`, Radial Quick Wheel (`Alt+Q`), dan **10-Step Interactive Full Tour**.
+* **Ultra-Light Engine & Master Kill Switch**: Native Overlay mode untuk Borderless/Windowed, auto-hibernate `mainWindow`, lazy `trayWindow`, 4 profil daya (`Ultra-Light` / `Balanced` / `Full` / `Custom`), Sodium Inline Performance Panel, dan Auto-Compat *zero-hard-dependency*.
+* **Companion Mod Multi-Loader (10 Target)**: Mendukung **Fabric / Quilt (`1.20.1`–`26.4.1`)**, **NeoForge (`1.21.1`–`26.4.1`)**, dan **Forge (`1.20.1`)** dengan kompatibilitas penuh Sodium, Iris, Embeddium, Oculus, Flashback, dan layar konfigurasi in-game 4-tab (`v2.0.0`).
 
 ---
 
@@ -197,8 +198,8 @@ Perbandingan alur kerja pengelolaan mod dan modpack antara metode manual, launch
 ### Opsi 1: Aplikasi Desktop Windows Mandiri (`.exe`)
 Untuk pengguna yang menginginkan antarmuka grafis tanpa perlu memasang Node.js:
 1. Unduh installer resmi dari halaman **[GitHub Releases](https://github.com/2Hafast8/LoadModer/releases)**:
-   * **`LoadModer-Setup-2.13.1.exe`**: Setup installer lengkap dengan desktop shortcut, System Tray, 8 bundel Companion Mod JAR, dan auto-updater.
-   * **`LoadModer-2.13.1-Portable.exe`**: Versi portabel, langsung jalan tanpa instalasi.
+   * **`LoadModer-Setup-2.14.0.exe`**: Setup installer lengkap dengan desktop shortcut, System Tray, 10 bundel Companion Mod JAR (`v2.0.0`), dan auto-updater.
+   * **`LoadModer-2.14.0-Portable.exe`**: Versi portabel, langsung jalan tanpa instalasi.
 2. Jalankan aplikasi, pilih instance Minecraft yang terdeteksi, dan mulai kelola mod Anda.
 
 ### Opsi 2: Instalasi Global via NPM (CLI & TUI)
@@ -368,8 +369,8 @@ npm run build:all
 ```
 
 **Metrik Pengujian Terverifikasi:**
-* **49 Test Files** lulus 100%
-* **361 Tests** lulus 100%
+* **57 Test Files** lulus 100%
+* **438 Tests** lulus 100%
 * **Cakupan Pengujian**: Dependency Resolver DAG, Orphan Pruner, Drive Scanner Multi-Partition, Multi-Launcher Signatures, Legacy Dual-Path Isolation, TLauncher Profile Vault, Crash Log Analyzer, Bisect Binary Engine, Local Drag-and-Drop Archive Inspector, Process Guard Windows, Desktop IPC Security Gateway, Overlay WebSocket Bridge (RFC 6455), Layout Engine, True Hot-Swap, dan Paritas Dwibahasa EN/ID.
 
 ---

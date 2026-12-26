@@ -2,6 +2,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { existsSync, createReadStream, createWriteStream } from 'node:fs';
 import { mkdir, readdir, rename, rm } from 'node:fs/promises';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import unzipper from 'unzipper';
 import { GLOBAL_CONFIG_DIR, USER_AGENT } from '../../constants.js';
 
@@ -176,31 +178,25 @@ export async function installJbrRuntime(
     const totalBytes = Number(res.headers.get('content-length') || '0');
     let downloadedBytes = 0;
 
-    const ws = createWriteStream(zipPartPath);
-    const reader = res.body.getReader();
-    try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) {
-          ws.write(Buffer.from(value));
-          downloadedBytes += value.byteLength;
-          if (totalBytes > 0) {
-            const pct = 5 + (downloadedBytes / totalBytes) * 70;
-            report(
-              pct,
-              `Mengunduh JBR ${major}: ${(downloadedBytes / (1024 * 1024)).toFixed(1)} / ${(totalBytes / (1024 * 1024)).toFixed(1)} MB`
-            );
-          }
+    const progressStream = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        downloadedBytes += chunk.byteLength;
+        if (totalBytes > 0) {
+          const pct = 5 + (downloadedBytes / totalBytes) * 70;
+          report(
+            pct,
+            `Mengunduh JBR ${major}: ${(downloadedBytes / (1024 * 1024)).toFixed(1)} / ${(totalBytes / (1024 * 1024)).toFixed(1)} MB`
+          );
         }
-      }
-    } finally {
-      ws.end();
-      await new Promise<void>((resolve, reject) => {
-        ws.on('finish', () => resolve());
-        ws.on('error', reject);
-      });
-    }
+        callback(null, chunk);
+      },
+    });
+
+    await pipeline(
+      Readable.fromWeb(res.body as any),
+      progressStream,
+      createWriteStream(zipPartPath)
+    );
 
     if (expectedHash) {
       report(78, 'Memverifikasi integritas checksum...');
@@ -238,7 +234,6 @@ export async function installJbrRuntime(
     report(96, 'Menyelesaikan instalasi runtime...');
     await rm(finalDir, { recursive: true, force: true }).catch(() => {});
     await rename(resolvedRoot, finalDir);
-    await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
 
     const javaExePath = findJbrJavaExecutable(major, rootDir);
     if (!javaExePath) {
@@ -248,9 +243,9 @@ export async function installJbrRuntime(
     report(100, 'JetBrains Runtime siap digunakan.');
     return { success: true, javaExePath };
   } catch (err: any) {
-    await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
     return { success: false, error: err?.message || 'Gagal memasang JetBrains Runtime.' };
   } finally {
+    await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
     activeDownloadState = null;
   }
 }

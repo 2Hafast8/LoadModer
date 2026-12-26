@@ -1,21 +1,38 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { Sparkles, X } from 'lucide-react';
 import { TopBar, type NavTab } from './components/TopBar.js';
-import { ModsView } from './views/ModsView.js';
-import { ExploreView } from './views/ExploreView.js';
-import { InstancesView } from './views/InstancesView.js';
-import { BisectView } from './views/BisectView.js';
-import { HelpView } from './views/HelpView.js';
-import { SettingsView } from './views/SettingsView.js';
 import { DownloadCenter } from './components/DownloadCenter.js';
 import { DropZoneOverlay } from './components/DropZoneOverlay.js';
-import { UpdateModal, type AppUpdateInfo } from './components/UpdateModal.js';
-import { OnboardingModal } from './components/OnboardingModal.js';
-import { CompanionOnboardingModal } from './components/CompanionOnboardingModal.js';
-import { TourOverlay, type TourStep } from './components/TourOverlay.js';
+import type { AppUpdateInfo } from './components/UpdateModal.js';
+import type { TourStep } from './components/TourOverlay.js';
 import { useLanguage } from './i18n/LanguageContext.js';
-import { useTheme } from './theme/ThemeContext.js';
 import type { TranslationSchema } from './i18n/translations.js';
+
+const ModsView = React.lazy(() => import('./views/ModsView.js').then((m) => ({ default: m.ModsView })));
+const ExploreView = React.lazy(() => import('./views/ExploreView.js').then((m) => ({ default: m.ExploreView })));
+const InstancesView = React.lazy(() => import('./views/InstancesView.js').then((m) => ({ default: m.InstancesView })));
+const BisectView = React.lazy(() => import('./views/BisectView.js').then((m) => ({ default: m.BisectView })));
+const HelpView = React.lazy(() => import('./views/HelpView.js').then((m) => ({ default: m.HelpView })));
+const SettingsView = React.lazy(() => import('./views/SettingsView.js').then((m) => ({ default: m.SettingsView })));
+const UpdateModal = React.lazy(() => import('./components/UpdateModal.js').then((m) => ({ default: m.UpdateModal })));
+const OnboardingModal = React.lazy(() =>
+  import('./components/OnboardingModal.js').then((m) => ({ default: m.OnboardingModal }))
+);
+const CompanionOnboardingModal = React.lazy(() =>
+  import('./components/CompanionOnboardingModal.js').then((m) => ({ default: m.CompanionOnboardingModal }))
+);
+const TourOverlay = React.lazy(() => import('./components/TourOverlay.js').then((m) => ({ default: m.TourOverlay })));
+
+const LAST_TAB_STORAGE_KEY = 'loadmoder_desktop_last_tab';
+const VALID_NAV_TABS: NavTab[] = ['mods', 'explore', 'instances', 'bisect', 'help', 'settings'];
+
+function loadSavedNavTab(): NavTab {
+  try {
+    const saved = localStorage.getItem(LAST_TAB_STORAGE_KEY) as NavTab | null;
+    if (saved && VALID_NAV_TABS.includes(saved)) return saved;
+  } catch {}
+  return 'mods';
+}
 
 const getTourSteps = (t: TranslationSchema): Record<NavTab, TourStep[]> => ({
   mods: [
@@ -93,6 +110,11 @@ const getTourSteps = (t: TranslationSchema): Record<NavTab, TourStep[]> => ({
       description: t.tour.helpNavDesc,
     },
     {
+      targetSelector: '[data-tour="help-perf-tab"]',
+      title: t.tour.helpPerfTitle,
+      description: t.tour.helpPerfDesc,
+    },
+    {
       targetSelector: '[data-tour="help-search-box"]',
       title: t.tour.helpSearchTitle,
       description: t.tour.helpSearchDesc,
@@ -108,6 +130,16 @@ const getTourSteps = (t: TranslationSchema): Record<NavTab, TourStep[]> => ({
       targetSelector: '[data-tour="settings-update-hub"]',
       title: t.tour.settingsUpdateTitle,
       description: t.tour.settingsUpdateDesc,
+    },
+    {
+      targetSelector: '[data-tour="settings-overlay-power"]',
+      title: t.tour.settingsPowerTitle,
+      description: t.tour.settingsPowerDesc,
+    },
+    {
+      targetSelector: '[data-tour="settings-overlay-custom-compat"]',
+      title: t.tour.settingsCustomCompatTitle,
+      description: t.tour.settingsCustomCompatDesc,
     },
     {
       targetSelector: '[data-tour="settings-language-card"]',
@@ -129,8 +161,14 @@ const getTourSteps = (t: TranslationSchema): Record<NavTab, TourStep[]> => ({
 
 export const App: React.FC = () => {
   const { t } = useLanguage();
-  const { theme } = useTheme();
-  const [currentTab, setCurrentTab] = useState<NavTab>('mods');
+  const [currentTab, setCurrentTab] = useState<NavTab>(loadSavedNavTab);
+  const tourStepsByPage = useMemo(() => getTourSteps(t), [t]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LAST_TAB_STORAGE_KEY, currentTab);
+    } catch {}
+  }, [currentTab]);
   const [activeInstanceName, setActiveInstanceName] = useState<string | undefined>(undefined);
   const [isDragging, setIsDragging] = useState(false);
   const [isInstalling, setIsInstalling] = useState(false);
@@ -145,10 +183,10 @@ export const App: React.FC = () => {
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [showUpdateBanner, setShowUpdateBanner] = useState(false);
 
-  // Onboarding & Spotlight Tour state
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [isTourActive, setIsTourActive] = useState(false);
   const [activeTourPage, setActiveTourPage] = useState<NavTab>('mods');
+  const onboardingResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleResetAndStartOnboardingTour = () => {
     localStorage.removeItem('loadmoder_onboarding_welcomed');
@@ -157,7 +195,11 @@ export const App: React.FC = () => {
     setIsTourActive(false);
     setCurrentTab('mods');
     setActiveTourPage('mods');
-    setTimeout(() => {
+    if (onboardingResetTimerRef.current) {
+      clearTimeout(onboardingResetTimerRef.current);
+    }
+    onboardingResetTimerRef.current = setTimeout(() => {
+      onboardingResetTimerRef.current = null;
       setIsOnboardingOpen(true);
     }, 50);
   };
@@ -166,7 +208,6 @@ export const App: React.FC = () => {
   const installResultTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    // Cek apakah pertama kali membuka aplikasi
     const welcomed = localStorage.getItem('loadmoder_onboarding_welcomed');
     if (!welcomed) {
       setIsOnboardingOpen(true);
@@ -174,7 +215,6 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    // Saat berpindah halaman, cek apakah tur untuk halaman ini belum pernah dijalankan
     const welcomed = localStorage.getItem('loadmoder_onboarding_welcomed');
     const pageTourDone = localStorage.getItem(`loadmoder_tour_${currentTab}`);
     if (welcomed === 'true' && !pageTourDone && !isOnboardingOpen) {
@@ -222,6 +262,10 @@ export const App: React.FC = () => {
     return () => {
       clearTimeout(updateTimer);
       unsubInstances?.();
+      if (onboardingResetTimerRef.current) {
+        clearTimeout(onboardingResetTimerRef.current);
+        onboardingResetTimerRef.current = null;
+      }
       if (installResultTimerRef.current) {
         clearTimeout(installResultTimerRef.current);
         installResultTimerRef.current = null;
@@ -375,36 +419,42 @@ export const App: React.FC = () => {
         activeInstanceName={activeInstanceName}
         onOpenInstances={() => setCurrentTab('instances')}
         updateInfo={updateInfo}
-        onOpenUpdateModal={() => setIsUpdateModalOpen(true)}
-        onCheckUpdate={handleCheckUpdate}
-        isCheckingUpdate={isCheckingUpdate}
       />
 
       <main className="flex-1 overflow-hidden relative panel-cq">
-        {currentTab === 'mods' && (
-          <ModsView onGoToExplore={() => setCurrentTab('explore')} />
-        )}
-        {currentTab === 'explore' && <ExploreView />}
-        {currentTab === 'instances' && (
-          <InstancesView
-            onInstanceChanged={(name: string) => setActiveInstanceName(name)}
-          />
-        )}
-        {currentTab === 'bisect' && <BisectView />}
-        {currentTab === 'help' && (
-          <HelpView
-            onStartTour={handleResetAndStartOnboardingTour}
-            onOpenDiagnostics={() => setCurrentTab('bisect')}
-          />
-        )}
-        {currentTab === 'settings' && (
-          <SettingsView
-            updateInfo={updateInfo}
-            onCheckUpdate={handleCheckUpdate}
-            isCheckingUpdate={isCheckingUpdate}
-            onStartTour={handleResetAndStartOnboardingTour}
-          />
-        )}
+        <Suspense
+          fallback={
+            <div className="h-full w-full flex items-center justify-center text-xs text-nordic-muted">
+              Loading...
+            </div>
+          }
+        >
+          {currentTab === 'mods' && (
+            <ModsView onGoToExplore={() => setCurrentTab('explore')} />
+          )}
+          {currentTab === 'explore' && <ExploreView />}
+          {currentTab === 'instances' && (
+            <InstancesView
+              onInstanceChanged={(name: string) => setActiveInstanceName(name)}
+            />
+          )}
+          {currentTab === 'bisect' && <BisectView />}
+          {currentTab === 'help' && (
+            <HelpView
+              onStartTour={handleResetAndStartOnboardingTour}
+              onOpenDiagnostics={() => setCurrentTab('bisect')}
+              onOpenSettings={() => setCurrentTab('settings')}
+            />
+          )}
+          {currentTab === 'settings' && (
+            <SettingsView
+              updateInfo={updateInfo}
+              onCheckUpdate={handleCheckUpdate}
+              isCheckingUpdate={isCheckingUpdate}
+              onStartTour={handleResetAndStartOnboardingTour}
+            />
+          )}
+        </Suspense>
       </main>
 
       <DownloadCenter />
@@ -416,36 +466,49 @@ export const App: React.FC = () => {
         installResult={installResult}
       />
 
-      <UpdateModal
-        isOpen={isUpdateModalOpen}
-        onClose={() => setIsUpdateModalOpen(false)}
-        updateInfo={updateInfo}
-        onCheckUpdate={handleCheckUpdate}
-        isCheckingUpdate={isCheckingUpdate}
-      />
+      {isUpdateModalOpen && (
+        <Suspense fallback={null}>
+          <UpdateModal
+            isOpen={isUpdateModalOpen}
+            onClose={() => setIsUpdateModalOpen(false)}
+            updateInfo={updateInfo}
+            onCheckUpdate={handleCheckUpdate}
+            isCheckingUpdate={isCheckingUpdate}
+          />
+        </Suspense>
+      )}
 
-      <OnboardingModal
-        isOpen={isOnboardingOpen}
-        onClose={() => setIsOnboardingOpen(false)}
-        onStartTour={() => {
-          setActiveTourPage('mods');
-          setIsTourActive(true);
-        }}
-      />
+      {isOnboardingOpen && (
+        <Suspense fallback={null}>
+          <OnboardingModal
+            isOpen={isOnboardingOpen}
+            onClose={() => setIsOnboardingOpen(false)}
+            onStartTour={() => {
+              setActiveTourPage('mods');
+              setIsTourActive(true);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <CompanionOnboardingModal
-        deferOpen={isOnboardingOpen || isTourActive}
-        onOpenHelp={() => setCurrentTab('help')}
-      />
+      <Suspense fallback={null}>
+        <CompanionOnboardingModal
+          deferOpen={isOnboardingOpen || isTourActive}
+          onOpenHelp={() => setCurrentTab('help')}
+        />
+      </Suspense>
 
-      <TourOverlay
-        isOpen={isTourActive}
-        page={activeTourPage}
-        steps={getTourSteps(t)[activeTourPage] || []}
-        onClose={() => setIsTourActive(false)}
-      />
+      {isTourActive && (
+        <Suspense fallback={null}>
+          <TourOverlay
+            isOpen={isTourActive}
+            page={activeTourPage}
+            steps={tourStepsByPage[activeTourPage] || []}
+            onClose={() => setIsTourActive(false)}
+          />
+        </Suspense>
+      )}
 
-      {/* Floating Update Notification Banner */}
       {showUpdateBanner && updateInfo?.updateAvailable && !isUpdateModalOpen && (
         <div className="fixed bottom-16 right-4 z-40 max-w-[min(24rem,calc(100vw-32px))] bg-obsidian-surface/95 border border-emerald-primary/40 rounded-xl shadow-2xl backdrop-blur-md p-4 animate-fade-in">
           <div className="flex items-start space-x-3">

@@ -9,8 +9,6 @@ import {
   X,
   FolderGit2,
   Languages,
-  Sparkles,
-  RefreshCw,
   HelpCircle,
   Settings,
 } from 'lucide-react';
@@ -25,9 +23,6 @@ interface TopBarProps {
   activeInstanceName?: string;
   onOpenInstances: () => void;
   updateInfo?: AppUpdateInfo | null;
-  onOpenUpdateModal?: () => void;
-  onCheckUpdate?: () => void;
-  isCheckingUpdate?: boolean;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -69,7 +64,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             className="hidden xl:inline text-[10px] font-mono px-1.5 py-0.5 rounded bg-obsidian-card text-nordic-muted border border-obsidian-border select-none shrink-0"
             title="LoadModer Standalone Desktop"
           >
-            v{updateInfo?.currentVersion || '2.13.1'}
+            v{updateInfo?.currentVersion || '2.14.0'}
           </span>
         </div>
       </div>

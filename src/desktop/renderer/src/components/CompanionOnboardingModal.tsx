@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PackageCheck, Sparkles, X, CheckCircle2, AlertTriangle, FileArchive, Loader2 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext.js';
 
@@ -47,6 +47,16 @@ export const CompanionOnboardingModal: React.FC<CompanionOnboardingModalProps> =
   const [installing, setInstalling] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (deferOpen) return;
@@ -93,7 +103,13 @@ export const CompanionOnboardingModal: React.FC<CompanionOnboardingModalProps> =
           text: t.companionOnboarding.installSuccess.replace('{file}', res.fileName || ''),
         });
         await window.api.companion.dismissOnboarding();
-        setTimeout(() => setOpen(false), 1800);
+        if (closeTimerRef.current !== null) {
+          window.clearTimeout(closeTimerRef.current);
+        }
+        closeTimerRef.current = window.setTimeout(() => {
+          closeTimerRef.current = null;
+          setOpen(false);
+        }, 1800);
       } else {
         setFeedback({ tone: 'err', text: res.error || t.companionOnboarding.installFailed });
       }

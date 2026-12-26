@@ -6,15 +6,10 @@ import {
   ExternalLink,
   CheckCircle2,
   AlertTriangle,
-  Loader2,
-  ShieldCheck,
   RefreshCw,
   Languages,
-  Sliders,
-  FolderOpen,
   Info,
   Bug,
-  Heart,
   Palette,
   FolderGit2,
   ChevronDown,
@@ -24,10 +19,14 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext.js';
+import {
+  PowerCompatSettingsSection,
+  type PowerCompatSettingsValue,
+} from '../components/PowerCompatSettingsSection.js';
+import type { CompatCapabilities, PowerProfileId } from '../../../overlay/protocol.js';
 import { translations } from '../i18n/translations.js';
 import { useTheme } from '../theme/ThemeContext.js';
 import { MarkdownViewer } from '../components/MarkdownViewer.js';
-import { formatBytes } from '../../../../utils/format.js';
 import type { AppUpdateInfo } from '../components/UpdateModal.js';
 
 interface SettingsViewProps {
@@ -44,7 +43,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onStartTour,
 }) => {
   const { language, setLanguage, t } = useLanguage();
-  const { theme, setTheme } = useTheme();
+  const { setTheme } = useTheme();
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [localUpdateInfo, setLocalUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [localCheckingUpdate, setLocalCheckingUpdate] = useState(false);
@@ -63,6 +62,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [showNotes, setShowNotes] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [minimizeToTray, setMinimizeToTray] = useState(true);
+  const [compatCapabilities, setCompatCapabilities] = useState<CompatCapabilities | null>(null);
+  const [powerCompat, setPowerCompat] = useState<PowerCompatSettingsValue>({
+    overlayEnabled: true,
+    powerProfile: 'balanced',
+    hibernateOnPlay: true,
+    overlayIdleUnloadSec: 60,
+    overlayRenderMode: 'auto',
+    blurMode: 'auto',
+    performanceMode: {
+      mode: 'off',
+      autoFpsThreshold: 45,
+      reduceBlur: true,
+      osrScaleFactor: 0.75,
+      maxOsrDpr: 1.0,
+    },
+    litematicaDefaultMode: '2d',
+    world3dLyricsEnabled: false,
+    smtcSyncMode: 'persistent',
+    screenshotWatcherEnabled: true,
+    compat: {
+      autoDisableMissingCompat: true,
+      showInactiveCompatModules: false,
+      moduleOverrides: {},
+    },
+  });
+  const [hardwareProfile, setHardwareProfile] = useState<{
+    totalRamGb: number;
+    gpuNames: string[];
+    hasDiscreteGpu: boolean;
+    recommendedProfile: PowerProfileId;
+    reason: string;
+  } | null>(null);
   const [overlayKeybind, setOverlayKeybind] = useState<{
     key: string;
     shift: boolean;
@@ -87,19 +118,56 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
   useEffect(() => {
     let active = true;
-    type SettingsPayload = {
-      minimizeToTray: boolean;
-      overlayKeybind?: { key: string; shift: boolean; ctrl: boolean; alt: boolean };
-    };
-    window.api.app?.getDesktopSettings?.().then((s: SettingsPayload) => {
-      if (!active || !s) return;
-      setMinimizeToTray(Boolean(s.minimizeToTray));
+    const hydrateFromSettings = (s: any) => {
+      if (!s) return;
+      if (typeof s.minimizeToTray === 'boolean') setMinimizeToTray(s.minimizeToTray);
       if (s.overlayKeybind) setOverlayKeybind(s.overlayKeybind);
+      setPowerCompat((prev) => ({
+        overlayEnabled: typeof s.overlayEnabled === 'boolean' ? s.overlayEnabled : prev.overlayEnabled,
+        powerProfile: s.powerProfile ?? prev.powerProfile,
+        hibernateOnPlay: typeof s.hibernateOnPlay === 'boolean' ? s.hibernateOnPlay : prev.hibernateOnPlay,
+        overlayIdleUnloadSec: s.overlayIdleUnloadSec ?? prev.overlayIdleUnloadSec,
+        overlayRenderMode: s.overlayRenderMode ?? (s.preferNativeOverlay === false ? 'osr' : prev.overlayRenderMode),
+        blurMode: s.blurMode ?? prev.blurMode,
+        performanceMode: s.performanceMode ? { ...prev.performanceMode, ...s.performanceMode } : prev.performanceMode,
+        litematicaDefaultMode: s.litematicaDefaultMode ?? prev.litematicaDefaultMode,
+        world3dLyricsEnabled:
+          typeof s.world3dLyricsEnabled === 'boolean' ? s.world3dLyricsEnabled : prev.world3dLyricsEnabled,
+        smtcSyncMode: s.smtcSyncMode ?? prev.smtcSyncMode,
+        screenshotWatcherEnabled:
+          typeof s.screenshotWatcherEnabled === 'boolean'
+            ? s.screenshotWatcherEnabled
+            : prev.screenshotWatcherEnabled,
+        compat: s.compat
+          ? {
+              autoDisableMissingCompat:
+                typeof s.compat.autoDisableMissingCompat === 'boolean'
+                  ? s.compat.autoDisableMissingCompat
+                  : prev.compat.autoDisableMissingCompat,
+              showInactiveCompatModules:
+                typeof s.compat.showInactiveCompatModules === 'boolean'
+                  ? s.compat.showInactiveCompatModules
+                  : prev.compat.showInactiveCompatModules,
+              moduleOverrides: { ...(s.compat.moduleOverrides || {}) },
+            }
+          : prev.compat,
+      }));
+    };
+
+    window.api.app?.getDesktopSettings?.().then((s: any) => {
+      if (active) hydrateFromSettings(s);
     }).catch(() => {});
 
-    const unsubSettings = window.api.app?.onSettingsChanged?.((s: SettingsPayload) => {
-      setMinimizeToTray(Boolean(s.minimizeToTray));
-      if (s.overlayKeybind) setOverlayKeybind(s.overlayKeybind);
+    window.api.app?.getHardwareProfile?.().then((hw: any) => {
+      if (active && hw) setHardwareProfile(hw);
+    }).catch(() => {});
+
+    window.api.overlay?.getStatus?.().then((ov: any) => {
+      if (active && ov) setCompatCapabilities(ov.compatCapabilities ?? null);
+    }).catch(() => {});
+
+    const unsubSettings = window.api.app?.onSettingsChanged?.((s: any) => {
+      hydrateFromSettings(s);
     });
 
     const refreshJbr = () => {
@@ -108,8 +176,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }).catch(() => {});
     };
     refreshJbr();
-    const unsubOverlay = window.api.overlay?.onStatusChanged?.(() => {
-      refreshJbr();
+    const unsubOverlay = window.api.overlay?.onStatusChanged?.((ov: any) => {
+      if (!ov) return;
+      setCompatCapabilities(ov.compatCapabilities ?? null);
+      if (ov.jbrRuntime) {
+        setJbrStatus({
+          major: ov.jbrRuntime.major,
+          label: ov.jbrRuntime.label,
+          installed: Boolean(ov.jbrRuntime.installed),
+          approxSizeMb: Number(ov.jbrRuntime.approxSizeMb ?? 96),
+          downloading: Boolean(ov.jbrRuntime.downloading),
+          progressPercent: Number(ov.jbrRuntime.progressPercent ?? 0),
+          stage: ov.jbrRuntime.stage,
+          enhancedHotSwapEnabled: Boolean(ov.enhancedHotSwapEnabled ?? true),
+          activeInMinecraft: Boolean(ov.context?.enhancedHotSwap),
+        });
+      }
     });
 
     return () => {
@@ -392,6 +474,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     } catch {}
   };
 
+  const handleSelectPowerProfile = async (nextProfile: PowerProfileId) => {
+    setPowerCompat((prev) => ({ ...prev, powerProfile: nextProfile }));
+    try {
+      const res = await window.api.app.setPowerProfile(nextProfile);
+      const label =
+        nextProfile === 'eco'
+          ? t.ultraLight.profileUltraLight
+          : nextProfile === 'balanced'
+          ? t.ultraLight.profileBalanced
+          : nextProfile === 'high-end'
+          ? t.ultraLight.profileFull
+          : t.ultraLight.profileCustom;
+      if (res?.settings) {
+        showNotice(t.settingsOverlay.powerProfileChangedNotice.replace('{profile}', label));
+      }
+    } catch {}
+  };
+
+  const handleUpdatePowerCompatPatch = async (patch: Record<string, unknown>) => {
+    try {
+      await window.api.app.updatePowerCompatSettings(patch);
+    } catch {}
+  };
+
   const handleQuitApp = () => {
     void window.api.app?.quit?.();
   };
@@ -449,12 +555,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     .filter(Boolean)
     .join('+');
 
-  const currentVer = effectiveUpdateInfo?.currentVersion || '2.13.1';
+  const currentVer = effectiveUpdateInfo?.currentVersion || '2.14.0';
   const hasUpdate = Boolean(effectiveUpdateInfo?.updateAvailable);
 
   return (
     <div className="flex flex-col h-full bg-obsidian-bg">
-      {/* Header Bar */}
       <div className="p-4 border-b border-obsidian-border bg-obsidian-surface flex items-center justify-between">
         <div className="w-full max-w-5xl mx-auto flex items-center justify-between">
           <div>
@@ -478,10 +583,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* Main Settings Scrollable Area */}
       <div className="flex-1 overflow-y-auto p-4 cq-pad-compact">
         <div className="w-full max-w-5xl mx-auto space-y-5">
-          {/* 1. PUSAT PEMBARUAN (UPDATE HUB) */}
           <section data-tour="settings-update-hub" className="border border-obsidian-border bg-obsidian-card rounded-lg p-4 space-y-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-obsidian-border pb-3">
               <div className="flex items-center space-x-2.5 min-w-0 flex-1">
@@ -510,7 +613,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            {/* Status Kartu Versi */}
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-3 text-xs">
               <div className="p-3 rounded bg-obsidian-surface border border-obsidian-border flex items-center justify-between">
                 <div>
@@ -549,7 +651,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            {/* Download & Action Box if update is available */}
             {hasUpdate && (
               <div className="p-3.5 rounded bg-emerald-950/25 border border-emerald-500/30 space-y-3">
                 <div className="flex items-start justify-between gap-2">
@@ -576,7 +677,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 )}
 
-                {/* Download Buttons */}
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     onClick={() => handleDownload('setup')}
@@ -597,7 +697,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </button>
                 </div>
 
-                {/* Progress Display */}
                 {downloading && downloadProgress && (
                   <div className="space-y-1.5 pt-2 border-t border-obsidian-border">
                     <div className="flex items-center justify-between text-[11px] font-mono text-nordic-muted">
@@ -613,7 +712,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 )}
 
-                {/* Ready to apply button */}
                 {downloadedFilePath && (
                   <div className="p-3 rounded bg-emerald-950/40 border border-emerald-500/50 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center space-x-2 text-xs text-emerald-300">
@@ -648,7 +746,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
           </section>
 
-          {/* 2. LATAR BELAKANG & SYSTEM TRAY */}
           <section className="border border-obsidian-border bg-obsidian-card rounded-lg p-4 space-y-4 shadow-sm">
             <div className="flex items-center space-x-2.5 border-b border-obsidian-border pb-3">
               <div className="w-8 h-8 rounded bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
@@ -665,7 +762,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             <div className="space-y-3 text-xs">
-              {/* Background System Tray Toggle */}
+              <PowerCompatSettingsSection
+                value={powerCompat}
+                hardwareReason={hardwareProfile?.reason ?? null}
+                compatCapabilities={compatCapabilities}
+                onSelectPowerProfile={(p) => void handleSelectPowerProfile(p)}
+                onUpdatePatch={(patch) => void handleUpdatePowerCompatPatch(patch)}
+              />
+
               <div className="flex flex-wrap items-center justify-between p-3 rounded bg-obsidian-surface border border-obsidian-border gap-3">
                 <div className="min-w-[180px] flex-1">
                   <div className="font-semibold text-nordic-text">
@@ -692,7 +796,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </button>
               </div>
 
-              {/* Custom Overlay Keybind Recorder */}
               <div className="p-3 rounded bg-obsidian-surface border border-obsidian-border space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <div className="min-w-[180px] flex-1">
@@ -738,7 +841,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 )}
               </div>
 
-              {/* True Hot-Swap Engine (JetBrains Runtime / DCEVM) */}
               <div className="p-3 rounded bg-obsidian-surface border border-obsidian-border space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <div className="min-w-[180px] flex-1">
@@ -806,7 +908,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 )}
               </div>
 
-              {/* Explicit Quit Button */}
               <div className="flex flex-wrap items-center justify-between p-3 rounded bg-obsidian-surface border border-obsidian-border gap-2.5">
                 <div className="min-w-[180px] flex-1">
                   <div className="font-semibold text-nordic-text">{t.settingsOverlay.quitTitle}</div>
@@ -826,7 +927,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </section>
 
-          {/* 3. PENGATURAN BAHASA (LANGUAGE) */}
           <section data-tour="settings-language-card" className="border border-obsidian-border bg-obsidian-card rounded-lg p-4 space-y-3 shadow-sm">
             <div className="flex items-center space-x-2.5 border-b border-obsidian-border pb-3">
               <div className="w-8 h-8 rounded bg-obsidian-surface border border-obsidian-border flex items-center justify-center text-nordic-text">
@@ -881,7 +981,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </section>
 
-          {/* 3. TAMPILAN & TUR (APPEARANCE & ONBOARDING) */}
           <section data-tour="settings-appearance-card" className="border border-obsidian-border bg-obsidian-card rounded-lg p-4 space-y-3 shadow-sm">
             <div className="flex items-center space-x-2.5 border-b border-obsidian-border pb-3">
               <div className="w-8 h-8 rounded bg-obsidian-surface border border-obsidian-border flex items-center justify-center text-nordic-text shrink-0">
@@ -953,7 +1052,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </section>
 
-          {/* 4. LAPORAN BUG & DOKUMENTASI (BUG REPORT) */}
           <section className="border border-obsidian-border bg-obsidian-card rounded-lg p-4 space-y-3 shadow-sm">
             <div className="flex items-center space-x-2.5 border-b border-obsidian-border pb-3">
               <div className="w-8 h-8 rounded bg-obsidian-surface border border-obsidian-border flex items-center justify-center text-nordic-text shrink-0">
@@ -984,7 +1082,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </section>
 
-          {/* 5. INFORMASI APLIKASI & TIM PENGEMBANG (ABOUT & CREDITS) */}
           <section data-tour="settings-author-card" className="border border-obsidian-border bg-obsidian-card rounded-lg p-4 space-y-3 shadow-sm">
             <div className="flex items-center space-x-2.5 border-b border-obsidian-border pb-3">
               <div className="w-8 h-8 rounded bg-obsidian-surface border border-obsidian-border flex items-center justify-center text-nordic-text shrink-0">

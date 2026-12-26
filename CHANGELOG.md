@@ -5,6 +5,44 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [2.14.0] - 2026-12-27
+
+### Added
+- **Ultra-Light Engine & Auto-Compat (Fase 0 + Audit Memori/FPS)** (`src/desktop/main/hardwareProfile.ts`, `src/desktop/overlay/cleanCaptureWindow.ts`, `src/desktop/overlay/service.ts`, `src/desktop/main/desktopSettings.ts`):
+  - Native Overlay host untuk mode Borderless/Windowed (tanpa round-trip OSR) serta pembuatan `OffscreenOverlayWindow` on-demand hanya saat Exclusive Fullscreen.
+  - Auto-hibernate `mainWindow` saat bermain (`hibernateOnPlay`), lazy `trayWindow`, idle unload Overlay, code-splitting `React.lazy`, dan 4 profil daya (`Ultra-Light`, `Balanced`, `Full`, `Custom`) dengan deteksi otomatis RAM/iGPU.
+  - **Master Kill Switch (`overlayEnabled`)** tersinkron 2 arah ke Companion Mod untuk mematikan total WebSocket bridge, watcher, SMTC, serta Mixin hook (~0% overhead saat OFF).
+  - **Auto-Compat `CompatCapabilities`**: fitur/hook mod eksternal (`modmenu`, `iris`, `oculus`, `optifine`, `litematica`, `voicechat`, `melody`, `xaerominimap`, `xaeroworldmap`, `controlling`, `searchables`, `spark`) mati otomatis bila mod terkait tidak terpasang, dilengkapi opsi `showInactiveCompatModules`.
+- **In-Game Overlay Fase 2–4 & Native Controls**:
+  - **Fase 2 (Game & Mods Hub)**: Mod Menu Overlay dengan thumbnail ikon & editor file `config/` atomik, Shader Settings 2-kolom (`Iris`/`Oculus`/`OptiFine`) + live reload, Resource Pack live ordering, Litematica Schematic Viewer (2D `X+`/`X-`/`Y+`/`Y-`, 3D on-demand, & checklist material), serta Keybind Conflict (`Controlling`/`Searchables`).
+  - **Fase 3 (Social, Voice & Music)**: Simple Voice Chat event-driven bridge, Music Player offline streaming + Windows SMTC + lirik pinned in-game & 3D world floating lyrics + auto-mute musik vanilla (`Melody`).
+  - **Fase 4 (World & Diagnostics)**: Server Info (IP auto-blur Privacy Guard, ping, daftar pemain, estimasi TPS), Chat History & Waypoints per-world/server dengan sinkron 2 arah Xaero, serta Performance Diagnostics (`Spark` + entity/block-entity lag finder).
+  - **Native In-Game Radial Quick Wheel (`Alt+Q`)** & registrasi combo keybind di `Options -> Controls -> Key Binds -> LoadModer`.
+- **Sodium Inline Performance Panel & Pembaruan System Tray** (`SodiumConfigCompat.java`, `TrayMenuApp.tsx`):
+  - Akses cepat pengaturan performa LoadModer Overlay langsung dari layar Video Settings Sodium serta menu System Tray yang dirampingkan.
+- **Unified Minecraft `26.4` & `26.4.1` (10 Target Stonecutter — Companion Mod `v2.0.0`)**:
+  - Menambahkan target `26.4-fabric` dan `26.4-neoforge` (total 10 JAR `loadmoder-companion-2.0.0-*.jar`), terverifikasi 0 diff API terhadap `minecraft 26.4.1` sehingga satu JAR melayani `26.4` dan `26.4.1`.
+- **Flashback Replay Studio Integration** (`src/desktop/overlay/flashbackService.ts`, `FlashbackPanel.tsx`, `FlashbackBridge.java`):
+  - Otomatis menggantikan panel Recorder menjadi Flashback Replay Studio saat mod Flashback terpasang: status live recording/playback/export, kontrol TPS (`manual=true`), Marker Composer 6 warna ARGB, Replay Library Browser berbasis streaming (`metadata.json` & `icon.png`), serta kontrol jarak jauh OBS Studio opsional.
+- **Pengujian**: Diperluas dari 49/361 menjadi **57 test files (438 tests)** termasuk `finalAuditBackend.test.ts`, `flashbackSupport.test.ts`, `overlayPhase0Optimization.test.ts`, `overlayPhase1Blueprint.test.ts`, `overlayPhase2GameHub.test.ts`, `overlayPhase3SocialHub.test.ts`, dan `overlayPhase4WorldAndDiag.test.ts`.
+
+### Changed
+- **Eliminasi Polling SMTC & Optimasi Bridge**: Menghapus polling `powershell.exe` 3 detik dan timer interpolasi 350 ms pada SMTC/Music, menambahkan partial dirty-rect texture upload (`_texSubImage2D`) untuk MC `< 26.1`, cache telemetri bioma/dimensi, serta buffer pakai-ulang di `OverlayBridgeClient.java`.
+- **Pembersihan Kode & Dokumentasi (`antislop-code`)**: Menghapus komentar tak bernilai di kedua repositori, menghapus berkas/key yatim (108 key i18n simetris EN/ID), memperbarui tab Help & Tour, serta menaikkan versi ke `2.14.0` (Desktop/CLI) dan `2.0.0` (Companion Mod).
+- **CI/CD Companion Mod (`mc-mod:.github/workflows/build-mod.yml`)**: Memperbarui validasi build multi-loader dari 8 ke 10 target serta panduan ZIP `MC 26.4 / 26.4.1`.
+
+### Fixed
+- Memperbaiki bug preset Shader (BSL/Super Duper Vanilla) dan layar blank overlay saat membuka tab Shaders.
+- Memperbaiki urutan Resource Pack bawaan/`vanilla`, deteksi ikon & `ConfigScreenFactory` Mod Menu (Forge/NeoForge/Fabric), serta scroll bar real-time pada Litematica dan UI Overlay.
+- Memperbaiki regresi FPS dan kebersihan memori saat sesi bermain panjang serta `renderBackground` MC `1.21.1`/`1.21.4` di `LoadModerConfigScreen`.
+- Memperbaiki sinkronisasi 2 arah Privacy Guard, `FlashbackBridge` (`desiredTickRateManual`, `dimension`, ARGB color, `isExporting()` guard), `OverlayBridgeServer` single disconnect, dan `ScreenshotGalleryPanel` Lightbox.
+- Memperbaiki `StreamChat` HUD pin in-game, kompatibilitas per-world Xaero/Chat History, dan menghapus integrasi Discord IPC/keybind yang tidak stabil tanpa dev app setup.
+
+### Security
+- Memperketat validasi path traversal & `lstat` pada scanner mod/shader/Xaero/Flashback, batas ekstraksi ZIP/gzip (`maxOutputLength`) & kedalaman NBT (`MAX_NBT_DEPTH = 64`), pembatasan URL `http(s)` & ukuran unduhan, antrean tulis atomik per-path, serta Kill Switch guard di seluruh IPC/Mixin overlay.
+
+---
+
 ## [2.13.1] - 2026-12-07
 
 ### Fixed

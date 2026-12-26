@@ -59,39 +59,54 @@ describe('Phase 1 Overlay Core: Relaunch Manager, Keybind Sync & Hybrid Companio
     ).toBe('F9');
   });
 
-  it('discovers all 8 offline bundled Multi-Loader Companion Mod JARs and matches Fabric/Quilt, NeoForge & Forge', async () => {
+  it('discovers all 10 offline bundled Multi-Loader Companion Mod JARs and matches Fabric/Quilt, NeoForge & Forge', async () => {
     const bundled = await listBundledCompanionArtifacts(
       path.resolve(process.cwd(), 'assets', 'companion-mods')
     );
-    expect(bundled).toHaveLength(8);
+    expect(bundled).toHaveLength(10);
 
-    // Fabric & Quilt (4 targets: 1.20.1, 1.21.1, 1.21.4, 26.3)
+    // Fabric & Quilt (5 targets: 1.20.1, 1.21.1, 1.21.4, 26.3, 26.4/26.4.1)
+    const fabric264 = matchCompanionArtifact('26.4', 'fabric', bundled);
+    expect(fabric264?.fileName).toBe('loadmoder-companion-2.0.0-fabric+mc26.4.jar');
+    expect(fabric264?.supportedVersionNote).toContain('26.4 / 26.4.1');
+    const fabric2641 = matchCompanionArtifact('26.4.1', 'fabric', bundled);
+    expect(fabric2641?.fileName).toBe('loadmoder-companion-2.0.0-fabric+mc26.4.jar');
+    expect(fabric2641?.supportedVersionNote).toContain('26.4 / 26.4.1');
+    expect(matchCompanionArtifact('26.4.1', 'quilt', bundled)?.fileName).toBe(
+      'loadmoder-companion-2.0.0-fabric+mc26.4.jar'
+    );
     expect(matchCompanionArtifact('26.3', 'fabric', bundled)?.fileName).toBe(
-      'loadmoder-companion-0.1.0-fabric+mc26.3.jar'
+      'loadmoder-companion-2.0.0-fabric+mc26.3.jar'
     );
     expect(matchCompanionArtifact('1.21.4', 'quilt', bundled)?.fileName).toBe(
-      'loadmoder-companion-0.1.0-fabric+mc1.21.4.jar'
+      'loadmoder-companion-2.0.0-fabric+mc1.21.4.jar'
     );
     expect(matchCompanionArtifact('1.21.1', 'fabric', bundled)?.mcVersion).toBe('1.21.1');
     expect(matchCompanionArtifact('1.20.4', 'fabric', bundled)?.mcVersion).toBe('1.20.1');
 
-    // NeoForge (3 targets: 1.21.1, 1.21.4, 26.3)
+    // NeoForge (4 targets: 1.21.1, 1.21.4, 26.3, 26.4/26.4.1)
+    expect(matchCompanionArtifact('26.4', 'neoforge', bundled)?.fileName).toBe(
+      'loadmoder-companion-2.0.0-neoforge+mc26.4.jar'
+    );
+    const neoforge2641 = matchCompanionArtifact('26.4.1', 'neoforge', bundled);
+    expect(neoforge2641?.fileName).toBe('loadmoder-companion-2.0.0-neoforge+mc26.4.jar');
+    expect(neoforge2641?.supportedVersionNote).toContain('26.4 / 26.4.1');
     expect(matchCompanionArtifact('26.3', 'neoforge', bundled)?.fileName).toBe(
-      'loadmoder-companion-0.1.0-neoforge+mc26.3.jar'
+      'loadmoder-companion-2.0.0-neoforge+mc26.3.jar'
     );
     expect(matchCompanionArtifact('1.21.4', 'neoforge', bundled)?.fileName).toBe(
-      'loadmoder-companion-0.1.0-neoforge+mc1.21.4.jar'
+      'loadmoder-companion-2.0.0-neoforge+mc1.21.4.jar'
     );
     expect(matchCompanionArtifact('1.21.1', 'neoforge', bundled)?.fileName).toBe(
-      'loadmoder-companion-0.1.0-neoforge+mc1.21.1.jar'
+      'loadmoder-companion-2.0.0-neoforge+mc1.21.1.jar'
     );
 
     // Forge (1 target: 1.20.1)
     expect(matchCompanionArtifact('1.20.1', 'forge', bundled)?.fileName).toBe(
-      'loadmoder-companion-0.1.0-forge+mc1.20.1.jar'
+      'loadmoder-companion-2.0.0-forge+mc1.20.1.jar'
     );
     expect(matchCompanionArtifact('1.20.4', 'forge', bundled)?.fileName).toBe(
-      'loadmoder-companion-0.1.0-forge+mc1.20.1.jar'
+      'loadmoder-companion-2.0.0-forge+mc1.20.1.jar'
     );
   });
 
@@ -168,6 +183,19 @@ describe('Phase 1 Overlay Core: Relaunch Manager, Keybind Sync & Hybrid Companio
       expect(existsSync(exported.zipPath)).toBe(true);
       const st = await stat(exported.zipPath);
       expect(st.size).toBeGreaterThan(10000);
+
+      // Verify MC 26.4.1 instance recognizes the unified 26.4 JAR as compatible and up-to-date
+      const mods2641 = path.join(tmpDir, 'mods-2641');
+      const target264 = matchCompanionArtifact('26.4.1', 'fabric', bundled);
+      expect(target264?.fileName).toBe('loadmoder-companion-2.0.0-fabric+mc26.4.jar');
+      await installCompanionModToInstance(mods2641, target264!);
+      const status2641 = await getCompanionModStatus(
+        { name: 'Test 26.4.1', gameVersion: '26.4.1', loader: 'fabric', modsDir: mods2641 },
+        { customBundleDir: path.resolve(process.cwd(), 'assets', 'companion-mods'), skipNetwork: true }
+      );
+      expect(status2641.installed).toBe(true);
+      expect(status2641.compatible).toBe(true);
+      expect(status2641.updateAvailable).toBe(false);
     } finally {
       await rm(tmpDir, { recursive: true, force: true });
     }

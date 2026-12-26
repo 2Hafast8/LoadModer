@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
+import writeFileAtomic from 'write-file-atomic';
 import { GLOBAL_CONFIG_DIR } from '../../constants.js';
 
 export interface JbrRelaunchOverride {
@@ -17,6 +18,7 @@ export interface MinecraftLaunchSpec {
   mainClass: string;
   gameArgs: string[];
   workDir: string;
+  mcVersion?: string;
 }
 
 export interface PendingLockedFileOp {
@@ -26,6 +28,33 @@ export interface PendingLockedFileOp {
   fileName: string;
   enable?: boolean;
   createdAt: string;
+}
+
+/**
+ * Deletes stale relaunch-args-*.txt files left behind in ~/.loadmoder/ older than maxAgeMs.
+ */
+export async function pruneStaleRelaunchArgFiles(
+  configDir: string = GLOBAL_CONFIG_DIR,
+  maxAgeMs: number = 60 * 60 * 1000
+): Promise<number> {
+  if (!configDir || !existsSync(configDir)) return 0;
+  let deleted = 0;
+  const cutoff = Date.now() - Math.max(0, maxAgeMs);
+  try {
+    const entries = await readdir(configDir);
+    for (const name of entries) {
+      if (!/^relaunch-args-\d+\.txt$/i.test(name)) continue;
+      const fullPath = path.join(configDir, name);
+      try {
+        const info = await stat(fullPath);
+        if (info.isFile() && info.mtimeMs <= cutoff) {
+          await rm(fullPath, { force: true });
+          deleted++;
+        }
+      } catch {}
+    }
+  } catch {}
+  return deleted;
 }
 
 export function quoteArgFileToken(token: string): string {
@@ -309,9 +338,10 @@ export class MinecraftRelaunchManager {
       const effective = applyEnhancedHotSwapOverride(spec, validOverride);
 
       await mkdir(GLOBAL_CONFIG_DIR, { recursive: true });
+      void pruneStaleRelaunchArgFiles();
       const argFilePath = path.join(GLOBAL_CONFIG_DIR, `relaunch-args-${spec.pid}.txt`);
       const argContent = buildJavaArgFileContent(effective.vmArgs, spec.classPath || '');
-      await writeFile(argFilePath, argContent, 'utf8');
+      await writeFileAtomic(argFilePath, argContent, 'utf8');
 
       const spawnArgs = [`@${argFilePath}`, spec.mainClass, ...(spec.gameArgs || [])];
       const child = spawn(effective.javaExe, spawnArgs, {

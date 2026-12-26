@@ -182,7 +182,6 @@ export class ModpackProfileManager {
   ): Promise<ClientContainerInfo[]> {
     const lName = (launcher ?? "").toLowerCase();
 
-    // 1. Jika secara eksplisit launcher TLauncher (dan bukan legacy)
     if (lName.includes("tlauncher") && !lName.includes("legacy")) {
       return discoverTLauncherContainers(
         baseDir,
@@ -192,7 +191,6 @@ export class ModpackProfileManager {
       );
     }
 
-    // 2. Jika secara eksplisit launcher Legacy
     if (lName.includes("legacy")) {
       return discoverLegacyContainers(
         baseDir,
@@ -202,7 +200,6 @@ export class ModpackProfileManager {
       );
     }
 
-    // 3. Fallback deteksi dari struktur folder disk spesifik Legacy
     if (baseDir) {
       const norm = baseDir.toLowerCase();
       const isLegacyPath =

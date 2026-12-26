@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Boxes,
@@ -37,17 +37,23 @@ import {
   MapPin,
   Trees,
   Sun,
+  Film,
+  Gamepad2,
+  Headphones,
+  Globe,
+  Zap,
+  ShieldAlert,
+  Grid,
+  Video,
+  Camera,
+  MessageSquare,
+  Box,
+  Power,
 } from 'lucide-react';
-import { ModsView } from '../views/ModsView.js';
-import { ExploreView } from '../views/ExploreView.js';
-import { BisectView } from '../views/BisectView.js';
-import { HelpView } from '../views/HelpView.js';
-import { SettingsView } from '../views/SettingsView.js';
 import { DownloadCenter } from '../components/DownloadCenter.js';
 import { CustomSelect } from '../components/CustomSelect.js';
-import { TourOverlay, type TourStep } from '../components/TourOverlay.js';
+import type { TourStep } from '../components/TourOverlay.js';
 import {
-  OverlayOnboardingModal,
   OVERLAY_ONBOARDING_STORAGE_KEY,
   OVERLAY_TOUR_PAGE_KEY,
 } from './OverlayOnboardingModal.js';
@@ -71,15 +77,78 @@ import {
   migrateLegacyWindowsToNormalized,
   projectNormalizedLayout,
   type CustomFullPreset,
+  type HubPanelId,
   type LayoutMode,
   type PanelId,
   type PanelWindowState,
+  type PopoutPanelId,
   type SavedOverlayLayout,
   type SnapSlotConfig,
   type SnapTemplateId,
 } from './layoutEngine.js';
+import {
+  OVERLAY_HUBS,
+  isHubPanelId,
+  type OverlaySubModuleId,
+} from './moduleRegistry.js';
+import { isFlashbackModeActive, isHubVisibleInRail, isRadialActionAvailable } from './compatResolver.js';
+import { HubPanelView } from './components/HubPanelView.js';
+import { PanelErrorBoundary } from './components/PanelErrorBoundary.js';
+import type { PowerCompatSettingsValue } from '../components/PowerCompatSettingsSection.js';
+import { overlayRecorderEngine } from './components/recorderEngine.js';
+import type {
+  CompatCapabilities,
+  OverlayRenderMode,
+  PerformanceModeConfig,
+  PowerProfileId,
+  PrivacyGuardConfig,
+  RadialActionId,
+  RadialWheelConfig,
+} from '../../../overlay/protocol.js';
 import { useLanguage } from '../i18n/LanguageContext.js';
 import { useTheme } from '../theme/ThemeContext.js';
+
+const ModsView = React.lazy(() => import('../views/ModsView.js').then((m) => ({ default: m.ModsView })));
+const ExploreView = React.lazy(() => import('../views/ExploreView.js').then((m) => ({ default: m.ExploreView })));
+const BisectView = React.lazy(() => import('../views/BisectView.js').then((m) => ({ default: m.BisectView })));
+const HelpView = React.lazy(() => import('../views/HelpView.js').then((m) => ({ default: m.HelpView })));
+const SettingsView = React.lazy(() => import('../views/SettingsView.js').then((m) => ({ default: m.SettingsView })));
+const RecorderPanel = React.lazy(() =>
+  import('./components/RecorderPanel.js').then((m) => ({ default: m.RecorderPanel }))
+);
+const FlashbackPanel = React.lazy(() =>
+  import('./components/FlashbackPanel.js').then((m) => ({ default: m.FlashbackPanel }))
+);
+const ScreenshotGalleryPanel = React.lazy(() =>
+  import('./components/ScreenshotGalleryPanel.js').then((m) => ({ default: m.ScreenshotGalleryPanel }))
+);
+const PerfAndStreamPanel = React.lazy(() =>
+  import('./components/PerfAndStreamPanel.js').then((m) => ({ default: m.PerfAndStreamPanel }))
+);
+const StreamChatPanel = React.lazy(() =>
+  import('./components/StreamChatPanel.js').then((m) => ({ default: m.StreamChatPanel }))
+);
+const LitematicaViewerPanel = React.lazy(() =>
+  import('./components/LitematicaViewerPanel.js').then((m) => ({ default: m.LitematicaViewerPanel }))
+);
+const AppsDrawerModal = React.lazy(() =>
+  import('./components/AppsDrawerModal.js').then((m) => ({ default: m.AppsDrawerModal }))
+);
+const RadialQuickWheel = React.lazy(() =>
+  import('./components/RadialQuickWheel.js').then((m) => ({ default: m.RadialQuickWheel }))
+);
+const OverlayOnboardingModal = React.lazy(() =>
+  import('./OverlayOnboardingModal.js').then((m) => ({ default: m.OverlayOnboardingModal }))
+);
+const TourOverlay = React.lazy(() =>
+  import('../components/TourOverlay.js').then((m) => ({ default: m.TourOverlay }))
+);
+
+const PanelSuspenseFallback: React.FC = () => (
+  <div className="h-full w-full flex items-center justify-center text-xs text-nordic-muted">
+    Loading...
+  </div>
+);
 
 interface HotswapResultItem {
   actionId: string;
@@ -166,6 +235,18 @@ interface OverlayStatus {
   overlayScale: number;
   overlayKeybind?: OverlayKeybind;
   hudConfig?: HudPinConfig;
+  privacyGuard?: PrivacyGuardConfig;
+  performanceMode?: PerformanceModeConfig;
+  performanceModeActive?: boolean;
+  powerProfile?: PowerProfileId;
+  preferNativeOverlay?: boolean;
+  renderMode?: OverlayRenderMode;
+  osrFpsState?: 'stopped' | 'idle' | 'active';
+  world3dLyricsEnabled?: boolean;
+  compatCapabilities?: CompatCapabilities | null;
+  radialWheel?: RadialWheelConfig;
+  radialState?: { open: boolean; execute?: boolean; updatedAt: string };
+  cleanCaptureActive?: boolean;
   pendingLockedOpsCount?: number;
   pendingLockedOps?: Array<{
     id: string;
@@ -233,7 +314,40 @@ interface ToastItem {
   id: number;
   tone: 'ok' | 'warn' | 'err';
   text: string;
+  actionLabel?: string;
+  onAction?: () => void;
 }
+
+const DEFAULT_PRIVACY_GUARD: PrivacyGuardConfig = {
+  enabled: false,
+  streamerMode: false,
+  autoOnRecord: false,
+  censorServerIp: true,
+  censorCoords: true,
+  censorWorldName: true,
+  censorChatAndPlayers: false,
+};
+
+const DEFAULT_PERFORMANCE_MODE: PerformanceModeConfig = {
+  mode: 'off',
+  autoFpsThreshold: 45,
+  reduceBlur: true,
+  osrScaleFactor: 0.75,
+};
+
+const DEFAULT_RADIAL_WHEEL: RadialWheelConfig = {
+  keybind: { key: 'Q', shift: false, ctrl: false, alt: true },
+  slots: [
+    'record-toggle',
+    'save-replay',
+    'screenshot',
+    'privacy-toggle',
+    'mute-svc',
+    'perf-toggle',
+    'reload-shaders',
+    'open-apps',
+  ],
+};
 
 const PAUSE_STORAGE_KEY = 'loadmoder_overlay_pause_on_open';
 const SCALE_STORAGE_KEY = 'loadmoder_overlay_scale';
@@ -271,20 +385,30 @@ const StaticPanelView = React.memo<{
   id: 'mods' | 'explore' | 'bisect' | 'help' | 'settings';
   onGoToExplore: () => void;
   onOpenDiagnostics: () => void;
+  onOpenSettings: () => void;
   onStartTour: () => void;
-}>(({ id, onGoToExplore, onOpenDiagnostics, onStartTour }) => {
-  switch (id) {
-    case 'mods':
-      return <ModsView onGoToExplore={onGoToExplore} />;
-    case 'explore':
-      return <ExploreView />;
-    case 'bisect':
-      return <BisectView />;
-    case 'help':
-      return <HelpView onOpenDiagnostics={onOpenDiagnostics} onStartTour={onStartTour} />;
-    case 'settings':
-      return <SettingsView onStartTour={onStartTour} />;
-  }
+}>(({ id, onGoToExplore, onOpenDiagnostics, onOpenSettings, onStartTour }) => {
+  const content = (() => {
+    switch (id) {
+      case 'mods':
+        return <ModsView onGoToExplore={onGoToExplore} />;
+      case 'explore':
+        return <ExploreView />;
+      case 'bisect':
+        return <BisectView />;
+      case 'help':
+        return (
+          <HelpView
+            onOpenDiagnostics={onOpenDiagnostics}
+            onOpenSettings={onOpenSettings}
+            onStartTour={onStartTour}
+          />
+        );
+      case 'settings':
+        return <SettingsView onStartTour={onStartTour} />;
+    }
+  })();
+  return <Suspense fallback={<PanelSuspenseFallback />}>{content}</Suspense>;
 });
 
 const ResizeCursorBadge: React.FC<{ cursor: ResizeCursorState }> = ({ cursor }) => {
@@ -394,6 +518,8 @@ export const OverlayApp: React.FC = () => {
   const [windows, setWindows] = useState<Record<PanelId, PanelWindowState>>(() =>
     projectNormalizedLayout(savedLayoutRef.current, 1512, 804)
   );
+  const windowsRef = useRef(windows);
+  windowsRef.current = windows;
 
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => {
     try {
@@ -427,6 +553,7 @@ export const OverlayApp: React.FC = () => {
   const [selectedSnapTab, setSelectedSnapTab] = useState<LayoutMode>(layoutMode);
   const [focusedPanel, setFocusedPanel] = useState<PanelId>('mods');
   const [status, setStatus] = useState<OverlayStatus | null>(null);
+  const [liveTelemetry, setLiveTelemetry] = useState<OverlayStatus['telemetry'] | null>(null);
   const [activeInstance, setActiveInstance] = useState<{
     name: string;
     gameVersion?: string;
@@ -441,6 +568,16 @@ export const OverlayApp: React.FC = () => {
   const [isOverlayOnboardingOpen, setIsOverlayOnboardingOpen] = useState(false);
   const [isOverlayTourOpen, setIsOverlayTourOpen] = useState(false);
   const onboardingTriggeredRef = useRef(false);
+  const [appsDrawerOpen, setAppsDrawerOpen] = useState(false);
+  const [radialOpen, setRadialOpen] = useState(false);
+  const [pendingPreviewScreenshot, setPendingPreviewScreenshot] = useState<string | null>(null);
+  const [activeHubSubTabs, setActiveHubSubTabs] = useState<Record<HubPanelId, OverlaySubModuleId>>({
+    'hub-media': OVERLAY_HUBS['hub-media'].defaultSubModule,
+    'hub-game': OVERLAY_HUBS['hub-game'].defaultSubModule,
+    'hub-social': OVERLAY_HUBS['hub-social'].defaultSubModule,
+    'hub-world': OVERLAY_HUBS['hub-world'].defaultSubModule,
+    'hub-perf': OVERLAY_HUBS['hub-perf'].defaultSubModule,
+  });
 
   useEffect(() => {
     if (!status?.visible || onboardingTriggeredRef.current) return;
@@ -473,9 +610,16 @@ export const OverlayApp: React.FC = () => {
   }, []);
 
   const pushToast = useCallback(
-    (tone: 'ok' | 'warn' | 'err', text: string) => {
+    (
+      tone: 'ok' | 'warn' | 'err',
+      text: string,
+      action?: { label: string; onClick: () => void }
+    ) => {
       const id = toastIdRef.current++;
-      setToasts((prev) => [...prev.slice(-3), { id, tone, text }]);
+      setToasts((prev) => [
+        ...prev.slice(-3),
+        { id, tone, text, actionLabel: action?.label, onAction: action?.onClick },
+      ]);
       const timer = window.setTimeout(() => {
         toastTimersRef.current.delete(id);
         setToasts((prev) => prev.filter((item) => item.id !== id));
@@ -645,6 +789,9 @@ export const OverlayApp: React.FC = () => {
         window.api.instances.getAll(),
       ]);
       setStatus(ovStatus);
+      if (ovStatus?.telemetry) {
+        setLiveTelemetry(ovStatus.telemetry);
+      }
       if (instData?.active) {
         setActiveInstance({
           name: instData.active.name,
@@ -655,7 +802,6 @@ export const OverlayApp: React.FC = () => {
     } catch {}
   }, []);
 
-  // Restore saved overlay preferences once on initial mount
   useEffect(() => {
     const savedPause = localStorage.getItem(PAUSE_STORAGE_KEY);
     if (savedPause !== null) {
@@ -671,6 +817,9 @@ export const OverlayApp: React.FC = () => {
   useEffect(() => {
     const unsubOverlay = window.api.overlay.onStatusChanged((nextStatus: OverlayStatus) => {
       setStatus(nextStatus);
+      if (nextStatus?.telemetry) {
+        setLiveTelemetry(nextStatus.telemetry);
+      }
       const ov = overlayStringsRef.current;
 
       const prevConnected = prevConnectedRef.current;
@@ -713,12 +862,19 @@ export const OverlayApp: React.FC = () => {
       }
     });
 
+    const unsubTelemetry = window.api.overlay.onTelemetry?.((nextTel: OverlayStatus['telemetry']) => {
+      if (nextTel) {
+        setLiveTelemetry(nextTel);
+      }
+    });
+
     const unsubInst = window.api.instances.onChanged(() => {
       void refreshState();
     });
 
     return () => {
       unsubOverlay();
+      unsubTelemetry?.();
       unsubInst();
     };
   }, [pushToast, refreshState]);
@@ -726,26 +882,26 @@ export const OverlayApp: React.FC = () => {
   const focusPanel = useCallback(
     (id: PanelId) => {
       setFocusedPanel((prevFocused) => (prevFocused === id ? prevFocused : id));
-      setWindows((prev) => {
-        const cur = prev[id];
-        let highestZ = 0;
-        for (const pid of ALL_PANEL_IDS) {
-          if (prev[pid].open && prev[pid].zIndex > highestZ) {
-            highestZ = prev[pid].zIndex;
-          }
+      const prev = windowsRef.current;
+      const cur = prev[id];
+      let highestZ = 0;
+      for (const pid of ALL_PANEL_IDS) {
+        if (prev[pid].open && prev[pid].zIndex > highestZ) {
+          highestZ = prev[pid].zIndex;
         }
-        if (cur.open && cur.zIndex >= highestZ && highestZ > 0) {
-          return prev;
-        }
-        zCounterRef.current = Math.max(zCounterRef.current + 1, highestZ + 1);
-        const nextZ = zCounterRef.current;
-        const next = {
-          ...prev,
-          [id]: { ...cur, open: true, zIndex: nextZ },
-        };
-        persistUserLayout(next);
-        return next;
-      });
+      }
+      if (cur.open && cur.zIndex >= highestZ && highestZ > 0) {
+        return;
+      }
+      zCounterRef.current = Math.max(zCounterRef.current + 1, highestZ + 1);
+      const nextZ = zCounterRef.current;
+      const next = {
+        ...prev,
+        [id]: { ...cur, open: true, zIndex: nextZ },
+      };
+      windowsRef.current = next;
+      setWindows(next);
+      persistUserLayout(next);
     },
     [persistUserLayout]
   );
@@ -758,6 +914,10 @@ export const OverlayApp: React.FC = () => {
     focusPanel('bisect');
   }, [focusPanel]);
 
+  const openSettingsPanel = useCallback(() => {
+    focusPanel('settings');
+  }, [focusPanel]);
+
   const overlayTourSteps: TourStep[] = useMemo(
     () => [
       {
@@ -766,42 +926,42 @@ export const OverlayApp: React.FC = () => {
         description: t.overlayTour.step1Desc,
       },
       {
-        targetSelector: '[data-tour="overlay-rail"]',
+        targetSelector: '[data-tour="overlay-apps-btn"]',
         title: t.overlayTour.step2Title,
         description: t.overlayTour.step2Desc,
       },
       {
-        targetSelector: '[data-tour="overlay-workspace"]',
+        targetSelector: '[data-tour="overlay-rail"]',
         title: t.overlayTour.step3Title,
         description: t.overlayTour.step3Desc,
       },
       {
-        targetSelector: '[data-tour="overlay-scale"]',
+        targetSelector: '[data-tour="overlay-rail-hub-game"]',
         title: t.overlayTour.step4Title,
         description: t.overlayTour.step4Desc,
       },
       {
-        targetSelector: '[data-tour="overlay-snap-btn"]',
+        targetSelector: '[data-tour="overlay-rail-hub-world"]',
         title: t.overlayTour.step5Title,
         description: t.overlayTour.step5Desc,
       },
       {
-        targetSelector: '[data-tour="overlay-rail-live"]',
+        targetSelector: '[data-tour="overlay-rail-hub-media"]',
         title: t.overlayTour.step6Title,
         description: t.overlayTour.step6Desc,
       },
       {
-        targetSelector: '[data-tour="overlay-rail-hud"]',
+        targetSelector: '[data-tour="overlay-rail-hub-perf"]',
         title: t.overlayTour.step7Title,
         description: t.overlayTour.step7Desc,
       },
       {
-        targetSelector: '[data-tour="overlay-autopause"]',
+        targetSelector: '[data-tour="overlay-rail-live"]',
         title: t.overlayTour.step8Title,
         description: t.overlayTour.step8Desc,
       },
       {
-        targetSelector: '[data-tour="overlay-bottom-dock"]',
+        targetSelector: '[data-tour="overlay-snap-btn"]',
         title: t.overlayTour.step9Title,
         description: t.overlayTour.step9Desc,
       },
@@ -816,12 +976,8 @@ export const OverlayApp: React.FC = () => {
 
   const handleOverlayTourStepChange = useCallback(
     (stepIndex: number) => {
-      if (stepIndex === 2) {
-        focusPanel('mods');
-      } else if (stepIndex === 5) {
+      if (stepIndex === 7) {
         focusPanel('live');
-      } else if (stepIndex === 6) {
-        focusPanel('hud');
       }
     },
     [focusPanel]
@@ -829,47 +985,51 @@ export const OverlayApp: React.FC = () => {
 
   const toggleRailPanel = useCallback(
     (id: PanelId) => {
-      setWindows((prev) => {
-        const cur = prev[id];
-        const rect = workspaceRef.current?.getBoundingClientRect();
-        const bW = rect && rect.width >= 400 ? Math.floor(rect.width) : lastBoundsRef.current.width;
-        const bH = rect && rect.height >= 300 ? Math.floor(rect.height) : lastBoundsRef.current.height;
-        if (!cur.open) {
-          zCounterRef.current += 1;
-          const clamped = clampWindowsToBounds(
-            { ...prev, [id]: { ...cur, open: true, zIndex: zCounterRef.current } },
-            bW,
-            bH
-          );
-          setFocusedPanel(id);
-          persistUserLayout(clamped, bW, bH);
-          return clamped;
-        }
-        if (focusedPanel !== id) {
-          zCounterRef.current += 1;
-          setFocusedPanel(id);
-          const next = { ...prev, [id]: { ...cur, zIndex: zCounterRef.current } };
-          persistUserLayout(next, bW, bH);
-          return next;
-        }
-        const next = { ...prev, [id]: { ...cur, open: false } };
+      const prev = windowsRef.current;
+      const cur = prev[id];
+      const rect = workspaceRef.current?.getBoundingClientRect();
+      const bW = rect && rect.width >= 400 ? Math.floor(rect.width) : lastBoundsRef.current.width;
+      const bH = rect && rect.height >= 300 ? Math.floor(rect.height) : lastBoundsRef.current.height;
+      if (!cur.open) {
+        zCounterRef.current += 1;
+        const clamped = clampWindowsToBounds(
+          { ...prev, [id]: { ...cur, open: true, zIndex: zCounterRef.current } },
+          bW,
+          bH
+        );
+        windowsRef.current = clamped;
+        setWindows(clamped);
+        setFocusedPanel(id);
+        persistUserLayout(clamped, bW, bH);
+        return;
+      }
+      if (focusedPanel !== id) {
+        zCounterRef.current += 1;
+        const next = { ...prev, [id]: { ...cur, zIndex: zCounterRef.current } };
+        windowsRef.current = next;
+        setWindows(next);
+        setFocusedPanel(id);
         persistUserLayout(next, bW, bH);
-        return next;
-      });
+        return;
+      }
+      const next = { ...prev, [id]: { ...cur, open: false } };
+      windowsRef.current = next;
+      setWindows(next);
+      persistUserLayout(next, bW, bH);
     },
     [focusedPanel, persistUserLayout]
   );
 
   const closePanel = useCallback(
     (id: PanelId) => {
-      setWindows((prev) => {
-        const next = {
-          ...prev,
-          [id]: { ...prev[id], open: false },
-        };
-        persistUserLayout(next);
-        return next;
-      });
+      const prev = windowsRef.current;
+      const next = {
+        ...prev,
+        [id]: { ...prev[id], open: false },
+      };
+      windowsRef.current = next;
+      setWindows(next);
+      persistUserLayout(next);
     },
     [persistUserLayout]
   );
@@ -877,14 +1037,14 @@ export const OverlayApp: React.FC = () => {
   const movePanel = useCallback(
     (id: PanelId, x: number, y: number) => {
       setLayoutMode((prevMode) => (prevMode === 'freeform' ? prevMode : 'freeform'));
-      setWindows((prev) => {
-        const next = {
-          ...prev,
-          [id]: { ...prev[id], x, y },
-        };
-        persistUserLayout(next);
-        return next;
-      });
+      const prev = windowsRef.current;
+      const next = {
+        ...prev,
+        [id]: { ...prev[id], x, y },
+      };
+      windowsRef.current = next;
+      setWindows(next);
+      persistUserLayout(next);
     },
     [persistUserLayout]
   );
@@ -892,14 +1052,14 @@ export const OverlayApp: React.FC = () => {
   const resizePanelBounds = useCallback(
     (id: PanelId, x: number, y: number, width: number, height: number) => {
       setLayoutMode((prevMode) => (prevMode === 'freeform' ? prevMode : 'freeform'));
-      setWindows((prev) => {
-        const next = {
-          ...prev,
-          [id]: { ...prev[id], x, y, width, height },
-        };
-        persistUserLayout(next);
-        return next;
-      });
+      const prev = windowsRef.current;
+      const next = {
+        ...prev,
+        [id]: { ...prev[id], x, y, width, height },
+      };
+      windowsRef.current = next;
+      setWindows(next);
+      persistUserLayout(next);
     },
     [persistUserLayout]
   );
@@ -908,15 +1068,15 @@ export const OverlayApp: React.FC = () => {
     (id: PanelId) => {
       zCounterRef.current += 1;
       const nextZ = zCounterRef.current;
+      const prev = windowsRef.current;
+      const next = {
+        ...prev,
+        [id]: { ...prev[id], maximized: !prev[id].maximized, zIndex: nextZ },
+      };
+      windowsRef.current = next;
       setFocusedPanel(id);
-      setWindows((prev) => {
-        const next = {
-          ...prev,
-          [id]: { ...prev[id], maximized: !prev[id].maximized, zIndex: nextZ },
-        };
-        persistUserLayout(next);
-        return next;
-      });
+      setWindows(next);
+      persistUserLayout(next);
     },
     [persistUserLayout]
   );
@@ -1017,7 +1177,271 @@ export const OverlayApp: React.FC = () => {
     pushToast('ok', t.overlay.toastCustomFullApplied.replace('{count}', String(customFullPreset.panels.length)));
   };
 
+  const [powerCompat, setPowerCompat] = useState<PowerCompatSettingsValue>({
+    overlayEnabled: true,
+    powerProfile: 'balanced',
+    hibernateOnPlay: true,
+    overlayIdleUnloadSec: 60,
+    overlayRenderMode: 'auto',
+    blurMode: 'auto',
+    performanceMode: { ...DEFAULT_PERFORMANCE_MODE },
+    litematicaDefaultMode: '2d',
+    world3dLyricsEnabled: false,
+    smtcSyncMode: 'persistent',
+    screenshotWatcherEnabled: true,
+    compat: {
+      autoDisableMissingCompat: true,
+      showInactiveCompatModules: false,
+      moduleOverrides: {},
+    },
+  });
+  const [hardwareReason, setHardwareReason] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const hydrate = (s: any) => {
+      if (!s) return;
+      setPowerCompat((prev) => ({
+        overlayEnabled: typeof s.overlayEnabled === 'boolean' ? s.overlayEnabled : prev.overlayEnabled,
+        powerProfile: s.powerProfile ?? prev.powerProfile,
+        hibernateOnPlay: typeof s.hibernateOnPlay === 'boolean' ? s.hibernateOnPlay : prev.hibernateOnPlay,
+        overlayIdleUnloadSec: s.overlayIdleUnloadSec ?? prev.overlayIdleUnloadSec,
+        overlayRenderMode: s.overlayRenderMode ?? (s.preferNativeOverlay === false ? 'osr' : prev.overlayRenderMode),
+        blurMode: s.blurMode ?? prev.blurMode,
+        performanceMode: s.performanceMode ? { ...prev.performanceMode, ...s.performanceMode } : prev.performanceMode,
+        litematicaDefaultMode: s.litematicaDefaultMode ?? prev.litematicaDefaultMode,
+        world3dLyricsEnabled:
+          typeof s.world3dLyricsEnabled === 'boolean' ? s.world3dLyricsEnabled : prev.world3dLyricsEnabled,
+        smtcSyncMode: s.smtcSyncMode ?? prev.smtcSyncMode,
+        screenshotWatcherEnabled:
+          typeof s.screenshotWatcherEnabled === 'boolean'
+            ? s.screenshotWatcherEnabled
+            : prev.screenshotWatcherEnabled,
+        compat: s.compat
+          ? {
+              autoDisableMissingCompat:
+                typeof s.compat.autoDisableMissingCompat === 'boolean'
+                  ? s.compat.autoDisableMissingCompat
+                  : prev.compat.autoDisableMissingCompat,
+              showInactiveCompatModules:
+                typeof s.compat.showInactiveCompatModules === 'boolean'
+                  ? s.compat.showInactiveCompatModules
+                  : prev.compat.showInactiveCompatModules,
+              moduleOverrides: { ...(s.compat.moduleOverrides || {}) },
+            }
+          : prev.compat,
+      }));
+    };
+    window.api.app?.getDesktopSettings?.().then((s: any) => {
+      if (active) hydrate(s);
+    }).catch(() => {});
+    window.api.app?.getHardwareProfile?.().then((hw: any) => {
+      if (active && hw?.reason) setHardwareReason(hw.reason);
+    }).catch(() => {});
+    const unsub = window.api.app?.onSettingsChanged?.((s: any) => hydrate(s));
+    return () => {
+      active = false;
+      unsub?.();
+    };
+  }, []);
+
+  const handleUpdatePowerCompatPatch = useCallback(async (patch: Record<string, unknown>) => {
+    try {
+      const res = await window.api.app.updatePowerCompatSettings(patch);
+      if (res?.status) {
+        setStatus(res.status);
+      }
+    } catch {}
+  }, []);
+
   const hudConfig: HudPinConfig = status?.hudConfig ?? DEFAULT_HUD_PIN_CONFIG;
+  const privacyGuard: PrivacyGuardConfig = status?.privacyGuard ?? DEFAULT_PRIVACY_GUARD;
+  const performanceMode: PerformanceModeConfig = status?.performanceMode ?? DEFAULT_PERFORMANCE_MODE;
+  const performanceModeActive = Boolean(status?.performanceModeActive);
+  const powerProfile: PowerProfileId = status?.powerProfile ?? powerCompat.powerProfile;
+  const renderMode: OverlayRenderMode = status?.renderMode ?? 'native';
+  const osrFpsState = status?.osrFpsState ?? 'stopped';
+  const compatCapabilities = status?.compatCapabilities ?? null;
+  const flashbackModeActive = isFlashbackModeActive(compatCapabilities, powerCompat.compat);
+  const radialWheel: RadialWheelConfig = status?.radialWheel ?? DEFAULT_RADIAL_WHEEL;
+
+  const privacyGuardRef = useRef<PrivacyGuardConfig>(privacyGuard);
+  privacyGuardRef.current = privacyGuard;
+  const performanceModeRef = useRef<PerformanceModeConfig>(performanceMode);
+  performanceModeRef.current = performanceMode;
+  const autoEnabledPrivacyForRecordRef = useRef(false);
+
+  const handleUpdatePrivacyGuard = useCallback(async (partial: Partial<PrivacyGuardConfig>) => {
+    if (partial.enabled === false || partial.autoOnRecord === false) {
+      autoEnabledPrivacyForRecordRef.current = false;
+    }
+    const merged: PrivacyGuardConfig = {
+      ...privacyGuardRef.current,
+      ...partial,
+    };
+    privacyGuardRef.current = merged;
+    setStatus((prev) => (prev ? { ...prev, privacyGuard: merged } : prev));
+    try {
+      const updated = await window.api.overlay.setPrivacyGuard(merged);
+      setStatus(updated);
+    } catch {}
+  }, []);
+
+  const handleUpdatePerformanceMode = useCallback(async (partial: Partial<PerformanceModeConfig>) => {
+    const merged: PerformanceModeConfig = {
+      ...performanceModeRef.current,
+      ...partial,
+    };
+    performanceModeRef.current = merged;
+    setStatus((prev) => (prev ? { ...prev, performanceMode: merged } : prev));
+    try {
+      const updated = await window.api.overlay.setPerformanceMode(merged);
+      setStatus(updated);
+    } catch {}
+  }, []);
+
+  const handleSelectPowerProfile = useCallback(async (nextProfile: PowerProfileId) => {
+    try {
+      const res = await window.api.app.setPowerProfile(nextProfile);
+      if (res?.status) {
+        setStatus(res.status);
+      }
+    } catch {}
+  }, []);
+
+  const handleUpdateRadialWheel = useCallback(async (next: RadialWheelConfig) => {
+    setStatus((prev) => (prev ? { ...prev, radialWheel: next } : prev));
+    try {
+      const updated = await window.api.overlay.setRadialConfig(next);
+      setStatus(updated);
+    } catch {}
+  }, []);
+
+  const handleOpenHubSubTab = useCallback(
+    (hubId: HubPanelId, subId: OverlaySubModuleId) => {
+      setActiveHubSubTabs((prev) => ({ ...prev, [hubId]: subId }));
+      focusPanel(hubId);
+    },
+    [focusPanel]
+  );
+
+  const handleRecordingStateChange = useCallback(
+    (isRec: boolean) => {
+      const pg = privacyGuardRef.current;
+      if (isRec) {
+        if (pg.autoOnRecord && !pg.enabled) {
+          autoEnabledPrivacyForRecordRef.current = true;
+          void handleUpdatePrivacyGuard({ enabled: true });
+        }
+      } else if (autoEnabledPrivacyForRecordRef.current) {
+        autoEnabledPrivacyForRecordRef.current = false;
+        if (pg.enabled) {
+          void handleUpdatePrivacyGuard({ enabled: false });
+        }
+      }
+    },
+    [handleUpdatePrivacyGuard]
+  );
+
+  // Initialize single-owner recorder coordinator + show saved/error toasts cleanly across windows
+  useEffect(() => {
+    overlayRecorderEngine.ensureInitialized();
+    const unsubRes = overlayRecorderEngine.subscribeResults((res) => {
+      if (autoEnabledPrivacyForRecordRef.current) {
+        autoEnabledPrivacyForRecordRef.current = false;
+        if (privacyGuardRef.current.enabled) {
+          void handleUpdatePrivacyGuard({ enabled: false });
+        }
+      }
+      if (res.success) {
+        const kindLabel = res.kind === 'clip' ? 'Clip' : 'Video';
+        pushToast(
+          'ok',
+          t.overlayMedia.recSavedToast
+            .replace('{kind}', kindLabel)
+            .replace('{file}', res.fileName || '')
+        );
+      } else {
+        pushToast(
+          'err',
+          t.overlayMedia.recErrorToast.replace('{error}', res.error || 'Unknown')
+        );
+      }
+    });
+    return () => {
+      unsubRes();
+    };
+  }, [pushToast, t.overlayMedia.recErrorToast, t.overlayMedia.recSavedToast]);
+
+  const handleExecuteRadialActionRef = useRef<(action: RadialActionId) => Promise<void>>(async () => {});
+
+  // Listen for F2 screenshots, Ctrl+K quick search, and Alt+Q radial wheel hold/release
+  useEffect(() => {
+    const unsubSs = window.api.screenshots.onAdded((item: { fileName: string }) => {
+      if (!item?.fileName) return;
+      pushToast(
+        'ok',
+        t.overlayMedia.ssNewToast.replace('{file}', item.fileName),
+        {
+          label: t.overlayMedia.ssPreviewBtn,
+          onClick: () => {
+            setPendingPreviewScreenshot(item.fileName);
+            handleOpenHubSubTab('hub-media', 'screenshots');
+          },
+        }
+      );
+    });
+    const unsubRadial = window.api.overlay.onRadialState((st: { open: boolean; execute?: boolean }) => {
+      setRadialOpen(Boolean(st.open));
+    });
+    const unsubRadialAction = window.api.overlay.onRadialAction((action: string) => {
+      if (action) {
+        void handleExecuteRadialActionRef.current(action as RadialActionId);
+      }
+    });
+    return () => {
+      unsubSs();
+      unsubRadial();
+      unsubRadialAction();
+    };
+  }, [handleOpenHubSubTab, pushToast, t.overlayMedia.ssNewToast, t.overlayMedia.ssPreviewBtn]);
+
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
+        ev.preventDefault();
+        setAppsDrawerOpen((v) => !v);
+        return;
+      }
+      const kb = radialWheel.keybind;
+      const matchesRadial =
+        ev.key.toLowerCase() === (kb.key || 'Q').toLowerCase() &&
+        Boolean(ev.altKey) === Boolean(kb.alt) &&
+        Boolean(ev.ctrlKey) === Boolean(kb.ctrl) &&
+        Boolean(ev.shiftKey) === Boolean(kb.shift);
+      if (matchesRadial && !ev.repeat) {
+        ev.preventDefault();
+        setRadialOpen(true);
+      }
+    };
+    const onKeyUp = (ev: KeyboardEvent) => {
+      if (!radialOpen) return;
+      const kb = radialWheel.keybind;
+      if (
+        ev.key.toLowerCase() === (kb.key || 'Q').toLowerCase() ||
+        (kb.alt && ev.key === 'Alt')
+      ) {
+        // Release closes without executing so accidental pointer drift never triggers an action
+        setRadialOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [radialOpen, radialWheel.keybind]);
 
   const handleUpdateHudConfig = useCallback(
     async (partial: Partial<HudPinConfig>) => {
@@ -1040,8 +1464,10 @@ export const OverlayApp: React.FC = () => {
     try {
       localStorage.setItem(SCALE_STORAGE_KEY, String(scale));
     } catch {}
-    const updated = await window.api.overlay.setScale(scale);
-    setStatus(updated);
+    try {
+      const updated = await window.api.overlay.setScale(scale);
+      setStatus(updated);
+    } catch {}
   };
 
   const handleTogglePauseOnOpen = async () => {
@@ -1049,22 +1475,28 @@ export const OverlayApp: React.FC = () => {
     try {
       localStorage.setItem(PAUSE_STORAGE_KEY, String(nextValue));
     } catch {}
-    const updated = await window.api.overlay.setPauseOnOpen(nextValue);
-    setStatus(updated);
-    pushToast(
-      'ok',
-      nextValue ? t.overlay.toastPauseEnabled : t.overlay.toastPauseDisabled
-    );
+    try {
+      const updated = await window.api.overlay.setPauseOnOpen(nextValue);
+      setStatus(updated);
+      pushToast(
+        'ok',
+        nextValue ? t.overlay.toastPauseEnabled : t.overlay.toastPauseDisabled
+      );
+    } catch {}
   };
 
   const handleLiveReload = async (target: 'shader' | 'resourcepack' | 'all') => {
-    const res = await window.api.overlay.triggerAssetReload(target);
-    pushToast(
-      res.success ? 'ok' : 'warn',
-      res.success
-        ? t.overlay.toastLiveReloadSent.replace('{target}', target)
-        : t.overlay.toastCompanionNotConnected
-    );
+    try {
+      const res = await window.api.overlay.triggerAssetReload(target);
+      pushToast(
+        res.success ? 'ok' : 'warn',
+        res.success
+          ? t.overlay.toastLiveReloadSent.replace('{target}', target)
+          : t.overlay.toastCompanionNotConnected
+      );
+    } catch {
+      pushToast('warn', t.overlay.toastCompanionNotConnected);
+    }
   };
 
   const handleRelaunchMinecraft = async () => {
@@ -1098,6 +1530,10 @@ export const OverlayApp: React.FC = () => {
     } catch {
       relaunchingRef.current = false;
       setRelaunching(false);
+      if (relaunchTimerRef.current !== null) {
+        window.clearTimeout(relaunchTimerRef.current);
+        relaunchTimerRef.current = null;
+      }
     }
   };
 
@@ -1117,21 +1553,242 @@ export const OverlayApp: React.FC = () => {
   const activeKeybindLabel = formatKeybindLabel(status?.overlayKeybind);
   const hasAnyOpenPanel = Object.values(windows).some((w) => w.open);
 
-  const railTabs: Array<{ id: PanelId; shortLabel: string; title: string; icon: React.ReactNode; badge?: number }> = [
-    { id: 'mods', shortLabel: t.overlay.railMods, title: t.topbar.mods, icon: <Boxes className="w-4 h-4" /> },
-    { id: 'explore', shortLabel: t.overlay.railExplore, title: t.topbar.explore, icon: <Compass className="w-4 h-4" /> },
+  const handleExecuteRadialAction = useCallback(
+    async (action: RadialActionId) => {
+      setRadialOpen(false);
+      switch (action) {
+        case 'record-toggle': {
+          if (flashbackModeActive) {
+            const fbApi = window.api.flashback;
+            if (!fbApi) {
+              pushToast('err', t.overlayFlashback.toastBridgeError);
+              return;
+            }
+            try {
+              const res = await fbApi.getState();
+              const st = res?.state ?? res;
+              if (st?.mode === 'recording' || st?.mode === 'paused') {
+                const act = await fbApi.action({ action: 'finish' });
+                if (act?.success === false) {
+                  pushToast('err', act.error || t.overlayFlashback.toastActionFailed);
+                } else {
+                  pushToast('ok', t.overlayFlashback.toastFinished);
+                }
+              } else if (st?.mode === 'in-replay') {
+                const act = await fbApi.action({ action: 'replay-toggle-pause' });
+                if (act?.success === false) {
+                  pushToast('err', act.error || t.overlayFlashback.toastActionFailed);
+                }
+              } else if (st?.mode === 'exporting') {
+                pushToast('warn', t.overlayFlashback.radialExportingWarn);
+              } else if (!st?.inWorld) {
+                pushToast('warn', t.overlayFlashback.notInWorldHint);
+              } else {
+                const act = await fbApi.action({ action: 'start' });
+                if (act?.success === false) {
+                  pushToast('err', act.error || t.overlayFlashback.toastActionFailed);
+                } else {
+                  pushToast('ok', t.overlayFlashback.toastStarted);
+                }
+              }
+            } catch (err: any) {
+              pushToast('err', err?.message || t.overlayFlashback.toastActionFailed);
+            }
+            return;
+          }
+          const recSt = overlayRecorderEngine.getState();
+          const mediaCfg = await window.api.media.getSettings().catch(() => null);
+          const recSettings = mediaCfg?.recorder;
+          if (recSt.mode !== 'idle') {
+            await overlayRecorderEngine.requestStop({
+              format: recSettings?.format || 'webm',
+              outputDir: recSettings?.outputDir,
+              restoreFullscreenAfterRecord: recSettings?.restoreFullscreenAfterRecord ?? true,
+            });
+          } else {
+            const srcRes = await window.api.media.getCaptureSources().catch(() => null);
+            const firstSrc = srcRes?.sources?.[0]?.id;
+            if (!firstSrc) {
+              handleOpenHubSubTab('hub-media', 'recorder');
+              return;
+            }
+            if (privacyGuardRef.current.autoOnRecord && !privacyGuardRef.current.enabled) {
+              autoEnabledPrivacyForRecordRef.current = true;
+              void handleUpdatePrivacyGuard({ enabled: true });
+            }
+            await overlayRecorderEngine
+              .requestStartRecording({
+                sourceId: firstSrc,
+                fps: recSettings?.fps || 60,
+                bitrateMbps: recSettings?.bitrateMbps || 12,
+                format: recSettings?.format || 'webm',
+                captureSystemAudio: recSettings?.captureSystemAudio ?? true,
+                captureMic: recSettings?.captureMic ?? false,
+                cleanCapture: recSettings?.cleanCapture ?? true,
+                restoreFullscreenAfterRecord: recSettings?.restoreFullscreenAfterRecord ?? true,
+                outputDir: recSettings?.outputDir,
+              })
+              .catch(() => handleOpenHubSubTab('hub-media', 'recorder'));
+          }
+          break;
+        }
+        case 'save-replay': {
+          if (flashbackModeActive) {
+            const fbApi = window.api.flashback;
+            if (!fbApi) {
+              handleOpenHubSubTab('hub-media', 'recorder');
+              return;
+            }
+            try {
+              const res = await fbApi.getState();
+              const st = res?.state ?? res;
+              if (st?.mode === 'recording' || st?.mode === 'paused') {
+                const act = await fbApi.action({
+                  action: 'add-marker',
+                  colour: 0xef4444,
+                  description: 'Quick Marker',
+                });
+                if (act?.success === false) {
+                  pushToast('err', act.error || t.overlayFlashback.toastActionFailed);
+                } else {
+                  pushToast('ok', t.overlayFlashback.toastMarkerAdded);
+                }
+              } else {
+                handleOpenHubSubTab('hub-media', 'recorder');
+              }
+            } catch {
+              handleOpenHubSubTab('hub-media', 'recorder');
+            }
+            return;
+          }
+          const recSt = overlayRecorderEngine.getState();
+          const mediaCfg = await window.api.media.getSettings().catch(() => null);
+          const recSettings = mediaCfg?.recorder;
+          if (recSt.mode === 'clipping') {
+            await overlayRecorderEngine.requestStop({
+              format: recSettings?.format || 'webm',
+              outputDir: recSettings?.outputDir,
+              restoreFullscreenAfterRecord: recSettings?.restoreFullscreenAfterRecord ?? true,
+            });
+            break;
+          }
+          if (recSt.mode === 'recording') {
+            pushToast('warn', t.overlayMedia.recStatusRecording);
+            break;
+          }
+          const srcRes = await window.api.media.getCaptureSources().catch(() => null);
+          const firstSrc = srcRes?.sources?.[0]?.id;
+          if (!firstSrc) {
+            handleOpenHubSubTab('hub-media', 'recorder');
+            return;
+          }
+          if (privacyGuardRef.current.autoOnRecord && !privacyGuardRef.current.enabled) {
+            autoEnabledPrivacyForRecordRef.current = true;
+            void handleUpdatePrivacyGuard({ enabled: true });
+          }
+          await overlayRecorderEngine
+            .requestQuickClip({
+              sourceId: firstSrc,
+              fps: recSettings?.fps || 60,
+              bitrateMbps: recSettings?.bitrateMbps || 12,
+              format: recSettings?.format || 'webm',
+              captureSystemAudio: recSettings?.captureSystemAudio ?? true,
+              captureMic: recSettings?.captureMic ?? false,
+              cleanCapture: recSettings?.cleanCapture ?? true,
+              restoreFullscreenAfterRecord: recSettings?.restoreFullscreenAfterRecord ?? true,
+              durationSec: recSettings?.replayDurationSec || 30,
+              outputDir: recSettings?.outputDir,
+            })
+            .catch(() => handleOpenHubSubTab('hub-media', 'recorder'));
+          break;
+        }
+        case 'screenshot':
+          handleOpenHubSubTab('hub-media', 'screenshots');
+          break;
+        case 'privacy-toggle':
+          void handleUpdatePrivacyGuard({ enabled: !privacyGuardRef.current.enabled });
+          break;
+        case 'perf-toggle':
+          void handleUpdatePerformanceMode({
+            mode: performanceModeRef.current.mode === 'on' ? 'off' : 'on',
+          });
+          break;
+        case 'reload-shaders':
+          void handleLiveReload('shader');
+          break;
+        case 'open-apps':
+          setAppsDrawerOpen(true);
+          break;
+        case 'open-mods':
+          focusPanel('mods');
+          break;
+        case 'open-media':
+          handleOpenHubSubTab('hub-media', 'recorder');
+          break;
+        case 'mute-svc':
+          void window.api.socialHub
+            .svcAction({ action: 'toggle-mute' })
+            .then((res: { success: boolean; error?: string }) => {
+              if (res?.success) {
+                pushToast('ok', t.overlaySocialHub.svcRadialMuteToast);
+              } else {
+                pushToast('warn', res?.error || t.overlaySocialHub.svcActionFailed);
+              }
+            })
+            .catch(() => pushToast('err', t.overlaySocialHub.svcActionFailed));
+          break;
+      }
+    },
+    [
+      flashbackModeActive,
+      focusPanel,
+      handleLiveReload,
+      handleOpenHubSubTab,
+      handleUpdatePerformanceMode,
+      handleUpdatePrivacyGuard,
+      pushToast,
+      t.overlayFlashback.notInWorldHint,
+      t.overlayFlashback.radialExportingWarn,
+      t.overlayFlashback.toastActionFailed,
+      t.overlayFlashback.toastBridgeError,
+      t.overlayFlashback.toastFinished,
+      t.overlayFlashback.toastMarkerAdded,
+      t.overlayFlashback.toastStarted,
+      t.overlayMedia.recStatusRecording,
+      t.overlaySocialHub.svcActionFailed,
+      t.overlaySocialHub.svcRadialMuteToast,
+    ]
+  );
+  handleExecuteRadialActionRef.current = handleExecuteRadialAction;
+
+  const allRailTabs: Array<{ id: PanelId; shortLabel: string; title: string; icon: React.ReactNode; badge?: number; group: 'mod-manager' | 'hub' | 'system' }> = [
+    { id: 'mods', shortLabel: t.overlay.railMods, title: t.topbar.mods, icon: <Boxes className="w-4 h-4" />, group: 'mod-manager' },
+    { id: 'explore', shortLabel: t.overlay.railExplore, title: t.topbar.explore, icon: <Compass className="w-4 h-4" />, group: 'mod-manager' },
     {
       id: 'live',
       shortLabel: t.overlay.railLive,
       title: t.overlay.panelLiveTitle,
       icon: <Radio className="w-4 h-4" />,
       badge: stagedCount + pendingRestartItems.length > 0 ? stagedCount + pendingRestartItems.length : undefined,
+      group: 'mod-manager',
     },
-    { id: 'bisect', shortLabel: t.overlay.railDiag, title: t.topbar.diagnostics, icon: <Activity className="w-4 h-4" /> },
-    { id: 'help', shortLabel: t.overlay.railHelp, title: t.topbar.help || 'Help', icon: <HelpCircle className="w-4 h-4" /> },
-    { id: 'settings', shortLabel: t.overlay.railConfig, title: t.topbar.settings || 'Settings', icon: <Settings className="w-4 h-4" /> },
-    { id: 'hud', shortLabel: t.overlay.railHud, title: t.overlay.panelHudTitle, icon: <Gauge className="w-4 h-4" /> },
+    { id: 'hub-game', shortLabel: t.overlayHubs.railGame, title: t.overlayHubs.hubGameTitle, icon: <Gamepad2 className="w-4 h-4" />, group: 'hub' },
+    { id: 'hub-world', shortLabel: t.overlayHubs.railWorld, title: t.overlayHubs.hubWorldTitle, icon: <Globe className="w-4 h-4" />, group: 'hub' },
+    { id: 'hub-social', shortLabel: t.overlayHubs.railSocial, title: t.overlayHubs.hubSocialTitle, icon: <Headphones className="w-4 h-4" />, group: 'hub' },
+    { id: 'hub-media', shortLabel: t.overlayHubs.railMedia, title: t.overlayHubs.hubMediaTitle, icon: <Film className="w-4 h-4" />, group: 'hub' },
+    { id: 'hub-perf', shortLabel: t.overlayHubs.railPerf, title: t.overlayHubs.hubPerfTitle, icon: <Zap className="w-4 h-4" />, group: 'hub' },
+    { id: 'hud', shortLabel: t.overlay.railHud, title: t.overlay.panelHudTitle, icon: <Gauge className="w-4 h-4" />, group: 'system' },
+    { id: 'bisect', shortLabel: t.overlay.railDiag, title: t.topbar.diagnostics, icon: <Activity className="w-4 h-4" />, group: 'system' },
+    { id: 'help', shortLabel: t.overlay.railHelp, title: t.topbar.help || 'Help', icon: <HelpCircle className="w-4 h-4" />, group: 'system' },
+    { id: 'settings', shortLabel: t.overlay.railConfig, title: t.topbar.settings || 'Settings', icon: <Settings className="w-4 h-4" />, group: 'system' },
   ];
+
+  const railTabs = allRailTabs.filter((tab) => {
+    if (isHubPanelId(tab.id)) {
+      return isHubVisibleInRail(tab.id, compatCapabilities, powerCompat.compat);
+    }
+    return true;
+  });
 
   const panelMeta: Record<PanelId, { title: string; icon: React.ReactNode }> = useMemo(
     () => ({
@@ -1142,8 +1799,21 @@ export const OverlayApp: React.FC = () => {
       help: { title: t.topbar.help || 'Help', icon: <HelpCircle className="w-3.5 h-3.5" /> },
       settings: { title: t.topbar.settings || 'Settings', icon: <Settings className="w-3.5 h-3.5" /> },
       hud: { title: t.overlay.panelHudTitle, icon: <Gauge className="w-3.5 h-3.5" /> },
+      'hub-media': { title: t.overlayHubs.hubMediaTitle, icon: <Film className="w-3.5 h-3.5" /> },
+      'hub-game': { title: t.overlayHubs.hubGameTitle, icon: <Gamepad2 className="w-3.5 h-3.5" /> },
+      'hub-social': { title: t.overlayHubs.hubSocialTitle, icon: <Headphones className="w-3.5 h-3.5" /> },
+      'hub-world': { title: t.overlayHubs.hubWorldTitle, icon: <Globe className="w-3.5 h-3.5" /> },
+      'hub-perf': { title: t.overlayHubs.hubPerfTitle, icon: <Zap className="w-3.5 h-3.5" /> },
+      'popout-recorder': {
+        title: flashbackModeActive ? t.overlayHubs.popoutFlashbackTitle : t.overlayHubs.popoutRecorderTitle,
+        icon: flashbackModeActive ? <Film className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />,
+      },
+      'popout-screenshots': { title: t.overlayHubs.popoutScreenshotsTitle, icon: <Camera className="w-3.5 h-3.5" /> },
+      'popout-stream-chat': { title: t.overlayHubs.popoutStreamChatTitle, icon: <MessageSquare className="w-3.5 h-3.5" /> },
+      'popout-perf': { title: t.overlayHubs.popoutPerfTitle, icon: <Zap className="w-3.5 h-3.5" /> },
+      'popout-litematica': { title: t.overlayHubs.popoutLitematicaTitle, icon: <Box className="w-3.5 h-3.5" /> },
     }),
-    [t.overlay.panelHudTitle, t.overlay.panelLiveTitle, t.topbar.diagnostics, t.topbar.explore, t.topbar.help, t.topbar.mods, t.topbar.settings]
+    [flashbackModeActive, t.overlay.panelHudTitle, t.overlay.panelLiveTitle, t.overlayHubs, t.topbar.diagnostics, t.topbar.explore, t.topbar.help, t.topbar.mods, t.topbar.settings]
   );
 
   const panelSelectOptions = useMemo(
@@ -1163,6 +1833,17 @@ export const OverlayApp: React.FC = () => {
       : layoutMode === 'custom-full'
       ? t.overlay.snapCustomFullTitle
       : localizedSnapTemplates.find((tpl) => tpl.id === layoutMode)?.name ?? 'Layouts';
+
+  const handleToggleEnhancedHotSwap = async () => {
+    const next = !(status?.enhancedHotSwapEnabled ?? true);
+    try {
+      const res = await window.api.overlay.setEnhancedHotSwap(next);
+      if (res?.status) setStatus(res.status);
+      pushToast('ok', next ? t.overlay.liveJbrAutoEnabledToast : t.overlay.liveJbrAutoDisabledToast);
+    } catch {
+      pushToast('err', t.overlay.toastJbrEngineError);
+    }
+  };
 
   const handleActivateJbrHotSwap = async () => {
     if (relaunching || status?.jbrRuntime?.downloading) return;
@@ -1220,78 +1901,212 @@ export const OverlayApp: React.FC = () => {
             id={id}
             onGoToExplore={openExplorePanel}
             onOpenDiagnostics={openDiagnosticsPanel}
+            onOpenSettings={openSettingsPanel}
             onStartTour={handleStartOverlayTour}
           />
+        );
+      case 'hub-media':
+      case 'hub-game':
+      case 'hub-social':
+      case 'hub-world':
+      case 'hub-perf':
+        return (
+          <HubPanelView
+            hubId={id}
+            activeSubTab={activeHubSubTabs[id]}
+            onSelectSubTab={(subId) => setActiveHubSubTabs((prev) => ({ ...prev, [id]: subId }))}
+            onPopout={(popoutId: PopoutPanelId) => focusPanel(popoutId)}
+            onToast={pushToast}
+            osrFpsState={osrFpsState}
+            renderMode={renderMode}
+            powerProfile={powerProfile}
+            performanceMode={performanceMode}
+            performanceModeActive={performanceModeActive}
+            privacyGuard={privacyGuard}
+            radialWheel={radialWheel}
+            compatCapabilities={compatCapabilities}
+            compatSettings={powerCompat.compat}
+            litematicaDefaultMode={powerCompat.litematicaDefaultMode}
+            world3dLyricsEnabled={powerCompat.world3dLyricsEnabled}
+            smtcSyncMode={powerCompat.smtcSyncMode}
+            powerCompatValue={powerCompat}
+            hardwareReason={hardwareReason}
+            initialPreviewScreenshot={pendingPreviewScreenshot}
+            onClearInitialPreviewScreenshot={() => setPendingPreviewScreenshot(null)}
+            onRecordingStateChange={handleRecordingStateChange}
+            onSelectPowerProfile={(p) => void handleSelectPowerProfile(p)}
+            onUpdatePowerCompatPatch={(patch) => void handleUpdatePowerCompatPatch(patch)}
+            onUpdatePerformanceMode={handleUpdatePerformanceMode}
+            onUpdatePrivacyGuard={handleUpdatePrivacyGuard}
+            onUpdateRadialWheel={handleUpdateRadialWheel}
+            onOpenExplore={() => focusPanel('explore')}
+            onOpenCompatSettings={() => handleOpenHubSubTab('hub-perf', 'perf-mode')}
+          />
+        );
+      case 'popout-recorder':
+        return (
+          <Suspense fallback={<PanelSuspenseFallback />}>
+            {flashbackModeActive ? (
+              <FlashbackPanel onToast={pushToast} />
+            ) : (
+              <RecorderPanel
+                onToast={pushToast}
+                onRecordingStateChange={handleRecordingStateChange}
+              />
+            )}
+          </Suspense>
+        );
+      case 'popout-screenshots':
+        return (
+          <Suspense fallback={<PanelSuspenseFallback />}>
+            <ScreenshotGalleryPanel
+              onToast={pushToast}
+              initialPreviewFile={pendingPreviewScreenshot}
+              onClearInitialPreview={() => setPendingPreviewScreenshot(null)}
+            />
+          </Suspense>
+        );
+      case 'popout-perf':
+        return (
+          <Suspense fallback={<PanelSuspenseFallback />}>
+            <PerfAndStreamPanel
+              osrFpsState={osrFpsState}
+              renderMode={renderMode}
+              powerProfile={powerProfile}
+              performanceMode={performanceMode}
+              performanceModeActive={performanceModeActive}
+              privacyGuard={privacyGuard}
+              radialWheel={radialWheel}
+              powerCompatValue={powerCompat}
+              hardwareReason={hardwareReason}
+              compatCapabilities={compatCapabilities}
+              onSelectPowerProfile={(p) => void handleSelectPowerProfile(p)}
+              onUpdatePowerCompatPatch={(patch) => void handleUpdatePowerCompatPatch(patch)}
+              onUpdatePerformanceMode={handleUpdatePerformanceMode}
+              onUpdatePrivacyGuard={handleUpdatePrivacyGuard}
+              onUpdateRadialWheel={handleUpdateRadialWheel}
+            />
+          </Suspense>
+        );
+      case 'popout-stream-chat':
+        return (
+          <Suspense fallback={<PanelSuspenseFallback />}>
+            <StreamChatPanel
+              privacyGuard={privacyGuard}
+              onEnableStreamerMode={() => void handleUpdatePrivacyGuard({ streamerMode: true })}
+              onToast={pushToast}
+            />
+          </Suspense>
+        );
+      case 'popout-litematica':
+        return (
+          <Suspense fallback={<PanelSuspenseFallback />}>
+            <LitematicaViewerPanel
+              powerProfile={powerProfile}
+              defaultMode={powerCompat.litematicaDefaultMode}
+              onToast={pushToast}
+            />
+          </Suspense>
         );
       case 'live':
         return (
           <div className="h-full overflow-y-auto p-4 space-y-4">
-            {/* True Hot-Swap Engine (ASM NestMate + JBR DCEVM) */}
-            <div
-              className={`p-3.5 rounded-xl border flex flex-col gap-2.5 ${
-                status?.context.enhancedHotSwap
-                  ? 'bg-emerald-950/30 border-emerald-500/40'
-                  : 'bg-obsidian-surface/70 border-obsidian-border'
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-xs font-bold text-nordic-text">
-                      {t.overlay.liveJbrTitle}
-                    </h2>
-                    <span
-                      className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
-                        status?.context.enhancedHotSwap
-                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                          : 'bg-sky-500/15 border-sky-500/35 text-sky-300'
-                      }`}
-                    >
-                      {status?.context.enhancedHotSwap
-                        ? t.overlay.liveJbrBadgeActive
-                        : t.overlay.liveJbrBadgeStandard}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-nordic-muted mt-0.5 leading-relaxed">
-                    {status?.context.enhancedHotSwap
-                      ? t.overlay.liveJbrDescActive
-                      : t.overlay.liveJbrDescStandard}
-                  </p>
-                </div>
+            {(() => {
+              const jbrActive = Boolean(status?.context.enhancedHotSwap);
+              const autoEnabled = status?.enhancedHotSwapEnabled ?? true;
+              return (
+                <div
+                  className={`p-3.5 rounded-xl border flex flex-col gap-2.5 ${
+                    jbrActive
+                      ? 'bg-emerald-950/30 border-emerald-500/40'
+                      : autoEnabled
+                      ? 'bg-obsidian-surface/70 border-sky-500/30'
+                      : 'bg-obsidian-surface/70 border-obsidian-border'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-xs font-bold text-nordic-text">
+                          {t.overlay.liveJbrTitle}
+                        </h2>
+                        <span
+                          className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                            jbrActive
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                              : autoEnabled
+                              ? 'bg-sky-500/15 border-sky-500/35 text-sky-300'
+                              : 'bg-obsidian-card border-obsidian-border text-nordic-muted'
+                          }`}
+                        >
+                          {jbrActive
+                            ? t.overlay.liveJbrBadgeActive
+                            : autoEnabled
+                            ? t.overlay.liveJbrBadgeStandard
+                            : t.overlay.liveJbrBadgeDisabled}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-nordic-muted mt-0.5 leading-relaxed">
+                        {jbrActive
+                          ? t.overlay.liveJbrDescActive
+                          : autoEnabled
+                          ? t.overlay.liveJbrDescStandard
+                          : t.overlay.liveJbrDescDisabled}
+                      </p>
+                    </div>
 
-                {!status?.context.enhancedHotSwap && (
-                  <button
-                    type="button"
-                    disabled={relaunching || Boolean(status?.jbrRuntime?.downloading)}
-                    onClick={handleActivateJbrHotSwap}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-primary hover:bg-emerald-active disabled:opacity-50 text-black font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>
-                      {status?.jbrRuntime?.downloading
-                        ? t.overlay.liveJbrDownloading.replace('{percent}', String(status.jbrRuntime.progressPercent))
-                        : status?.jbrRuntime?.installed
-                        ? t.overlay.liveJbrSwitchOnce
-                        : t.overlay.liveJbrEnableBtn.replace('{major}', String(status?.jbrRuntime?.major ?? 25))}
-                    </span>
-                  </button>
-                )}
-              </div>
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleEnhancedHotSwap()}
+                        className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                          autoEnabled
+                            ? 'bg-obsidian-card hover:bg-red-500/15 border-obsidian-border hover:border-red-500/40 text-nordic-text hover:text-red-300'
+                            : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/40 text-emerald-300'
+                        }`}
+                      >
+                        <Power className="w-3.5 h-3.5" />
+                        <span>
+                          {autoEnabled ? t.overlay.liveJbrDisableBtn : t.overlay.liveJbrEnableAutoBtn}
+                        </span>
+                      </button>
 
-              {status?.jbrRuntime?.downloading && (
-                <div className="space-y-1">
-                  <div className="h-1.5 rounded-full bg-obsidian-bg overflow-hidden">
-                    <div
-                      className="h-full bg-emerald-primary transition-all duration-200"
-                      style={{ width: `${status.jbrRuntime.progressPercent}%` }}
-                    />
+                      {!jbrActive && (
+                        <button
+                          type="button"
+                          disabled={relaunching || Boolean(status?.jbrRuntime?.downloading)}
+                          onClick={handleActivateJbrHotSwap}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-primary hover:bg-emerald-active disabled:opacity-50 text-black font-bold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>
+                            {status?.jbrRuntime?.downloading
+                              ? t.overlay.liveJbrDownloading.replace('{percent}', String(status.jbrRuntime.progressPercent))
+                              : status?.jbrRuntime?.installed
+                              ? t.overlay.liveJbrSwitchOnce
+                              : t.overlay.liveJbrEnableBtn.replace('{major}', String(status?.jbrRuntime?.major ?? 25))}
+                          </span>
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-[10px] font-mono text-emerald-300">
-                    {status.jbrRuntime.stage || t.overlay.liveJbrStageFallback}
-                  </div>
+
+                  {status?.jbrRuntime?.downloading && (
+                    <div className="space-y-1">
+                      <div className="h-1.5 rounded-full bg-obsidian-bg overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-primary transition-all duration-200"
+                          style={{ width: `${status.jbrRuntime.progressPercent}%` }}
+                        />
+                      </div>
+                      <div className="text-[10px] font-mono text-emerald-300">
+                        {status.jbrRuntime.stage || t.overlay.liveJbrStageFallback}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              );
+            })()}
 
             <div className="p-3.5 rounded-xl bg-obsidian-surface/70 border border-obsidian-border flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-[180px] flex-1">
@@ -1380,8 +2195,10 @@ export const OverlayApp: React.FC = () => {
                         <button
                           type="button"
                           onClick={async () => {
-                            await window.api.overlay.cancelPendingOp(op.id);
-                            pushToast('ok', t.overlay.toastPendingCancelled.replace('{file}', op.fileName));
+                            try {
+                              await window.api.overlay.cancelPendingOp(op.id);
+                              pushToast('ok', t.overlay.toastPendingCancelled.replace('{file}', op.fileName));
+                            } catch {}
                           }}
                           className="px-2 py-1 rounded bg-obsidian-card hover:bg-obsidian-hover border border-obsidian-border text-[10px] font-mono text-nordic-muted hover:text-nordic-text cursor-pointer shrink-0"
                         >
@@ -1497,7 +2314,7 @@ export const OverlayApp: React.FC = () => {
           </div>
         );
       case 'hud': {
-        const tel = status?.telemetry;
+        const tel = liveTelemetry ?? status?.telemetry;
         const fpsVal = tel?.fps ?? 0;
         const fpsColor =
           fpsVal >= 60 ? 'text-emerald-400' : fpsVal >= 30 ? 'text-amber-300' : 'text-red-400';
@@ -1523,7 +2340,6 @@ export const OverlayApp: React.FC = () => {
 
         return (
           <div className="h-full overflow-y-auto p-3.5 space-y-3">
-            {/* Pinned In-Game Mini HUD Controls */}
             <div
               className={`p-3 rounded-xl border space-y-2.5 ${
                 hudConfig.pinned
@@ -1640,7 +2456,6 @@ export const OverlayApp: React.FC = () => {
               </div>
             </div>
 
-            {/* Live Minecraft Telemetry */}
             <div className="p-3 rounded-xl bg-obsidian-surface/70 border border-obsidian-border space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-nordic-muted flex items-center gap-1.5">
@@ -1685,7 +2500,9 @@ export const OverlayApp: React.FC = () => {
                   </div>
                   <div className="font-mono font-semibold text-[11px] text-nordic-text mt-0.5 truncate">
                     {telemetryInWorld
-                      ? `${tel?.x ?? 0}, ${tel?.y ?? 0}, ${tel?.z ?? 0}${tel?.facing ? ` (${tel.facing})` : ''}`
+                      ? privacyGuard.enabled && privacyGuard.censorCoords
+                        ? t.overlayPerf.hiddenValue
+                        : `${tel?.x ?? 0}, ${tel?.y ?? 0}, ${tel?.z ?? 0}${tel?.facing ? ` (${tel.facing})` : ''}`
                       : t.overlay.hudHomescreen}
                   </div>
                 </div>
@@ -1697,10 +2514,16 @@ export const OverlayApp: React.FC = () => {
                   </div>
                   <div
                     className="font-mono font-semibold text-[11px] text-nordic-text mt-0.5 truncate"
-                    title={telemetryInWorld ? `${tel?.biome ?? '?'} • ${tel?.dimension ?? ''}` : undefined}
+                    title={
+                      telemetryInWorld && !(privacyGuard.enabled && privacyGuard.censorCoords)
+                        ? `${tel?.biome ?? '?'} • ${tel?.dimension ?? ''}`
+                        : undefined
+                    }
                   >
                     {telemetryInWorld
-                      ? `${tel?.biome || 'Unknown'}${tel?.dimension ? ` • ${tel.dimension}` : ''}`
+                      ? privacyGuard.enabled && privacyGuard.censorCoords
+                        ? t.overlayPerf.hiddenValue
+                        : `${tel?.biome || 'Unknown'}${tel?.dimension ? ` • ${tel.dimension}` : ''}`
                       : '—'}
                   </div>
                 </div>
@@ -1843,12 +2666,20 @@ export const OverlayApp: React.FC = () => {
     }
   };
 
+  const applyReducedFx = powerCompat.blurMode === 'reduced';
+  const applyPerfClass =
+    powerCompat.blurMode === 'auto' && performanceModeActive && performanceMode.reduceBlur;
+  const activeRadialSlots = radialWheel.slots.filter((act) =>
+    isRadialActionAvailable(act, compatCapabilities, powerCompat.compat)
+  );
+
   return (
     <div
       data-theme={theme}
-      className="w-screen h-screen bg-black/35 text-nordic-text flex flex-col overflow-hidden"
+      className={`w-screen h-screen bg-black/35 text-nordic-text flex flex-col overflow-hidden ${
+        applyReducedFx ? 'overlay-reduced-fx' : applyPerfClass ? 'overlay-perf-mode' : ''
+      }`}
     >
-      {/* Top Tactical HUD Bar — always on top of isolated panel workspace */}
       <header className="h-11 bg-obsidian-surface/40 border-b border-obsidian-border/80 backdrop-blur-md flex items-center justify-between px-3 gap-2 shrink-0 relative z-[5000] select-none">
         <div className="flex items-center gap-2 min-w-0 overflow-hidden">
           <img
@@ -1929,7 +2760,6 @@ export const OverlayApp: React.FC = () => {
             })}
           </div>
 
-          {/* Snap Layouts Popover Button (z-[5100] inside z-[5000] header, always above all panels) */}
           <div ref={snapMenuRef} className="relative">
             <button
               data-tour="overlay-snap-btn"
@@ -1984,7 +2814,6 @@ export const OverlayApp: React.FC = () => {
                     </button>
                   </div>
 
-                  {/* Grid of Visual Layout Options: Freeform + 5 Snap Templates + Custom Full */}
                   <div className="grid grid-cols-[repeat(auto-fit,minmax(108px,1fr))] gap-2">
                     <button
                       type="button"
@@ -2040,7 +2869,6 @@ export const OverlayApp: React.FC = () => {
                     </button>
                   </div>
 
-                  {/* Slot Customizer for Selected Snap Template */}
                   {selectedSnapTemplate && (
                     <div className="p-2.5 rounded-lg bg-[#0D1511] border border-white/15 space-y-2">
                       <div className="flex items-center justify-between">
@@ -2087,7 +2915,6 @@ export const OverlayApp: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Custom Full Controls */}
                   {selectedSnapTab === 'custom-full' && (
                     <div className="p-2.5 rounded-lg bg-[#0D1511] border border-white/15 space-y-2">
                       <div className="text-[11px] font-bold text-white">
@@ -2125,7 +2952,6 @@ export const OverlayApp: React.FC = () => {
                     </div>
                   )}
 
-                  {/* Freeform Info */}
                   {selectedSnapTab === 'freeform' && (
                     <div className="p-2.5 rounded-lg bg-[#0D1511] border border-white/15 text-[10px] text-nordic-muted leading-relaxed">
                       {t.overlay.snapFreeformInfoPrefix}{' '}
@@ -2138,6 +2964,20 @@ export const OverlayApp: React.FC = () => {
                 document.body
               )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => void handleUpdatePrivacyGuard({ enabled: !privacyGuard.enabled })}
+            className={`flex items-center gap-1 px-2 py-1 rounded border text-[11px] font-medium transition-colors cursor-pointer ${
+              privacyGuard.enabled
+                ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
+                : 'bg-obsidian-card/90 border-obsidian-border text-nordic-muted hover:text-nordic-text'
+            }`}
+            title={t.overlayPerf.privacyMasterLabel}
+          >
+            <ShieldAlert className="w-3 h-3" />
+            <span className="hidden xl:inline">Privacy</span>
+          </button>
 
           <button
             data-tour="overlay-autopause"
@@ -2168,58 +3008,74 @@ export const OverlayApp: React.FC = () => {
             data-tour="overlay-close-btn"
             type="button"
             onClick={handleCloseOverlay}
-            className="flex items-center gap-1 px-2 py-1 rounded bg-obsidian-card/90 hover:bg-status-danger hover:text-white border border-obsidian-border text-[11px] text-nordic-muted transition-colors cursor-pointer"
+            className="flex items-center gap-1 px-2.5 py-1 rounded bg-obsidian-card/90 hover:bg-status-danger hover:text-white border border-obsidian-border text-[11px] text-nordic-text font-semibold transition-colors cursor-pointer"
             title={t.overlay.closeOverlayTooltip.replace('{keybind}', activeKeybindLabel)}
           >
-            <span className="font-mono text-[10px]">{activeKeybindLabel}</span>
+            <span>Exit</span>
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
       </header>
 
-      {/* Body: Left Vertical Rail + Bounded Modular Workspace + Dedicated Bottom Gap Dock */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <aside
           data-tour="overlay-rail"
           className="w-16 bg-obsidian-surface/40 border-r border-obsidian-border/80 backdrop-blur-md flex flex-col items-center py-2.5 gap-1.5 shrink-0 relative z-20 select-none overflow-y-auto no-scrollbar"
         >
-          {railTabs.map((tab) => {
+          <button
+            data-tour="overlay-apps-btn"
+            type="button"
+            onClick={() => setAppsDrawerOpen(true)}
+            title={`${t.overlayHubs.appsTitle} (Ctrl+K)`}
+            className="w-12 py-1.5 rounded-lg flex flex-col items-center justify-center gap-0.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 transition-colors cursor-pointer shrink-0"
+          >
+            <Grid className="w-4 h-4" />
+            <span className="text-[9px] font-bold leading-none">{t.overlayHubs.railApps}</span>
+          </button>
+
+          <div className="w-8 h-px bg-obsidian-border/80 my-0.5 shrink-0" />
+
+          {railTabs.map((tab, idx) => {
+            const prevGroup = idx > 0 ? railTabs[idx - 1].group : tab.group;
+            const showGroupDivider = idx > 0 && prevGroup !== tab.group;
             const winState = windows[tab.id];
             const isOpen = winState?.open;
             const isTopFocused = isOpen && focusedPanel === tab.id;
             return (
-              <button
-                key={tab.id}
-                data-tour={`overlay-rail-${tab.id}`}
-                type="button"
-                title={t.overlay.railBtnTooltip.replace('{title}', tab.title)}
-                onClick={() => toggleRailPanel(tab.id)}
-                className={`relative w-12 py-2 rounded-lg flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
-                  isTopFocused
-                    ? 'bg-emerald-tint text-emerald-active border border-emerald-primary/50 shadow-sm'
-                    : isOpen
-                    ? 'bg-obsidian-card/90 text-nordic-text border border-emerald-primary/25'
-                    : 'text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover/90 border border-transparent'
-                }`}
-              >
-                {tab.icon}
-                <span className="text-[10px] font-medium leading-none">{tab.shortLabel}</span>
-                {isOpen && (
-                  <span className="absolute left-0.5 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-emerald-400" />
+              <React.Fragment key={tab.id}>
+                {showGroupDivider && (
+                  <div className="w-8 h-px bg-obsidian-border/80 my-0.5 shrink-0" />
                 )}
-                {tab.badge !== undefined && (
-                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-black text-[9px] font-bold flex items-center justify-center">
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
+                <button
+                  data-tour={`overlay-rail-${tab.id}`}
+                  type="button"
+                  title={t.overlay.railBtnTooltip.replace('{title}', tab.title)}
+                  onClick={() => toggleRailPanel(tab.id)}
+                  className={`relative w-12 py-2 rounded-lg flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer shrink-0 ${
+                    isTopFocused
+                      ? 'bg-emerald-tint text-emerald-active border border-emerald-primary/50 shadow-sm'
+                      : isOpen
+                      ? 'bg-obsidian-card/90 text-nordic-text border border-emerald-primary/25'
+                      : 'text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover/90 border border-transparent'
+                  }`}
+                >
+                  {tab.icon}
+                  <span className="text-[10px] font-medium leading-none">{tab.shortLabel}</span>
+                  {isOpen && (
+                    <span className="absolute left-0.5 top-1/2 -translate-y-1/2 w-1 h-4 rounded-full bg-emerald-400" />
+                  )}
+                  {tab.badge !== undefined && (
+                    <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-black text-[9px] font-bold flex items-center justify-center">
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              </React.Fragment>
             );
           })}
         </aside>
 
-        {/* Right Column: Isolated Panel Workspace + Dedicated Bottom Gap Bar */}
         <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
-          {/* Isolated Panel Workspace (z-10 isolate guarantees panels never overlap Header or Toasts) */}
           <div
             data-tour="overlay-workspace"
             className="flex-1 min-w-0 min-h-0 p-3 pb-1 flex flex-col relative z-10 isolate overflow-hidden"
@@ -2251,14 +3107,15 @@ export const OverlayApp: React.FC = () => {
                     onClose={() => closePanel(id)}
                     onResizeCursorChange={setResizeCursor}
                   >
-                    {renderPanelContent(id)}
+                    <PanelErrorBoundary resetKey={id}>
+                      {renderPanelContent(id)}
+                    </PanelErrorBoundary>
                   </OverlayWindowFrame>
                 );
               })}
             </div>
           </div>
 
-          {/* Dedicated Bottom Gap Dock (prevents panels hitting bottom + houses relocated hint & docked DownloadCenter) */}
           <div
             data-tour="overlay-bottom-dock"
             className="h-10 px-3 shrink-0 flex items-center justify-between gap-3 relative z-[4500] select-none"
@@ -2284,7 +3141,6 @@ export const OverlayApp: React.FC = () => {
         </div>
       </div>
 
-      {/* Bottom-Right Auto-Dismissing Floating Toast Notifications (always on top: z-[9000]) */}
       {toasts.length > 0 && (
         <div className="fixed right-4 bottom-12 z-[9000] flex flex-col gap-2 max-w-sm pointer-events-none">
           {toasts.map((toast) => (
@@ -2306,7 +3162,21 @@ export const OverlayApp: React.FC = () => {
                 ) : (
                   <XCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
                 )}
-                <span className="leading-snug break-words">{toast.text}</span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <span className="leading-snug break-words block">{toast.text}</span>
+                  {toast.actionLabel && toast.onAction && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toast.onAction?.();
+                        dismissToast(toast.id);
+                      }}
+                      className="px-2 py-0.5 rounded bg-emerald-primary hover:bg-emerald-active text-black font-bold text-[10px] cursor-pointer"
+                    >
+                      {toast.actionLabel}
+                    </button>
+                  )}
+                </div>
               </div>
               <button
                 type="button"
@@ -2320,23 +3190,65 @@ export const OverlayApp: React.FC = () => {
         </div>
       )}
 
-      {/* In-Overlay Directional Resize Cursor Indicator (visible inside Minecraft: z-[9500]) */}
       {resizeCursor && <ResizeCursorBadge cursor={resizeCursor} />}
 
-      {/* First-Run Overlay Welcome Modal & 10-Step Full Interactive Tour */}
-      <OverlayOnboardingModal
-        isOpen={isOverlayOnboardingOpen}
-        onClose={() => setIsOverlayOnboardingOpen(false)}
-        onStartTour={() => setIsOverlayTourOpen(true)}
-      />
+      {appsDrawerOpen && (
+        <Suspense fallback={null}>
+          <AppsDrawerModal
+            isOpen={appsDrawerOpen}
+            onClose={() => setAppsDrawerOpen(false)}
+            onOpenPanel={(panelId) => focusPanel(panelId)}
+            onOpenHubSubTab={handleOpenHubSubTab}
+            compatCapabilities={compatCapabilities}
+            compatSettings={powerCompat.compat}
+            onTriggerQuickAction={(act) => {
+              if (act === 'privacy-toggle') void handleUpdatePrivacyGuard({ enabled: !privacyGuard.enabled });
+              else if (act === 'perf-toggle')
+                void handleUpdatePerformanceMode({ mode: performanceMode.mode === 'on' ? 'off' : 'on' });
+              else if (act === 'reload-shaders') void handleLiveReload('shader');
+              else if (act === 'radial-open') setRadialOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
 
-      <TourOverlay
-        isOpen={isOverlayTourOpen}
-        page={OVERLAY_TOUR_PAGE_KEY}
-        steps={overlayTourSteps}
-        onClose={() => setIsOverlayTourOpen(false)}
-        onStepChange={handleOverlayTourStepChange}
-      />
+      {radialOpen && (
+        <Suspense fallback={null}>
+          <RadialQuickWheel
+            isOpen={radialOpen}
+            slots={activeRadialSlots.length > 0 ? activeRadialSlots : radialWheel.slots}
+            keybindLabel={formatKeybindLabel(radialWheel.keybind)}
+            flashbackActive={flashbackModeActive}
+            onExecute={(act) => {
+              if (!isRadialActionAvailable(act, compatCapabilities, powerCompat.compat)) return;
+              void handleExecuteRadialAction(act);
+            }}
+            onCancel={() => setRadialOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {isOverlayOnboardingOpen && (
+        <Suspense fallback={null}>
+          <OverlayOnboardingModal
+            isOpen={isOverlayOnboardingOpen}
+            onClose={() => setIsOverlayOnboardingOpen(false)}
+            onStartTour={() => setIsOverlayTourOpen(true)}
+          />
+        </Suspense>
+      )}
+
+      {isOverlayTourOpen && (
+        <Suspense fallback={null}>
+          <TourOverlay
+            isOpen={isOverlayTourOpen}
+            page={OVERLAY_TOUR_PAGE_KEY}
+            steps={overlayTourSteps}
+            onClose={() => setIsOverlayTourOpen(false)}
+            onStepChange={handleOverlayTourStepChange}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

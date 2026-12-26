@@ -24,6 +24,10 @@ describe('Minecraft Versions Management', () => {
       expect(isMinecraftVersionAtLeast1_16('26.1')).toBe(true);
       expect(isMinecraftVersionAtLeast1_16('26.2')).toBe(true);
       expect(isMinecraftVersionAtLeast1_16('26.3')).toBe(true);
+      expect(isMinecraftVersionAtLeast1_16('26.4')).toBe(true);
+      expect(isMinecraftVersionAtLeast1_16('26.4.1')).toBe(true);
+      expect(FALLBACK_MINECRAFT_VERSIONS[0]).toBe('26.4.1');
+      expect(FALLBACK_MINECRAFT_VERSIONS[1]).toBe('26.4');
       expect(isMinecraftVersionAtLeast1_16('2.0')).toBe(true);
     });
 
@@ -54,6 +58,7 @@ describe('Minecraft Versions Management', () => {
     });
 
     it('harus memposisikan patch version lebih tinggi dari base version', () => {
+      expect(compareMinecraftVersionsDesc('26.4.1', '26.4')).toBeLessThan(0);
       expect(compareMinecraftVersionsDesc('1.21.1', '1.21')).toBeLessThan(0);
       expect(compareMinecraftVersionsDesc('1.20.4', '1.20.1')).toBeLessThan(0);
     });
