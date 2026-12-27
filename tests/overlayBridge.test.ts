@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { waitForCondition } from './helpers/waitFor.js';
 import path from 'node:path';
 import os from 'node:os';
 import http from 'node:http';
@@ -551,7 +552,7 @@ describe('OverlayBridgeServer', () => {
 
     // 2. Switch to in_world
     ws.send(JSON.stringify({ type: 'game:context', mode: 'in_world', worldName: 'Survival' }));
-    await new Promise((r) => setTimeout(r, 30));
+    await waitForCondition(() => server.context.mode === 'in_world', 2000, 5, 'game:context in_world');
     expect(server.context.mode).toBe('in_world');
 
     // 3. Shader/RP reload still executes live in_world

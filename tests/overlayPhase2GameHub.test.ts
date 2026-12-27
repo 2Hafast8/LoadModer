@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { waitForCondition } from "./helpers/waitFor.js";
 import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -994,7 +995,7 @@ describe("Fase 2 Game Hub Services", () => {
           color: "#34D399",
           text: "Ignored while unpinned",
         });
-        await new Promise((r) => setTimeout(r, 40));
+        await new Promise((r) => setTimeout(r, 60));
         expect(received.some((m) => m.type === "streamchat:message")).toBe(false);
 
         // Pin to top-right -> sends config + live message
@@ -1006,7 +1007,14 @@ describe("Fase 2 Game Hub Services", () => {
           color: "#F87171",
           text: "Hello Minecraft HUD!",
         });
-        await new Promise((r) => setTimeout(r, 40));
+        await waitForCondition(
+          () =>
+            received.some((m) => m.type === "overlay:stream-chat-config" && m.config?.pinned === true) &&
+            received.some((m) => m.type === "streamchat:message" && m.message?.text === "Hello Minecraft HUD!"),
+          2000,
+          5,
+          "streamchat config and message",
+        );
 
         expect(received.some((m) => m.type === "overlay:stream-chat-config" && m.config?.pinned === true)).toBe(true);
         expect(

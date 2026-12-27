@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { waitForCondition } from "../helpers/waitFor.js";
 import crypto from "node:crypto";
 import net from "node:net";
 import os from "node:os";
@@ -377,7 +378,7 @@ describe("Flashback desktop backend support", () => {
     bridge.on("flashback-state", (s) => states.push(s.installed));
 
     const disconnected = new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, 1500);
+      const timer = setTimeout(resolve, 3000);
       bridge.once("disconnect", () => {
         clearTimeout(timer);
         resolve();
@@ -387,7 +388,12 @@ describe("Flashback desktop backend support", () => {
     const client = await connectTestWsClient(info.port);
     try {
       client.sendJson({ type: "auth", token, protocolVersion: 1 });
-      await new Promise((r) => setTimeout(r, 40));
+      await waitForCondition(
+        () => client.received.some((m) => m.type === "auth:ok"),
+        2000,
+        5,
+        "auth:ok",
+      );
 
       client.sendJson({
         type: "compat:capabilities",
@@ -407,12 +413,23 @@ describe("Flashback desktop backend support", () => {
           flashback: true,
         },
       });
+      await waitForCondition(
+        () => bridge.currentCompatCapabilities?.flashback === true,
+        2000,
+        5,
+        "compat:capabilities",
+      );
 
       const reqPromise = bridge.sendRequest<any>(
         (requestId) => ({ type: "flashback:state-request", requestId }),
-        1500,
+        3000,
       );
-      await new Promise((r) => setTimeout(r, 30));
+      await waitForCondition(
+        () => client.received.some((m) => m.type === "flashback:state-request"),
+        2000,
+        5,
+        "flashback:state-request",
+      );
       const stateReq = client.received.find((m) => m.type === "flashback:state-request");
       expect(stateReq).toBeDefined();
       client.sendJson({
@@ -457,9 +474,14 @@ describe("Flashback desktop backend support", () => {
 
       const actionPromise = bridge.sendRequest<{ success: boolean; error?: string }>(
         (requestId) => ({ type: "flashback:action", requestId, action: "pause" }),
-        1500,
+        3000,
       );
-      await new Promise((r) => setTimeout(r, 30));
+      await waitForCondition(
+        () => client.received.some((m) => m.type === "flashback:action"),
+        2000,
+        5,
+        "flashback:action",
+      );
       const actionReq = client.received.find((m) => m.type === "flashback:action");
       expect(actionReq?.action).toBe("pause");
       client.sendJson({
