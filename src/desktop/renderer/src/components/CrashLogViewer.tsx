@@ -131,7 +131,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
       const res = await window.api.instances.openFolder(targetPath);
       if (res && !res.success) {
         showNotice(
-          (t.logs?.openFolderFailedNotice || 'Gagal membuka folder: {error}').replace(
+          (t.logs?.openFolderFailedNotice || 'Failed to open folder: {error}').replace(
             '{error}',
             res.error || t.common.error
           )
@@ -139,7 +139,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
       }
     } catch (err: any) {
       showNotice(
-        (t.logs?.openFolderFailedNotice || 'Gagal membuka folder: {error}').replace('{error}', err.message)
+        (t.logs?.openFolderFailedNotice || 'Failed to open folder: {error}').replace('{error}', err.message)
       );
     }
   };
@@ -157,7 +157,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
         await loadAnalysis(true);
       } else {
         showNotice(
-          (t.logs?.modDisableFailedNotice || 'Gagal menonaktifkan mod: {error}')
+          (t.logs?.modDisableFailedNotice || 'Failed to disable mod: {error}')
             .replace('{error}', res.error || '')
         );
       }
@@ -234,7 +234,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
           </div>
           <h4 className="text-sm font-bold text-nordic-text">{t.logs.noCrashFound}</h4>
           <p className="text-xs text-nordic-muted max-w-md leading-relaxed">
-            {t.logs?.noCrashDesc || 'Tidak ditemukan indikasi crash fatal pada berkas crash-reports maupun latest.log. Semua sistem berjalan normal.'}
+            {t.logs?.noCrashDesc || 'No fatal crash indicators found in crash-reports or latest.log. All systems look healthy.'}
           </p>
         </div>
       ) : (
@@ -274,7 +274,7 @@ ${t.logs?.diagCopyRecommendation || 'Recommendation:'} ${report.solution || '-'}
                 {t.logs?.primaryCulprit || 'Penyebab Utama (Culprit)'}
               </span>
               <span className="font-mono font-bold text-red-300 text-xs break-all">
-                {report.culprit || (t.logs?.unidentified || 'Tidak teridentifikasi spesifik')}
+                {report.culprit || (t.logs?.unidentified || 'Not specifically identified')}
               </span>
             </div>
 

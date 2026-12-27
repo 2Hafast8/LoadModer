@@ -341,7 +341,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
       const res = await window.api.modpack.manualSaveProfile();
       if (res.success) {
         setNotification({
-          text: (t.instances.manualSaveProfileSuccess || 'Profil modpack berhasil disimpan ({count} berkas diamankan).').replace(
+          text: (t.instances.manualSaveProfileSuccess || 'Modpack profile saved ({count} files secured).').replace(
             '{count}',
             String(res.filesCount ?? 0)
           ),
@@ -350,7 +350,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
         await loadInstances();
       } else {
         setNotification({
-          text: (t.instances.manualSaveProfileError || 'Gagal menyimpan profil modpack: {error}').replace(
+          text: (t.instances.manualSaveProfileError || 'Failed to save modpack profile: {error}').replace(
             '{error}',
             res.error || ''
           ),
@@ -649,10 +649,10 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
                   <button
                     onClick={() => setConfirmSwitchTarget({ mode: 'default' })}
                     className="flex items-center space-x-1.5 px-3 py-1.5 rounded bg-amber-500/10 border border-amber-500/40 text-xs font-semibold text-amber-400 hover:bg-amber-500/20 transition-colors cursor-pointer"
-                    title="Beralih kembali ke direktori standar .minecraft"
+                    title={t.instances.restoreDefaultBtn || 'Switch back to standard .minecraft directory'}
                   >
                     <Home className="w-3.5 h-3.5" />
-                    <span>{t.instances.restoreDefaultBtn || 'Kembali ke Mode Default'}</span>
+                    <span>{t.instances.restoreDefaultBtn || 'Back to Default Mode'}</span>
                   </button>
                 ) : (
                   <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-400 font-medium">
@@ -763,7 +763,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
                                   });
                                 }}
                                 className="p-0.5 rounded text-nordic-muted hover:text-nordic-text hover:bg-obsidian-surface transition-colors cursor-pointer"
-                                title={t.instances.editContainerType || 'Ubah Tipe Wadah'}
+                                title={t.instances.editContainerType || 'Edit Container Type'}
                               >
                                 <Tag className="w-3 h-3" />
                               </button>
@@ -1237,7 +1237,7 @@ export const InstancesView: React.FC<InstancesViewProps> = ({ onInstanceChanged 
         onDeleted={() => {
           if (instanceToDelete) {
             setNotification({
-              text: (t.instances.instanceDeleted || 'Profil launcher "{name}" berhasil dihapus.').replace('{name}', instanceToDelete.name),
+              text: (t.instances.instanceDeleted || 'Launcher profile "{name}" deleted.').replace('{name}', instanceToDelete.name),
               type: 'success',
             });
           }

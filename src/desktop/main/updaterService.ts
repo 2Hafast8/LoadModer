@@ -10,6 +10,7 @@ import {
   type UpdateDownloadProgress,
   type DownloadUpdateResult,
 } from "../../core/updater/downloader.js";
+import { mainTr } from "./desktopSettings.js";
 
 export class DesktopUpdaterService {
   /**
@@ -60,7 +61,7 @@ export class DesktopUpdaterService {
    */
   async verifyExecutableSanity(filePath: string): Promise<{ valid: boolean; error?: string }> {
     if (!existsSync(filePath)) {
-      return { valid: false, error: `Berkas tidak ditemukan: ${filePath}` };
+      return { valid: false, error: mainTr(`File not found: ${filePath}`, `Berkas tidak ditemukan: ${filePath}`) };
     }
 
     try {
@@ -68,7 +69,10 @@ export class DesktopUpdaterService {
       if (filePath.toLowerCase().endsWith(".exe") && stat.size < MIN_EXE_BYTES) {
         return {
           valid: false,
-          error: `Ukuran biner terlalu kecil (${stat.size} bytes). Kemungkinan unduhan terputus atau rusak.`,
+          error: mainTr(
+            `Binary size is too small (${stat.size} bytes). The download may be incomplete or corrupted.`,
+            `Ukuran biner terlalu kecil (${stat.size} bytes). Kemungkinan unduhan terputus atau rusak.`
+          ),
         };
       }
 
@@ -80,7 +84,10 @@ export class DesktopUpdaterService {
         if (headerBuf.toString("ascii") !== "MZ") {
           return {
             valid: false,
-            error: "Format berkas rusak: Berkas bukan biner eksekutabel Windows (MZ magic missing).",
+            error: mainTr(
+              "Invalid file format: file is not a Windows executable (MZ magic missing).",
+              "Format berkas rusak: Berkas bukan biner eksekutabel Windows (MZ magic missing)."
+            ),
           };
         }
       } finally {
@@ -89,7 +96,10 @@ export class DesktopUpdaterService {
 
       return { valid: true };
     } catch (err: any) {
-      return { valid: false, error: err?.message || "Gagal memverifikasi integritas berkas" };
+      return {
+        valid: false,
+        error: err?.message || mainTr("Failed to verify file integrity", "Gagal memverifikasi integritas berkas"),
+      };
     }
   }
 

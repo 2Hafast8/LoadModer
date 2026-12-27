@@ -40,6 +40,9 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     try {
       localStorage.setItem('loadmoder_lang', language);
     } catch {}
+    try {
+      void (window as any).api?.app?.setLanguage?.(language)?.catch?.(() => {});
+    } catch {}
   }, [language]);
 
   useEffect(() => {

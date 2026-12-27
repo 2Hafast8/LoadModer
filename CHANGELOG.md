@@ -5,6 +5,35 @@ Format ini mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/)
 
 ---
 
+## [2.14.1] - 2026-12-28
+
+### Added
+- **Full Bilingual Companion Mod & Desktop Main Process (GitHub Issue `#4`)**:
+  - Added `CompanionI18n.java` (defaults to English for all non-Indonesian locales; automatically switches to Bahasa Indonesia on `id_id`) and translated `LoadModerConfigScreen.java`, `SodiumConfigCompat.java`, `OverlayClientConfig.java`, and Stream Chat placeholders in `OverlayRenderer.java`.
+  - Added `DesktopSettings.language` (`'en' | 'id'`, default `'en'`) + `mainTr(en, id)` helper, `app:setLanguage` IPC/preload sync from `LanguageContext.tsx`, and converted all error/success/dialog strings and ZIP install guides in `ipcHandlers.ts`, `companionModService.ts`, and `updaterService.ts`.
+  - Added `tests/i18n-parity.test.ts` validating exact recursive key parity between `translations.en` and `translations.id` and checking for leaked Indonesian words (**58 test files / 440 tests**).
+
+### Changed
+- **Adaptive Multi-Version Mod Compatibility (`mod-v2.0.1`)**:
+  - Enabled native `ModList` (`+ Configured`) support for Mod Menu Overlay on NeoForge & Forge, added `forgematica` and `xaerominimapfair` detection, adaptive `String`/`Optional` Iris/Oculus `getShaderPackName()`, Controlling `NewKeyBindsScreen` refresh & opener, Melody `1.0.10` `MinecraftSoundSettingsObserver` ducking, Simple Voice Chat `2.4.x–2.6.x+` connection fallback, and cross-version `FlashbackBridge` marker dimension IDs.
+  - Refreshes `GraphicsCompatDetector` on bridge handshake authentication so mods initialized after `CONSTRUCT` on NeoForge/Forge are always detected.
+- **English-Only Branch READMEs & Website Standardization**:
+  - Standardized all `README.md` files across `dev`, `main`, `mc-mod`, and `gh-pages` and the entire `gh-pages` website (`loadmoder.crft.my.id`) to clear, factual English.
+  - Updated bundled Companion Mod assets to 10 freshly built `loadmoder-companion-2.0.1-*.jar` artifacts.
+
+### Fixed
+- **Overlay, Pinned HUD & Radial Wheel Invisible on MC `< 26.1` (`1.20.1`, `1.21.1`, `1.21.4`)**:
+  - Restored main render target binding, projection matrix backup/restore, 2D orthographic projection (`near=1000, far=21000`), and `ModelViewStack` (`z=-11000`) inside `GameRendererMixin` (plus `GL_PIXEL_UNPACK_BUFFER` save/unbind/restore in `OverlayRenderer`) so OSR rendering is no longer near-plane clipped on Fabric, Forge, or NeoForge.
+- **Borderless Fullscreen Detection & Windows Z-Order**:
+  - Fixed `< 26.1` Exclusive Fullscreen detection in `LoadModerCompanionMod` via `glfwGetWindowMonitor != 0L` so Borderless Fullscreen stays on **Native Overlay**.
+  - Re-asserted `setAlwaysOnTop(true, "screen-saver")` + `moveTop()` inside `NativeOverlayWindow.syncVisibility()` so Windows Borderless swapchains cannot cover the overlay window.
+- **NeoForge Sodium & Reese's Sodium Options Integration**:
+  - Enabled `SodiumConfigCompat` across all 4 NeoForge targets (`1.21.1`, `1.21.4`, `26.3`, `26.4`) and registered `[modproperties.loadmoder_companion] "sodium:config_api_user"` in `META-INF/neoforge.mods.toml`.
+- **Renderer Hardcoded Indonesian Strings (Issue `#4`)**:
+  - Replaced hardcoded `Batal` button in `ConfigurePathsModal.tsx` and Indonesian `|| '...'` fallbacks across 8 modals/views with clean English strings.
+
+---
+
 ## [2.14.0] - 2026-12-27
 
 ### Added

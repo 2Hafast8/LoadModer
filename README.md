@@ -16,10 +16,10 @@
 # LoadModer (`dev` — Developer & Systems Architecture)
 
 **Technical Reference for Contributors, Maintainers & Subsystem Engineers**  
-*Branch `dev` • For end-user installation & guides, switch to branch [`main`](https://github.com/2Hafast8/LoadModer/tree/main)*
+*Branch `dev` • For end-user installation & downloads, switch to branch [`main`](https://github.com/2Hafast8/LoadModer/tree/main)*
 
 [![CI](https://github.com/2Hafast8/LoadModer/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/2Hafast8/LoadModer/actions/workflows/ci.yml)
-[![Vitest](https://img.shields.io/badge/tests-438%20passed%20(57%20files)-34d399.svg?logo=vitest)](tests/)
+[![Vitest](https://img.shields.io/badge/tests-440%20passed%20(58%20files)-34d399.svg?logo=vitest)](tests/)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20.0.0-brightgreen.svg?logo=node.js)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6.svg?logo=typescript)](tsconfig.json)
 [![License](https://img.shields.io/badge/license-GPLv3%2B-34d399.svg)](LICENSE)
@@ -28,28 +28,28 @@
 
 ---
 
-## 1. Strategi Branch & Multi-Worktree
+## 1. Branch Strategy & Multi-Worktree Layout
 
-Repositori LoadModer menggunakan 4 branch terisolasi dengan peran yang jelas:
+LoadModer uses 4 isolated branches with distinct responsibilities:
 
-| Branch | Peran | CI/CD Trigger | Catatan |
+| Branch | Role | CI/CD Trigger | Notes |
 | :--- | :--- | :--- | :--- |
-| **`dev`** *(aktif)* | Integrasi fitur, bugfix, pengujian, dan dokumentasi developer | `ci.yml` (Node 20.x & 22.x, Ubuntu & Windows) | `README.md` berisi rincian sistem internal untuk developer |
-| **`main`** | Rilis stabil untuk pengguna akhir | `ci.yml` + `release.yml` (pada tag `v*`) | `README.md` berisi panduan pengguna, showcase & link unduhan |
-| **`mc-mod`** | Sumber Java **LoadModer Companion Mod** (Stonecutter 10 target) | `build-mod.yml` (pada push `mc-mod` & tag `mod-v*`) | Dikelola via `git worktree` terpisah; hasil 10 JAR disalin ke `assets/companion-mods/` |
-| **`gh-pages`** | Orphan branch landing page resmi (`loadmoder.crft.my.id`) | GitHub Pages build & deploy | Terisolasi penuh dari kode sumber aplikasi |
+| **`dev`** *(active)* | Feature integration, bug fixes, tests, and developer docs | `ci.yml` (Node 20.x & 22.x, Ubuntu & Windows) | `README.md` documents internal architecture (English) |
+| **`main`** | Stable releases for end users | `ci.yml` + `release.yml` (tag `v*`) | `README.md` contains end-user guides & download links (English) |
+| **`mc-mod`** | **LoadModer Companion Mod** Java sources (10 Stonecutter targets) | `build-mod.yml` (push `mc-mod` & tag `mod-v*`) | Maintained via a separate `git worktree`; 10 JARs synced to `assets/companion-mods/` |
+| **`gh-pages`** | Orphan branch for the official website (`loadmoder.crft.my.id`) | GitHub Pages deploy | Fully isolated from application source code (English) |
 
-> **Catatan Sinkronisasi `dev` ↔ `main`:** `README.md` pada `dev` (Developer) dan `main` (Pengguna) sengaja berbeda. Saat memindahkan commit kode dari `dev` ke `main`, pertahankan `README.md` masing-masing branch agar panduan pengguna di `main` tidak tertimpa.
+> **Sync note (`dev` ↔ `main`):** `README.md` on `dev` (developer reference) and `main` (end-user guide) intentionally differ. When merging code from `dev` into `main`, preserve each branch's own `README.md`. All branch `README.md` files and the `gh-pages` website are maintained in English.
 
 ---
 
-## 2. Peta Arsitektur & Batasan Modul
+## 2. Architecture Map & Module Boundaries
 
-Seluruh kode TypeScript mengikuti aturan ketat di [`AGENTS.md`](AGENTS.md):
-1. **Domain Decoupling:** Modul di `src/core/` **dilarang keras** mengimpor pustaka UI terminal (`@clack/prompts`, `@inquirer/prompts`, `figlet`, `boxen`) maupun Electron/React. Seluruh logika domain harus murni dan dapat diuji secara deterministik.
-2. **Atomic Disk Writes:** Semua penulisan state lokal (`~/.loadmoder/config.json`, `loadmoder.lock.json`, `overlay-bridge.json`, snapshots) wajib menggunakan `write-file-atomic`.
-3. **Integrity Before Writes:** Berkas jarak jauh diunduh ke path sementara `.part` dan diverifikasi checksum SHA-512 secara streaming sebelum dipindahkan ke target akhir.
-4. **Zero External Database:** Seluruh state disimpan sebagai JSON lokal; tidak ada driver database eksternal.
+All TypeScript code follows the rules defined in [`AGENTS.md`](AGENTS.md):
+1. **Domain Decoupling:** Modules inside `src/core/` MUST NOT import terminal UI libraries (`@clack/prompts`, `@inquirer/prompts`, `figlet`, `boxen`), Electron, or React. Domain logic stays pure and testable without UI mocks.
+2. **Atomic Disk Writes:** All local state writes (`~/.loadmoder/config.json`, `loadmoder.lock.json`, `overlay-bridge.json`, snapshots) use `write-file-atomic`.
+3. **Integrity Before Writes:** Remote downloads stream to `.part` files and pass SHA-512 verification before moving into place.
+4. **No External Databases:** State is stored locally as JSON files with zero background daemons or database drivers.
 
 ```text
 LoadModer/
@@ -58,129 +58,121 @@ LoadModer/
 │   ├── commands/            # Commander.js CLI handlers (presentation layer)
 │   ├── core/                # Pure domain engines (100% decoupled from UI)
 │   │   ├── dependency/      # DAG resolver, graph reconciliation, lockfile, orphan pruner
-│   │   ├── instance/        # Drive/launcher signature scanner, modScanner (subfolders), modToggle, localInstaller
+│   │   ├── instance/        # Drive/launcher scanner, modScanner (subfolders), modToggle, localInstaller
 │   │   ├── minecraft/       # Dynamic version fetcher, semver comparator, cache
 │   │   ├── modpack/         # Streaming .mrpack unpacker (Zod + unzipper), exporter (archiver)
 │   │   ├── profile/         # Version snapshots, modpack vault (.loadmoder/profiles), golden baseline
 │   │   ├── troubleshoot/    # Crash log regex analyzer, binary search bisect engine O(log N)
 │   │   ├── updater/         # GitHub Release checker, 5-layer integrity downloader & cache verifier
-│   │   └── watcher/         # Native node:fs watch + debounce 300ms
+│   │   └── watcher/         # Native node:fs watch + 300ms debounce
 │   ├── desktop/
-│   │   ├── main/            # Electron Main, IPC handlers, desktopSettings, updaterService, companionModService, System Tray
-│   │   ├── overlay/         # OSR offscreenWindow, RFC 6455 bridgeServer, RGBA protocol, jbrRuntimeManager, relaunchManager, service
+│   │   ├── main/            # Electron Main, IPC handlers, desktopSettings (EN/ID mainTr), updaterService, companionModService, System Tray
+│   │   ├── overlay/         # NativeOverlayWindow, OffscreenOverlayWindow, RFC 6455 bridgeServer, RGBA protocol, jbrRuntimeManager, relaunchManager, flashbackService, service
 │   │   ├── preload/         # contextBridge type-safe IPC gateway
 │   │   └── renderer/        # React 19 + Vite + Tailwind CSS v3
 │   │       ├── components/  # TopBar, TrayMenuApp, TourOverlay, CustomSelect (portal), Modals, DownloadCenter
 │   │       ├── i18n/        # LanguageContext & EN/ID dictionary (translations.ts)
-│   │       ├── overlay/     # OverlayApp, OverlayWindowFrame, OverlayOnboardingModal, layoutEngine
+│   │       ├── overlay/     # OverlayApp, OverlayWindowFrame, OverlayOnboardingModal, layoutEngine, compatResolver
 │   │       └── views/       # ModsView, ExploreView, InstancesView, BisectView, HelpView, SettingsView
-│   ├── types/               # Skema Zod & kontrak TypeScript (single source of truth)
+│   ├── types/               # Zod schemas & TypeScript contracts (single source of truth)
 │   ├── ui/                  # Terminal TUI (Nordic Clean theme, WCAG 2.2 AA contrast)
 │   ├── utils/               # Streaming SHA-1/SHA-512 crypto, formatters, process guard
-│   └── constants.ts         # APP_NAME, APP_VERSION (2.14.0), API constants
-├── assets/companion-mods/   # 10 pre-built Companion Mod JARs (dibundel via electron-builder extraResources)
-├── docs/                    # Dokumentasi teknis 01–09, C4 Architecture, Agent Skills catalog
-├── scripts/                 # extract-release-notes.js (ekstraksi CHANGELOG.md untuk GitHub Release)
-└── tests/                   # 57 file pengujian Vitest (438 unit & integration tests)
+│   └── constants.ts         # APP_NAME, APP_VERSION (2.14.1), API constants
+├── assets/companion-mods/   # 10 pre-built Companion Mod v2.0.1 JARs (bundled via electron-builder extraResources)
+├── docs/                    # Technical documentation 01–09, C4 Architecture, Agent Skills catalog
+├── scripts/                 # extract-release-notes.js (extracts CHANGELOG.md notes for GitHub Releases)
+└── tests/                   # 58 Vitest test files (440 unit & integration tests)
 ```
 
 ---
 
-## 3. Rincian Sistem Internal LoadModer
+## 3. Core Subsystems
 
-### A. Fullscreen In-Game Overlay OSR & Protokol WebSocket (`src/desktop/overlay/`)
-Dirancang untuk bekerja di **Exclusive Fullscreen**, **Borderless**, dan **Windowed** tanpa injeksi DLL OS/C++:
-- **Off-Screen Rendering (`offscreenWindow.ts`):**
-  - Electron membuat `BrowserWindow` off-screen (`offscreen: true`, transparan) dengan konversi `BGRA → RGBA` dan ekstraksi dirty rectangle (`extractDirtyRgba`).
-  - Saat overlay ditutup, `stopPainting()` dipanggil otomatis sehingga beban render turun ke **0%**.
-  - Meneruskan event input (`mouseMove`, `mouseDown`, `mouseUp`, `mouseWheel`, `keyDown`, `keyUp`, `char`) beserta **CDP Focus Emulation** (`Emulation.setFocusEmulationEnabled`) agar kotak pencarian & input teks bekerja deterministik di dalam OSR.
-- **RFC 6455 WebSocket Bridge (`bridgeServer.ts`, `protocol.ts`):**
-  - Server WebSocket loopback murni (`127.0.0.1`, port dinamis, **zero external WS library**) menulis metadata koneksi + token sesi 32+ byte secara atomik ke `~/.loadmoder/overlay-bridge.json`.
-  - **Frame Biner RGBA:** Header tetap (`OVERLAY_FRAME_HEADER_BYTES`) berisi dimensi layar, koordinat `dirtyX/Y/W/H`, dan payload RGBA mentah.
-  - **Kanal Kontrol JSON:** Menangani `auth`, `overlay:visibility`, `overlay:resize`, `overlay:input`, `overlay:telemetry`, `overlay:config` (keybind 2-arah & `pauseOnOpen`), `hud:config` (Pinned HUD 2-arah), `assets:reload`, `hotswap:*`, dan `minecraft:relaunch`.
-- **Workspace & Layout Engine (`layoutEngine.ts`, `OverlayApp.tsx`, `OverlayWindowFrame.tsx`):**
-  - Persistensi tata letak ternormalisasi (`loadmoder_overlay_windows_v2`) agar jendela tetap proporsional lintas resolusi dan skala (`85% / 100% / 115%`).
-  - Mendukung 5 preset Snap Layout (`single`, `split-even`, `split-focus`, `three-pane`, `quad-grid`) dengan slot custom, `Custom Full` (>4 panel), dan `Freeform` 8-arah resize.
-  - Dropdown `Snap Layouts` dan `CustomSelect` dirender melalui React `createPortal(..., document.body)` agar tidak pernah terpotong oleh `overflow` maupun `backdrop-blur` container.
-  - Menggunakan CSS `@container panel` (`panel-cq`) untuk responsivitas komponen di panel sempit, serta **First-Run `OverlayOnboardingModal` + 10-Step `TourOverlay`**.
+### A. Hybrid In-Game Overlay (Native + OSR) & WebSocket Protocol (`src/desktop/overlay/`)
+Works across **Windowed**, **Borderless Fullscreen**, and **Exclusive Fullscreen** without DLL injection:
+- **Native Overlay Host (`cleanCaptureWindow.ts`):** Transparent always-on-top Electron window used in Windowed and Borderless Fullscreen (`0%` OSR pixel copy), with `setContentProtection(true)` during Clean Capture and `setAlwaysOnTop(true, "screen-saver")` + `moveTop()` re-assertion to stay above Windows DWM borderless swapchains.
+- **Off-Screen Rendering (`offscreenWindow.ts`):** Created strictly on-demand for Exclusive Fullscreen (`BGRA → RGBA` + dirty rectangles), stops painting (`stopPainting()`) when hidden, and forwards mouse/keyboard input with CDP focus emulation (`Emulation.setFocusEmulationEnabled`).
+- **RFC 6455 WebSocket Bridge (`bridgeServer.ts`, `protocol.ts`):** Zero-dependency loopback server (`127.0.0.1`, dynamic port) storing session metadata and a 32+ byte token atomically in `~/.loadmoder/overlay-bridge.json`. Supports binary RGBA frames and JSON control channels (`auth`, `overlay:visibility`, `overlay:resize`, `overlay:input`, `overlay:telemetry`, `overlay:config`, `hud:config`, `compat:capabilities`, `assets:reload`, `hotswap:*`, `flashback:*`, `minecraft:relaunch`).
+- **Workspace & Layout Engine (`layoutEngine.ts`, `OverlayApp.tsx`, `OverlayWindowFrame.tsx`):** Persistent normalized window geometry (`loadmoder_overlay_windows_v2`), 5 Snap Layout presets (`single`, `split-even`, `split-focus`, `three-pane`, `quad-grid`), `Custom Full` (>4 panels), 8-way `Freeform` resize, and portal-mounted menus (`createPortal(..., document.body)`).
 
 ### B. True Hot-Swap (3B / JBR DCEVM) & Auto-Relaunch Queue (3A)
-- **Context Guard (`GameContextGuard` + `bridgeServer.ts`):**
-  - **Shader & Resource Pack:** Selalu menjalankan live reload (`assets:reload` → `client.reloadResources()` + refresh pipeline Iris/Oculus) di Homescreen maupun In-World.
-  - **Homescreen (`client.world == null`):** Aksi mod langsung dikirim via `hotswap:apply` (3B).
-  - **In-World (`client.world != null`):** Aksi JAR mod otomatis diantrekan di `stagedQueue` (`hotswap:staged`) dan otomatis di-flush saat kembali ke Homescreen, mencegah kerusakan world save.
-- **JBR Runtime Manager (`jbrRuntimeManager.ts`):** Mengelola unduhan dan aktivasi opsional **JetBrains Runtime 21/25 (DCEVM)** (`-XX:+AllowEnhancedClassRedefinition`) agar mod Mixin struktural berat (JEI, MaLiLib, Litematica) dapat dimuat tanpa restart.
-- **Auto-Relaunch & Locked File Queue (`relaunchManager.ts`, `ipcHandlers.ts`):** Menumpuk operasi hapus/nonaktif file yang terkunci handle Windows (`pendingLockedOps`), menutup Minecraft secara bersih, menerapkan perubahan disk, lalu meluncurkan ulang proses game dengan validasi argumen JVM yang ketat.
+- **Context Guard (`GameContextGuard` + `bridgeServer.ts`):** Shaders and Resource Packs reload live in any context; mod JAR actions execute immediately on the Homescreen (`client.world == null`) or queue safely into `stagedQueue` when In-World.
+- **JBR Runtime Manager (`jbrRuntimeManager.ts`):** Optional JetBrains Runtime 21/25 (DCEVM) management (`-XX:+AllowEnhancedClassRedefinition`) for zero-relaunch class retransformation.
+- **Auto-Relaunch & Locked File Queue (`relaunchManager.ts`, `ipcHandlers.ts`):** Tracks Windows-locked file operations (`pendingLockedOps`), shuts Minecraft down cleanly, applies pending disk changes, and relaunches with validated JVM arguments.
 
 ### C. Companion Mod Multi-Loader (`mc-mod` — Stonecutter `0.10.1`)
-- **10 Target Build Matrix (`v2.0.0`):**
-  - Fabric: `1.20.1`, `1.21.1`, `1.21.4`, `26.3`, `26.4 / 26.4.1`
-  - Forge: `1.20.1`
-  - NeoForge: `1.21.1`, `1.21.4`, `26.3`, `26.4 / 26.4.1`
-- **Toolchain:** Gradle `9.x` + JDK 25 dengan target bytecode per-versi (`Java 17` untuk `1.20.1`, `Java 21` untuk `1.21.x`, `Java 25` untuk `26.3 / 26.4 / 26.4.1`).
-- **Komponen Inti Java:** `OverlayBridgeClient`, `OverlayRenderer` (*Direct Sub-Rect GPU Upload* vs *Safe Full Upload*), `GraphicsCompatDetector` (Sodium, Iris, Embeddium, Rubidium, Oculus, OptiFine, VulkanMod), `LoadModerConfigScreen` (4 tab + logo + kredit), `HotSwapAgent` / `HotSwapBytecodeRewriter` / `RuntimeModHotSwapper`, dan `RuntimeRelauncher`.
+- **10-Target Build Matrix (`v2.0.1`):**
+  - **Fabric:** `1.20.1`, `1.21.1`, `1.21.4`, `26.3`, `26.4` (covers `26.4` & `26.4.1`)
+  - **Forge:** `1.20.1`
+  - **NeoForge:** `1.21.1`, `1.21.4`, `26.3`, `26.4` (covers `26.4` & `26.4.1`)
+- **Toolchain:** Gradle `9.x` + JDK 25 targeting per-version bytecode (`Java 17` for `1.20.1`, `Java 21` for `1.21.x`, `Java 25` for `26.3 / 26.4 / 26.4.1`).
+- **Key Java Components:** `OverlayBridgeClient`, `OverlayRenderer` (PBO-safe sub-rect upload on `< 26.1`), `GameRendererMixin` (explicit 2D ortho + `ModelViewStack` `z=-11000` on `< 26.1`), `SodiumConfigCompat` (Fabric & NeoForge), `GraphicsCompatDetector`, `RuntimeModBridge`, `MelodyCompatBridge`, `SimpleVoiceChatBridge`, `FlashbackBridge`, `KeybindBridge`, `CompanionI18n` (English default / Indonesian on `id_id`), and `LoadModerConfigScreen` (5 tabs).
 
 ### D. Core Package Manager, Subfolder Scanner & Auto-Updater (`src/core/`)
-- **DAG Dependency Engine:** Resolusi rekursif dari Modrinth API v2, deteksi konflik loader/versi, rekonsiliasi disk `loadmoder.lock.json`, dan pembersihan orphan library.
-- **Subfolder Mods (`modScanner.ts`):** Pemindaian rekursif `mods/**` dengan sanitasi anti *path traversal* (`resolveModPathSafe`), mempertahankan mod tetap berada di subfolder asalnya saat toggle/update/remove.
-- **Multi-Launcher & Profile Vault:** Deteksi lintas partisi drive (`Official`, `Prism`, `MultiMC`, `Modrinth App`, `CurseForge`, `TLauncher`, `Legacy Launcher`, `SKLauncher`), wadah modpack terisolasi (`.loadmoder/profiles/`), serta *One-Time Golden Baseline Snapshot*.
-- **5-Layer Auto-Updater (`src/core/updater/`):** Verifikasi `Content-Length`, ukuran asset GitHub Release, ambang ukuran minimum, checksum SHA-256/512, header PE `"MZ"`, dan `findCachedReleaseAsset()` untuk menghindari unduhan ganda.
+- **DAG Dependency Engine:** Recursive Modrinth API v2 resolution, loader/version conflict checks, `loadmoder.lock.json` reconciliation, and orphan pruning.
+- **Subfolder Mods (`modScanner.ts`):** Recursive `mods/**` scanning with path-traversal protection (`resolveModPathSafe`) preserving subfolder placement during toggle/update/remove.
+- **Multi-Launcher & Profile Vault:** Cross-drive detection (`Official`, `Prism`, `MultiMC`, `Modrinth App`, `CurseForge`, `TLauncher`, `Legacy Launcher`, `SKLauncher`), isolated modpack containers (`.loadmoder/profiles/`), and one-time Golden Baseline snapshots.
+- **5-Layer Auto-Updater (`src/core/updater/`):** Validates `Content-Length`, GitHub asset size, minimum byte threshold, SHA-256/512 checksum, PE `"MZ"` magic header, and local cache reuse.
+
+### E. Full Bilingual i18n (EN / ID, English Default)
+- **Desktop Renderer:** `LanguageContext.tsx` + `translations.ts` (`1515` symmetric keys across `en` and `id`), guarded by `tests/desktopI18n.test.ts` and `tests/i18n-parity.test.ts`.
+- **Desktop Main Process:** `DesktopSettings.language` (default `'en'`) synced via `app:setLanguage`, backing `mainTr(en, id)` in `ipcHandlers.ts`, `companionModService.ts`, and `updaterService.ts`.
+- **Companion Mod:** `CompanionI18n.java` reads Minecraft's `options.languageCode` and defaults to English for all non-Indonesian locales.
 
 ---
 
-## 4. Pengembangan Lokal, Script & Pengujian
+## 4. Local Development, Scripts & Testing
 
-### Prasyarat
-- **Node.js `>= 20.0.0`** (ESM native; diuji rutin pada Node `20.x` dan `22.x` di Ubuntu & Windows)
-- **JDK 25** *(hanya jika membangun ulang Companion Mod di worktree `mc-mod`)*
+### Prerequisites
+- **Node.js `>= 20.0.0`** (native ESM; CI runs on Node `20.x` & `22.x` across Ubuntu & Windows)
+- **JDK 25** *(only required to rebuild the Companion Mod in the `mc-mod` worktree)*
 
-### Daftar Perintah Utama
+### Primary Commands
 ```bash
-# 1. Pasang dependensi persis sesuai lockfile
+# 1. Install dependencies from lockfile
 npm ci
 
-# 2. Jalankan CLI/TUI dalam mode pengembangan
+# 2. Run CLI/TUI in development mode
 npm run dev -- --help
 npm run dev
 
-# 3. Build & jalankan Desktop GUI + Overlay dalam mode pengembangan
+# 3. Build & launch Desktop GUI + Overlay
 npm run desktop
 
-# 4. Protokol verifikasi wajib sebelum commit/PR/push (0 toleransi gagal)
+# 4. Mandatory verification gate before commit/PR/push (0 errors)
 npx tsc --noEmit
 npm test
 npm run build:all
 npm pack --dry-run
 
-# 5. Kompilasi Windows NSIS Setup & Portable .exe (termasuk extraResources Companion Mod)
+# 5. Build Windows NSIS Setup & Portable .exe (bundles Companion Mod JARs)
 npm run desktop:dist
 ```
 
-### Build Companion Mod (Worktree `mc-mod`)
+### Companion Mod Build (`mc-mod` Worktree)
 ```bash
-# Jalankan unit test & build seluruh 10 target Stonecutter
 ./gradlew chiseledTest chiseledBuild
 ```
 
-### Catatan Suite Pengujian (`57 files / 438 tests`)
-- **Tutup Minecraft sebelum `npm test`:** Guard `assertMinecraftNotRunning` (`tests/processGuard.test.ts` dkk.) secara sengaja menolak operasi mutasi saat `java.exe`/`javaw.exe` Minecraft aktif.
-- **Kompatibilitas Node 20.x:** `tests/overlayBridge.test.ts` memakai klien RFC 6455 zero-dependency (`TestWebSocketClient`) sehingga 100% kompatibel dengan Node 20.x maupun Node 22+.
-- **Paritas Dwibahasa (`tests/desktopI18n.test.ts`):** Secara otomatis memvalidasi kesamaan kunci dan placeholder `{...}` antara `translations.en` dan `translations.id` (termasuk `overlay`, `overlayTour`, `helpOverlay`, `tray`, `relaunchQueue`).
+### Test Suite Notes (`58 files / 440 tests`)
+- **Close Minecraft before running `npm test`:** `assertMinecraftNotRunning` intentionally blocks disk mutations when a Minecraft JVM process is active.
+- **Node 20.x Compatibility:** `tests/overlayBridge.test.ts` uses a zero-dependency RFC 6455 client (`TestWebSocketClient`) so all tests pass on both Node `20.x` and `22+`.
+- **Translation Parity (`tests/i18n-parity.test.ts` & `tests/desktopI18n.test.ts`):** Verifies recursive key/placeholder parity between `en` and `id` and blocks leaked Indonesian words inside `translations.en`.
 
 ---
 
 ## 5. Packaging & CI/CD Workflows
 
-| Workflow / Config | Fungsi |
+| Workflow / Config | Purpose |
 | :--- | :--- |
-| [`electron-builder.json`](electron-builder.json) | Membungkus `dist/`, `dist-desktop/`, `LICENSE`, `NOTICE`, serta `extraResources` (`assets/companion-mods` → `resources/companion-mods`) ke NSIS & Portable `.exe`. |
+| [`electron-builder.json`](electron-builder.json) | Packages `dist/`, `dist-desktop/`, `LICENSE`, `NOTICE`, and `extraResources` (`assets/companion-mods` → `resources/companion-mods`) into NSIS & Portable `.exe`. |
 | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Matrix CI (`ubuntu-latest` & `windows-latest` × `Node 20.x` & `22.x`): `tsc --noEmit`, `build:all`, `npm test`, CLI smoke test. |
-| [`.github/workflows/release.yml`](.github/workflows/release.yml) | Dipicu tag `v*`: verifikasi penuh, kompilasi `.exe`, pembangkitan `SHA256SUMS.txt`, ekstraksi catatan rilis dari `CHANGELOG.md` via [`scripts/extract-release-notes.js`](scripts/extract-release-notes.js), dan publikasi GitHub Release. |
-| `mc-mod:.github/workflows/build-mod.yml` | Dipicu push `mc-mod` & tag `mod-v*`: `chiseledTest` + `chiseledBuild` 10 target JAR, `companion-manifest.json`, dan `SHA256SUMS.txt`. |
+| [`.github/workflows/release.yml`](.github/workflows/release.yml) | Triggered by tag `v*`: full verification, Windows `.exe` builds, `SHA256SUMS.txt`, changelog extraction via [`scripts/extract-release-notes.js`](scripts/extract-release-notes.js), and GitHub Release publishing. |
+| `mc-mod:.github/workflows/build-mod.yml` | Triggered by push to `mc-mod` & tag `mod-v*`: `chiseledTest` + `chiseledBuild` for all 10 JARs, `companion-manifest.json`, and `SHA256SUMS.txt`. |
 
 ---
 
-## 6. Dokumentasi Lanjutan, Lisensi & Aturan Kontribusi
+## 6. Further Documentation, License & Attribution
 
-* **Dokumentasi Arsitektur:** [`docs/README.md`](docs/README.md) • [`docs/c4-architecture.md`](docs/c4-architecture.md) • [`docs/08-developer-guide-and-api.md`](docs/08-developer-guide-and-api.md) • [`AGENTS.md`](AGENTS.md) • [`CONTRIBUTING.md`](CONTRIBUTING.md) • [`SECURITY.md`](SECURITY.md)
-* **Lisensi (`GPL-3.0-or-later`):** Seluruh kode berada di bawah **[GNU General Public License v3.0 or later](LICENSE)** beserta **Pasal 7 Ketentuan Atribusi Tambahan** untuk pencipta asli **`Hafast2008` (Hafiz Noval Rianto / `@2Hafast8`)**. Lihat [`LICENSE`](LICENSE) dan [`NOTICE`](NOTICE) untuk ketentuan copyleft dan aturan fork resmi standar GNU GPL v3.0.
+* **Docs & Guides:** [`docs/README.md`](docs/README.md) • [`docs/c4-architecture.md`](docs/c4-architecture.md) • [`docs/08-developer-guide-and-api.md`](docs/08-developer-guide-and-api.md) • [`AGENTS.md`](AGENTS.md) • [`CONTRIBUTING.md`](CONTRIBUTING.md) • [`SECURITY.md`](SECURITY.md)
+* **License (`GPL-3.0-or-later`):** Licensed under **[GNU General Public License v3.0 or later](LICENSE)** with **Section 7 Additional Terms** crediting original creator **`Hafast2008` (Hafiz Noval Rianto / `@2Hafast8`)**. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE) for copyleft and fork terms.

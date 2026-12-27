@@ -53,8 +53,8 @@ export const SwitchModeModal: React.FC<SwitchModeModalProps> = ({
             <div>
               <h2 className="text-sm font-bold text-nordic-text">
                 {isSwitchingToDefault
-                  ? (t.instances.confirmDefaultTitle || 'Konfirmasi Kembali ke Mode Default')
-                  : (t.instances.confirmContainerTitle || 'Konfirmasi Beralih Wadah Modpack')}
+                  ? (t.instances.confirmDefaultTitle || 'Confirm Switch Back to Default Mode')
+                  : (t.instances.confirmContainerTitle || 'Confirm Switch Modpack Container')}
               </h2>
               <p className="text-[11px] text-nordic-muted">
                 {t.instances.confirmModeSubtitle || 'Validasi perpindahan direktori launcher'}
