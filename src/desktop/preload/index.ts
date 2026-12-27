@@ -635,6 +635,7 @@ export interface DesktopAPI {
       minimizeToTray: boolean;
       overlayKeybind: { key: string; shift: boolean; ctrl: boolean; alt: boolean };
     }>;
+    setLanguage: (lang: 'en' | 'id') => Promise<any>;
     showMainWindow: () => Promise<{ success: boolean }>;
     hideTrayMenu: () => Promise<{ success: boolean }>;
     quit: () => Promise<{ success: boolean }>;
@@ -1044,6 +1045,7 @@ const api: DesktopAPI = {
     setHibernateOnPlay: (enabled: boolean) => ipcRenderer.invoke('app:setHibernateOnPlay', enabled),
     setPreferNativeOverlay: (enabled: boolean) => ipcRenderer.invoke('app:setPreferNativeOverlay', enabled),
     setMinimizeToTray: (enabled: boolean) => ipcRenderer.invoke('app:setMinimizeToTray', enabled),
+    setLanguage: (lang: 'en' | 'id') => ipcRenderer.invoke('app:setLanguage', lang),
     showMainWindow: () => ipcRenderer.invoke('app:showMainWindow'),
     hideTrayMenu: () => ipcRenderer.invoke('app:hideTrayMenu'),
     quit: () => ipcRenderer.invoke('app:quit'),

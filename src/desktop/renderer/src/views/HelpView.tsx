@@ -459,12 +459,12 @@ export const HelpView: React.FC<HelpViewProps> = ({
     try {
       const res = await window.api.instances.openFolder();
       if (res.success) {
-        showNotice(t.help?.openActiveFolderSuccess || 'Direktori game aktif berhasil dibuka.');
+        showNotice(t.help?.openActiveFolderSuccess || 'Active game directory opened.');
       } else {
         showNotice(
           res.error ||
             t.help?.openActiveFolderFailed.replace('{error}', t.common.error) ||
-            'Gagal membuka direktori game.'
+            'Failed to open game directory.'
         );
       }
     } catch (err: any) {
@@ -479,11 +479,11 @@ export const HelpView: React.FC<HelpViewProps> = ({
           <div className="flex items-center space-x-2">
             <HelpCircle className="w-4 h-4 text-emerald-primary shrink-0" />
             <h2 className="text-xs font-semibold text-nordic-text uppercase tracking-wider truncate">
-              {t.help?.title || 'Pusat Bantuan & Dokumentasi'}
+              {t.help?.title || 'Help Center & Documentation'}
             </h2>
           </div>
           <p className="text-[11px] text-nordic-muted truncate">
-            {t.help?.subtitle || 'Panduan fitur Overlay, pengaturan Performa & Custom, FAQ, dan struktur launcher'}
+            {t.help?.subtitle || 'Overlay feature guides, Performance & Custom settings, FAQ, and launcher structure'}
           </p>
         </div>
 
@@ -499,7 +499,7 @@ export const HelpView: React.FC<HelpViewProps> = ({
                 setActiveTab('faq');
               }
             }}
-            placeholder={t.help?.searchPlaceholder || 'Cari solusi kendala, performa, atau kontrol...'}
+            placeholder={t.help?.searchPlaceholder || 'Search troubleshooting, performance, or controls...'}
             className="pl-8 pr-3 py-1.5 bg-obsidian-card border border-obsidian-border rounded text-xs text-nordic-text placeholder-nordic-muted focus:outline-none focus:border-emerald-primary/60 w-full transition-colors"
           />
         </div>
@@ -550,7 +550,7 @@ export const HelpView: React.FC<HelpViewProps> = ({
           }`}
         >
           <Sparkles className="w-3.5 h-3.5 shrink-0" />
-          <span>{t.help?.tabFaq || 'Solusi & Tanya Jawab (FAQ)'}</span>
+          <span>{t.help?.tabFaq || 'Troubleshooting & FAQ'}</span>
         </button>
 
         <button
@@ -562,7 +562,7 @@ export const HelpView: React.FC<HelpViewProps> = ({
           }`}
         >
           <BookOpen className="w-3.5 h-3.5 shrink-0" />
-          <span>{t.help?.tabLauncherGuide || 'Panduan Struktur Launcher'}</span>
+          <span>{t.help?.tabLauncherGuide || 'Launcher Structure Guide'}</span>
         </button>
 
         <button
@@ -574,7 +574,7 @@ export const HelpView: React.FC<HelpViewProps> = ({
           }`}
         >
           <Wrench className="w-3.5 h-3.5 shrink-0" />
-          <span>{t.help?.tabTools || 'Alat Cepat & Pintasan'}</span>
+          <span>{t.help?.tabTools || 'Quick Tools & Shortcuts'}</span>
         </button>
       </div>
 
@@ -709,7 +709,7 @@ export const HelpView: React.FC<HelpViewProps> = ({
                     type="button"
                     onClick={() => {
                       onStartTour();
-                      showNotice(t.help?.tourStartedNotice || 'Tur interaktif dimulai.');
+                      showNotice(t.help?.tourStartedNotice || 'Interactive tour started.');
                     }}
                     className="px-3.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
                     title={t.helpOverlay.replayTourDesc}
@@ -1089,7 +1089,7 @@ export const HelpView: React.FC<HelpViewProps> = ({
 
               <div className="text-[11px] font-mono text-nordic-muted flex items-center gap-2">
                 <span>
-                  {(t.help?.showingSolutions || 'Menampilkan {count} solusi permasalahan umum').replace(
+                  {(t.help?.showingSolutions || 'Showing {count} common solutions').replace(
                     '{count}',
                     String(filteredFaq.length)
                   )}
@@ -1102,7 +1102,7 @@ export const HelpView: React.FC<HelpViewProps> = ({
                     }}
                     className="text-emerald-primary hover:underline cursor-pointer"
                   >
-                    {t.help?.resetSearch || 'Reset Pencarian'}
+                    {t.help?.resetSearch || 'Reset Search'}
                   </button>
                 )}
               </div>
@@ -1110,7 +1110,7 @@ export const HelpView: React.FC<HelpViewProps> = ({
 
             {filteredFaq.length === 0 ? (
               <div className="p-8 text-center border border-dashed border-obsidian-border rounded-lg text-xs text-nordic-muted">
-                {(t.help?.noMatchingTopic || 'Tidak ada topik solusi yang cocok dengan kata kunci "{query}".').replace(
+                {(t.help?.noMatchingTopic || 'No solution topics matched "{query}".').replace(
                   '{query}',
                   searchQuery || faqCategory
                 )}
@@ -1146,7 +1146,7 @@ export const HelpView: React.FC<HelpViewProps> = ({
                     {isExpanded && (
                       <div className="px-4 pb-4 pt-2 border-t border-obsidian-border/60 bg-obsidian-surface/60 space-y-2.5 animate-fade-in">
                         <div className="text-[11px] font-bold text-emerald-primary uppercase tracking-wider">
-                          {t.help?.recommendedSteps || 'Langkah Solusi Rekomendasi:'}
+                          {t.help?.recommendedSteps || 'Recommended Steps:'}
                         </div>
                         <div className="p-3 rounded bg-obsidian-bg border border-emerald-500/20 text-xs text-nordic-text leading-relaxed">
                           {item.solution}
@@ -1174,7 +1174,7 @@ export const HelpView: React.FC<HelpViewProps> = ({
           <div className="flex flex-wrap items-start gap-4">
             <div className="flex-[1_1_200px] min-w-0 space-y-2">
               <div className="text-[11px] font-bold text-nordic-muted uppercase tracking-wider px-1">
-                {t.help?.selectLauncher || 'Pilih Launcher Minecraft'}
+                {t.help?.selectLauncher || 'Select Minecraft Launcher'}
               </div>
               <div className="space-y-1">
                 {launcherGuides.map((launcher) => {
@@ -1216,7 +1216,7 @@ export const HelpView: React.FC<HelpViewProps> = ({
               <div className="space-y-2 text-xs">
                 <div>
                   <span className="text-nordic-muted text-[11px] block">
-                    {t.help?.standardPath || 'Jalur Direktori Standar:'}
+                    {t.help?.standardPath || 'Standard Directory Path:'}
                   </span>
                   <code className="text-emerald-primary font-mono text-xs break-all bg-obsidian-bg px-2 py-1 rounded block mt-0.5 border border-obsidian-border">
                     {activeLauncher.defaultPath}
@@ -1224,7 +1224,7 @@ export const HelpView: React.FC<HelpViewProps> = ({
                 </div>
                 <div>
                   <span className="text-nordic-muted text-[11px] block">
-                    {t.help?.mainConfig || 'Berkas Konfigurasi Utama:'}
+                    {t.help?.mainConfig || 'Primary Config Files:'}
                   </span>
                   <code className="text-nordic-text font-mono text-xs break-all bg-obsidian-bg px-2 py-1 rounded block mt-0.5 border border-obsidian-border">
                     {activeLauncher.configPath}
@@ -1234,7 +1234,7 @@ export const HelpView: React.FC<HelpViewProps> = ({
 
               <div>
                 <span className="text-[11px] font-bold text-nordic-muted uppercase tracking-wider block mb-1.5">
-                  {t.help?.directoryHierarchy || 'Hierarki Arsitektur Berkas:'}
+                  {t.help?.directoryHierarchy || 'Directory Architecture Hierarchy:'}
                 </span>
                 <pre className="p-3.5 rounded bg-obsidian-bg border border-obsidian-border text-xs font-mono text-emerald-300 leading-relaxed overflow-x-auto select-text">
                   {activeLauncher.structure}
@@ -1250,17 +1250,17 @@ export const HelpView: React.FC<HelpViewProps> = ({
               <div className="space-y-1.5">
                 <div className="flex items-center space-x-2 text-emerald-primary font-bold text-xs">
                   <FolderOpen className="w-4 h-4" />
-                  <span>{t.help?.openActiveGameDir || 'Buka Direktori Game Aktif'}</span>
+                  <span>{t.help?.openActiveGameDir || 'Open Active Game Directory'}</span>
                 </div>
                 <p className="text-[11px] text-nordic-muted leading-relaxed">
-                  {t.help?.openActiveGameDirDesc || 'Buka folder direktori instalasi Minecraft yang sedang dikelola saat ini di File Explorer.'}
+                  {t.help?.openActiveGameDirDesc || 'Open the currently managed Minecraft installation directory in File Explorer.'}
                 </p>
               </div>
               <button
                 onClick={handleOpenActiveFolder}
                 className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 rounded bg-obsidian-surface border border-obsidian-border hover:border-emerald-primary/40 text-xs font-semibold text-nordic-text hover:text-emerald-primary transition-colors cursor-pointer"
               >
-                <span>{t.help?.openInExplorer || 'Buka di Explorer'}</span>
+                <span>{t.help?.openInExplorer || 'Open in Explorer'}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -1270,21 +1270,21 @@ export const HelpView: React.FC<HelpViewProps> = ({
                 <div className="space-y-1.5">
                   <div className="flex items-center space-x-2 text-emerald-primary font-bold text-xs">
                     <Sparkles className="w-4 h-4" />
-                    <span>{t.help?.restartTourTitle || 'Mulai Ulang Tur Interaktif'}</span>
+                    <span>{t.help?.restartTourTitle || 'Restart Interactive Tour'}</span>
                   </div>
                   <p className="text-[11px] text-nordic-muted leading-relaxed">
-                    {t.help?.restartTourDesc || 'Jalankan ulang tur panduan interaktif spotlight untuk mempelajari fungsi setiap fitur aplikasi.'}
+                    {t.help?.restartTourDesc || 'Re-run the interactive spotlight tour to learn what each app feature does.'}
                   </p>
                 </div>
                 <button
                   onClick={() => {
                     onStartTour();
-                    showNotice(t.help?.tourStartedNotice || 'Tur interaktif dimulai.');
+                    showNotice(t.help?.tourStartedNotice || 'Interactive tour started.');
                   }}
                   className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 rounded bg-emerald-500/15 border border-emerald-500/40 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/25 transition-colors cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>{t.help?.startAppTour || 'Mulai Tur Aplikasi'}</span>
+                  <span>{t.help?.startAppTour || 'Start App Tour'}</span>
                 </button>
               </div>
             )}
@@ -1293,10 +1293,10 @@ export const HelpView: React.FC<HelpViewProps> = ({
               <div className="space-y-1.5">
                 <div className="flex items-center space-x-2 text-amber-400 font-bold text-xs">
                   <ShieldAlert className="w-4 h-4" />
-                  <span>{t.help?.diagnosticsCenterTitle || 'Pusat Diagnostik & Analisis'}</span>
+                  <span>{t.help?.diagnosticsCenterTitle || 'Diagnostics & Analysis Center'}</span>
                 </div>
                 <p className="text-[11px] text-nordic-muted leading-relaxed">
-                  {t.help?.diagnosticsCenterDesc || 'Periksa file crash report terbaru dan jalankan binary search bisect untuk menemukan mod bermasalah.'}
+                  {t.help?.diagnosticsCenterDesc || 'Inspect the latest crash reports and run binary search bisect to isolate problematic mods.'}
                 </p>
               </div>
               <button
@@ -1305,12 +1305,12 @@ export const HelpView: React.FC<HelpViewProps> = ({
                   if (onOpenDiagnostics) {
                     onOpenDiagnostics();
                   } else {
-                    showNotice(t.help?.openDiagnosticsHint || 'Gunakan tab Diagnostics di navigasi utama untuk analisis crash mendalam.');
+                    showNotice(t.help?.openDiagnosticsHint || 'Use the Diagnostics tab in main navigation for detailed crash analysis.');
                   }
                 }}
                 className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 rounded bg-obsidian-surface border border-obsidian-border hover:border-amber-500/40 text-xs font-semibold text-nordic-text hover:text-amber-400 transition-colors cursor-pointer"
               >
-                <span>{t.help?.openDiagnosticsTab || 'Buka Tab Diagnostics'}</span>
+                <span>{t.help?.openDiagnosticsTab || 'Open Diagnostics Tab'}</span>
               </button>
             </div>
 

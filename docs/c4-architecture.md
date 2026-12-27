@@ -205,6 +205,6 @@ flowchart LR
     DesktopDist --> Builder["electron-builder --win"]
     CliDist --> Builder
 
-    Builder --> NSIS["LoadModer-Setup-2.14.0.exe\n(NSIS Installer + Companion JARs)"]
-    Builder --> Portable["LoadModer-2.14.0-Portable.exe\n(Standalone Portable Executable)"]
+    Builder --> NSIS["LoadModer-Setup-2.14.1.exe\n(NSIS Installer + Companion JARs)"]
+    Builder --> Portable["LoadModer-2.14.1-Portable.exe\n(Standalone Portable Executable)"]
 ```

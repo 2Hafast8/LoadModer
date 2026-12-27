@@ -261,7 +261,7 @@ export const DeleteInstanceModal: React.FC<DeleteInstanceModalProps> = ({
               disabled={deleting}
               className="px-4 py-2 rounded text-xs text-nordic-muted hover:text-nordic-text transition-colors cursor-pointer"
             >
-              {t.modalDeleteInstance?.cancelBtn || 'Batal'}
+              {t.modalDeleteInstance?.cancelBtn || 'Cancel'}
             </button>
             <button
               type="submit"
@@ -272,7 +272,7 @@ export const DeleteInstanceModal: React.FC<DeleteInstanceModalProps> = ({
               <span>
                 {deleting
                   ? t.modalDeleteInstance?.deleting || 'Menghapus...'
-                  : t.modalDeleteInstance?.deleteBtn || 'Hapus Profil Launcher'}
+                  : t.modalDeleteInstance?.deleteBtn || 'Delete Launcher Profile'}
               </span>
             </button>
           </div>

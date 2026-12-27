@@ -276,7 +276,7 @@ export const ConfigurePathsModal: React.FC<ConfigurePathsModalProps> = ({
                 onClick={onClose}
                 className="px-4 py-2 rounded text-xs text-nordic-muted hover:text-nordic-text transition-colors cursor-pointer"
               >
-                Batal
+                {t.common?.cancel || 'Cancel'}
               </button>
               <button
                 type="submit"

@@ -73,7 +73,7 @@ export const EditContainerTypeModal: React.FC<EditContainerTypeModalProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-bold text-nordic-text">
-                {t.instances.editContainerTypeTitle || 'Atur Tipe Profil Wadah'}
+                {t.instances.editContainerTypeTitle || 'Configure Container Profile Type'}
               </h2>
               <p className="text-[11px] text-nordic-muted">
                 {containerName}
@@ -92,7 +92,7 @@ export const EditContainerTypeModal: React.FC<EditContainerTypeModalProps> = ({
         <div className="p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
           <p className="text-xs text-nordic-muted leading-relaxed">
             {t.instances.editContainerTypeDesc ||
-              'Pilih apakah wadah ini diperlakukan sebagai Wadah LoadModer (multi-profile) atau profil eksternal TLauncher TL-Mods.'}
+              'Choose whether this container is treated as a LoadModer Container (multi-profile) or an external TLauncher TL-Mods profile.'}
           </p>
 
           {diagnosisReason && (
@@ -128,7 +128,7 @@ export const EditContainerTypeModal: React.FC<EditContainerTypeModalProps> = ({
                   </div>
                   <div>
                     <h3 className="text-xs font-bold text-nordic-text">
-                      {t.instances.typeLoadModerLabel || 'Wadah LoadModer (Multi-Profile)'}
+                      {t.instances.typeLoadModerLabel || 'LoadModer Container (Multi-Profile)'}
                     </h3>
                     <p className="text-[11px] text-nordic-muted mt-1 leading-relaxed">
                       {t.instances.typeLoadModerDesc ||
@@ -205,7 +205,7 @@ export const EditContainerTypeModal: React.FC<EditContainerTypeModalProps> = ({
             disabled={saving}
             className="px-3.5 py-1.5 rounded text-xs font-medium text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover transition-colors cursor-pointer"
           >
-            {t.common?.cancel || 'Batal'}
+            {t.common?.cancel || 'Cancel'}
           </button>
           <button
             type="button"
@@ -221,7 +221,7 @@ export const EditContainerTypeModal: React.FC<EditContainerTypeModalProps> = ({
             ) : (
               <>
                 <Check className="w-3.5 h-3.5" />
-                <span>{t.common?.save || 'Simpan Perubahan'}</span>
+                <span>{t.common?.save || 'Save Changes'}</span>
               </>
             )}
           </button>

@@ -6,6 +6,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { ZipArchive } from 'archiver';
 import { APP_VERSION, USER_AGENT } from '../../constants.js';
+import { mainTr } from './desktopSettings.js';
 
 function computeSha256(filePath: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -417,7 +418,10 @@ async function resolveArtifactToLocalFile(
     return artifact.localPath;
   }
   if (!artifact.downloadUrl) {
-    throw new Error(`Berkas Companion Mod ${artifact.fileName} tidak tersedia secara lokal maupun online.`);
+    throw new Error(mainTr(
+      `Companion Mod file ${artifact.fileName} is not available locally or online.`,
+      `Berkas Companion Mod ${artifact.fileName} tidak tersedia secara lokal maupun online.`
+    ));
   }
 
   await mkdir(tempDir, { recursive: true });
@@ -426,7 +430,10 @@ async function resolveArtifactToLocalFile(
 
   const res = await fetch(artifact.downloadUrl, { headers: { 'User-Agent': USER_AGENT } });
   if (!res.ok || !res.body) {
-    throw new Error(`Gagal mengunduh ${artifact.fileName} (HTTP ${res.status})`);
+    throw new Error(mainTr(
+      `Failed to download ${artifact.fileName} (HTTP ${res.status})`,
+      `Gagal mengunduh ${artifact.fileName} (HTTP ${res.status})`
+    ));
   }
 
   try {
@@ -440,7 +447,10 @@ async function resolveArtifactToLocalFile(
     const actual = await computeSha256(partPath);
     if (actual.toLowerCase() !== artifact.sha256.toLowerCase()) {
       await rm(partPath, { force: true }).catch(() => {});
-      throw new Error('Verifikasi checksum SHA-256 Companion Mod gagal.');
+      throw new Error(mainTr(
+        'Companion Mod SHA-256 checksum verification failed.',
+        'Verifikasi checksum SHA-256 Companion Mod gagal.'
+      ));
     }
   }
 
@@ -489,24 +499,44 @@ export async function exportCompanionModZip(
     const jarPath = await resolveArtifactToLocalFile(artifact, tempDir);
     await mkdir(path.dirname(destZipPath), { recursive: true });
 
-    const guideText = [
-      `LoadModer Companion Mod — Paket In-Game Overlay (v${artifact.modVersion})`,
-      `Target: ${artifact.supportedVersionNote}`,
-      `Aplikasi LoadModer Desktop: v${APP_VERSION}`,
-      '',
-      'CARA PEMASANGAN MANUAL:',
-      `1. Ekstrak berkas "${artifact.fileName}" dari dalam arsip .zip ini.`,
-      '2. Salin berkas .jar tersebut ke folder "mods/" pada instance Minecraft Anda.',
-      '   (Contoh: %appdata%\\.minecraft\\mods\\)',
-      '3. Pastikan LoadModer Desktop sedang berjalan (boleh diminimalkan ke System Tray).',
-      '4. Jalankan Minecraft dan tekan Shift + Tab (atau keybind kustom Anda) untuk membuka In-Game Overlay!',
-      '',
-      'PENGATURAN IN-GAME & KOMPATIBILITAS:',
-      '- Mendukung multi-loader: Fabric / Quilt (1.20.1 - 26.4.1), NeoForge (1.21.1 - 26.4.1), dan Forge (1.20.1).',
-      '- Kompatibel dengan Sodium, Iris Shaders, Embeddium, Rubidium, Oculus & Mod Menu.',
-      '- Pengaturan in-game tersedia di Sodium Video Settings -> LoadModer, Mod Menu (Fabric), Mods -> Config (NeoForge/Forge), atau Options -> LoadModer...',
-      '',
-    ].join('\r\n');
+    const guideText = mainTr(
+      [
+        `LoadModer Companion Mod — In-Game Overlay Package (v${artifact.modVersion})`,
+        `Target: ${artifact.supportedVersionNote}`,
+        `LoadModer Desktop App: v${APP_VERSION}`,
+        '',
+        'MANUAL INSTALLATION:',
+        `1. Extract "${artifact.fileName}" from this .zip archive.`,
+        '2. Copy the .jar file into your Minecraft instance "mods/" folder.',
+        '   (Example: %appdata%\\.minecraft\\mods\\)',
+        '3. Make sure LoadModer Desktop is running (minimized to System Tray is fine).',
+        '4. Launch Minecraft and press Shift + Tab (or your custom keybind) to open the In-Game Overlay!',
+        '',
+        'IN-GAME SETTINGS & COMPATIBILITY:',
+        '- Multi-loader support: Fabric / Quilt (1.20.1 - 26.4.1), NeoForge (1.21.1 - 26.4.1), and Forge (1.20.1).',
+        '- Compatible with Sodium, Iris Shaders, Embeddium, Rubidium, Oculus & Mod Menu.',
+        '- In-game settings are available in Sodium Video Settings -> LoadModer, Mod Menu (Fabric), Mods -> Config (NeoForge/Forge), or Options -> LoadModer...',
+        '',
+      ].join('\r\n'),
+      [
+        `LoadModer Companion Mod — Paket In-Game Overlay (v${artifact.modVersion})`,
+        `Target: ${artifact.supportedVersionNote}`,
+        `Aplikasi LoadModer Desktop: v${APP_VERSION}`,
+        '',
+        'CARA PEMASANGAN MANUAL:',
+        `1. Ekstrak berkas "${artifact.fileName}" dari dalam arsip .zip ini.`,
+        '2. Salin berkas .jar tersebut ke folder "mods/" pada instance Minecraft Anda.',
+        '   (Contoh: %appdata%\\.minecraft\\mods\\)',
+        '3. Pastikan LoadModer Desktop sedang berjalan (boleh diminimalkan ke System Tray).',
+        '4. Jalankan Minecraft dan tekan Shift + Tab (atau keybind kustom Anda) untuk membuka In-Game Overlay!',
+        '',
+        'PENGATURAN IN-GAME & KOMPATIBILITAS:',
+        '- Mendukung multi-loader: Fabric / Quilt (1.20.1 - 26.4.1), NeoForge (1.21.1 - 26.4.1), dan Forge (1.20.1).',
+        '- Kompatibel dengan Sodium, Iris Shaders, Embeddium, Rubidium, Oculus & Mod Menu.',
+        '- Pengaturan in-game tersedia di Sodium Video Settings -> LoadModer, Mod Menu (Fabric), Mods -> Config (NeoForge/Forge), atau Options -> LoadModer...',
+        '',
+      ].join('\r\n')
+    );
 
     await new Promise<void>((resolve, reject) => {
       const output = createWriteStream(destZipPath);
@@ -518,7 +548,7 @@ export async function exportCompanionModZip(
 
       archive.pipe(output);
       archive.file(jarPath, { name: artifact.fileName });
-      archive.append(guideText, { name: 'CARA-PASANG-OVERLAY.txt' });
+      archive.append(guideText, { name: mainTr('HOW-TO-INSTALL-OVERLAY.txt', 'CARA-PASANG-OVERLAY.txt') });
       void archive.finalize();
     });
 

@@ -345,8 +345,10 @@ export class NativeOverlayWindow {
     if (this.active && this.overlayVisible) {
       this.win.setContentProtection(this.contentProtected);
       this.applyBounds();
+      this.win.setAlwaysOnTop(true, "screen-saver");
       this.win.setIgnoreMouseEvents(false);
       this.win.show();
+      this.win.moveTop();
       this.win.focus();
     } else {
       this.hide();

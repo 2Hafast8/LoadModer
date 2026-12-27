@@ -137,7 +137,7 @@ export const EditVersionLoaderModal: React.FC<EditVersionLoaderModalProps> = ({
             onClose();
           }, 1500);
         } else {
-          setErrorMessage(res.error || t.modalVersion?.syncFailed || 'Gagal mengubah profil versi.');
+          setErrorMessage(res.error || t.modalVersion?.syncFailed || 'Failed to change version profile.');
           setLoading(false);
         }
       } else {
@@ -157,7 +157,7 @@ export const EditVersionLoaderModal: React.FC<EditVersionLoaderModalProps> = ({
             onClose();
           }, 1200);
         } else {
-          setErrorMessage(res.error || t.modalVersion?.configFailed || 'Gagal memperbarui konfigurasi.');
+          setErrorMessage(res.error || t.modalVersion?.configFailed || 'Failed to update configuration.');
           setLoading(false);
         }
       }

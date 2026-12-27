@@ -30,7 +30,7 @@ Dokumen ini menjelaskan alasan teknis, pertimbangan arsitektur, dan kurasi pusta
 │ Normalisasi Path      │ pathe                               │
 │ State Lockfile        │ write-file-atomic                   │
 │ File Watcher          │ node:fs native watch + debounce     │
-│ Pengujian Otomatis    │ vitest (438 tests / 57 files)       │
+│ Pengujian Otomatis    │ vitest (440 tests / 58 files)       │
 │ Bundler & Kompilasi   │ tsup (esbuild engine)               │
 └───────────────────────┴─────────────────────────────────────┘
 ```
@@ -43,7 +43,7 @@ Dokumen ini menjelaskan alasan teknis, pertimbangan arsitektur, dan kurasi pusta
 * **Electron 32**: Menyediakan isolasi proses yang aman antara Node.js main process dan renderer browser via `contextBridge` di preload script (`src/desktop/preload/index.ts`). Renderer tidak memiliki akses langsung ke filesystem mentah tanpa melalui IPC type-safe.
 * **React 19**: Menyediakan arsitektur komponen modular untuk dashboard desktop, state management reaktif, dan performa perenderan tinggi untuk daftar ratusan mod.
 * **Vite 5**: Mengompilasi kode renderer React dengan Hot Module Replacement (HMR) berkecepatan tinggi dan menghasilkan bundle produksi yang sangat teroptimasi.
-* **electron-builder**: Mengompilasi aplikasi desktop menjadi standalone executable Windows (`.exe`) dalam format instalasi NSIS (`LoadModer-Setup-2.14.0.exe`) dan versi portabel mandiri (`LoadModer-2.14.0-Portable.exe`), termasuk bundling ke-10 JAR Companion Mod di `resources/companion-mods/`.
+* **electron-builder**: Mengompilasi aplikasi desktop menjadi standalone executable Windows (`.exe`) dalam format instalasi NSIS (`LoadModer-Setup-2.14.1.exe`) dan versi portabel mandiri (`LoadModer-2.14.1-Portable.exe`), termasuk bundling ke-10 JAR Companion Mod di `resources/companion-mods/`.
 
 ### B. CLI Router: `commander`
 * Waktu cold-start sangat cepat (< 50ms), lebih efisien dibanding framework CLI berat.
@@ -81,7 +81,7 @@ Dokumen ini menjelaskan alasan teknis, pertimbangan arsitektur, dan kurasi pusta
 
 ### J. Test Runner: `vitest`
 * Eksekusi pengujian TypeScript instan tanpa tahap kompilasi terpisah.
-* Menjalankan 438 unit & integration tests pada 57 test files dengan waktu eksekusi cepat dan deterministik.
+* Menjalankan 440 unit & integration tests pada 58 test files dengan waktu eksekusi cepat dan deterministik.
 
 ---
 
@@ -90,7 +90,7 @@ Dokumen ini menjelaskan alasan teknis, pertimbangan arsitektur, dan kurasi pusta
 ```json
 {
   "name": "loadmoder",
-  "version": "2.14.0",
+  "version": "2.14.1",
   "description": "High-performance Minecraft mod, modpack & fullscreen In-Game Overlay manager (CLI + Desktop)",
   "license": "GPL-3.0-or-later",
   "type": "module",

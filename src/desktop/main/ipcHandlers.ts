@@ -134,6 +134,7 @@ import {
   getCachedHardwareProfile,
   isDesktopSettingsLoaded,
   loadDesktopSettings,
+  mainTr,
   normalizeChatHistoryConfig,
   normalizeCompatSettings,
   normalizeHudPinConfig,
@@ -636,7 +637,7 @@ async function computeInstanceStatus(active: any) {
       await assertMinecraftNotRunning("berpindah mode instance");
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
-      if (!active?.rootDir) throw new Error('Tidak ada instance launcher yang aktif');
+      if (!active?.rootDir) throw new Error(mainTr('No active launcher instance', 'Tidak ada instance launcher yang aktif'));
 
       const baseDir = active.rootDir;
       if (mode === 'default') {
@@ -648,7 +649,7 @@ async function computeInstanceStatus(active: any) {
         const containers = await ModpackProfileManager.discoverClientContainers(baseDir, active.launcher);
         const targetContainer = containers.find((c) => c.containerName === containerName) ?? containers[0];
         if (!targetContainer) {
-          throw new Error(`Wadah modpack "${containerName}" tidak ditemukan.`);
+          throw new Error(mainTr(`Modpack container "${containerName}" not found.`, `Wadah modpack "${containerName}" tidak ditemukan.`));
         }
         if (targetContainer.isTLMods) {
           await ModpackProfileManager.ensureTLModsProfile(targetContainer.containerDir);
@@ -688,11 +689,11 @@ async function computeInstanceStatus(active: any) {
 
   ipcMain.handle('instances:setContainerType', async (_event, containerDir: string, type: 'loadmoder' | 'tlmods') => {
     try {
-      if (!containerDir) throw new Error('Direktori wadah tidak boleh kosong');
+      if (!containerDir) throw new Error(mainTr('Container directory cannot be empty', 'Direktori wadah tidak boleh kosong'));
       await ModpackProfileManager.setContainerType(containerDir, type);
       return { success: true };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Gagal mengubah tipe wadah' };
+      return { success: false, error: err?.message || mainTr('Failed to change container type', 'Gagal mengubah tipe wadah') };
     }
   });
 
@@ -701,7 +702,7 @@ async function computeInstanceStatus(active: any) {
       await instanceConfig.load();
       const cfg = instanceConfig.get();
       const target = cfg.instances[instanceId];
-      if (!target) throw new Error(`Instance "${instanceId}" tidak ditemukan`);
+      if (!target) throw new Error(mainTr(`Instance "${instanceId}" not found`, `Instance "${instanceId}" tidak ditemukan`));
 
       if (updates.name) target.name = updates.name.trim();
       if (updates.loader) target.loader = updates.loader as LoaderType;
@@ -718,7 +719,7 @@ async function computeInstanceStatus(active: any) {
     try {
       await instanceConfig.load();
       const activeKey = instanceConfig.get().activeInstance;
-      if (!activeKey) throw new Error('Tidak ada instance launcher aktif');
+      if (!activeKey) throw new Error(mainTr('No active launcher instance', 'Tidak ada instance launcher aktif'));
 
       const result = await profileSnapshotManager.switchProfile(activeKey, loader, gameVersion);
       const active = instanceConfig.getActiveInstance();
@@ -774,7 +775,7 @@ async function computeInstanceStatus(active: any) {
       await assertMinecraftNotRunning("memulihkan baseline");
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
-      if (!active?.rootDir) throw new Error('Tidak ada instance aktif');
+      if (!active?.rootDir) throw new Error(mainTr('No active instance', 'Tidak ada instance aktif'));
 
       const targetDir = active.mode === 'modpack' && active.modsDir ? path.dirname(active.modsDir) : active.rootDir;
       const restoredCount = await BaselineManager.restoreBaseline(targetDir);
@@ -822,7 +823,7 @@ async function computeInstanceStatus(active: any) {
       const win = BrowserWindow.fromWebContents(event.sender);
       const res = await showOpenDialogSafe(win, {
         properties: ['openDirectory'],
-        title: 'Pilih Folder .minecraft atau Launcher Instance',
+        title: mainTr('Select .minecraft or Launcher Instance Folder', 'Pilih Folder .minecraft atau Launcher Instance'),
       });
       if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
         win.webContents.focus();
@@ -914,7 +915,7 @@ async function computeInstanceStatus(active: any) {
       }
     ) => {
       try {
-        await assertMinecraftNotRunning("memperbarui jalur direktori");
+        await assertMinecraftNotRunning(mainTr('update directory paths', 'memperbarui jalur direktori'));
         await instanceConfig.load();
         instanceConfig.updateCustomPaths(instanceId, paths);
         await instanceConfig.save();
@@ -940,7 +941,7 @@ async function computeInstanceStatus(active: any) {
       const win = BrowserWindow.fromWebContents(event.sender);
       const res = await showOpenDialogSafe(win, {
         properties: ['openDirectory'],
-        title: title ?? 'Pilih Direktori',
+        title: title ?? mainTr('Select Directory', 'Pilih Direktori'),
       });
       if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
         win.webContents.focus();
@@ -962,7 +963,7 @@ async function computeInstanceStatus(active: any) {
         const active = instanceConfig.getActiveInstance();
         folderToOpen = active?.rootDir;
       }
-      if (!folderToOpen) throw new Error('Direktori instance belum ditentukan');
+      if (!folderToOpen) throw new Error(mainTr('Instance directory not configured', 'Direktori instance belum ditentukan'));
       const resolved = path.resolve(folderToOpen);
       const info = await stat(resolved).catch(() => null);
       if (!info || !info.isDirectory()) {
@@ -1083,7 +1084,7 @@ async function computeInstanceStatus(active: any) {
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
       const modsDir = customDir ?? active?.modsDir;
-      if (!modsDir) throw new Error('Folder mods belum ditentukan');
+      if (!modsDir) throw new Error(mainTr('Mods folder not configured', 'Folder mods belum ditentukan'));
 
       const activeJarName = fileName.replace(/\.disabled$/i, '');
       const overlayConnected = desktopOverlayService.getStatus().connectedClients > 0;
@@ -1160,11 +1161,11 @@ async function computeInstanceStatus(active: any) {
       try {
         const overlayConnected = desktopOverlayService.getStatus().connectedClients > 0;
         if (!overlayConnected) {
-          await assertMinecraftNotRunning("menghapus berkas");
+          await assertMinecraftNotRunning(mainTr('delete files', 'menghapus berkas'));
         }
         await instanceConfig.load();
         const active = instanceConfig.getActiveInstance();
-        if (!active?.rootDir) throw new Error('Instance belum ditentukan');
+        if (!active?.rootDir) throw new Error(mainTr('Instance not configured', 'Instance belum ditentukan'));
 
         const baseDir =
           active.mode === 'modpack' && active.modsDir
@@ -1288,13 +1289,13 @@ async function computeInstanceStatus(active: any) {
   ipcMain.handle('mods:installDroppedFiles', async (_event, filePaths: string[]) => {
     try {
       if (!Array.isArray(filePaths) || filePaths.length === 0) {
-        return { success: false, error: 'Tidak ada berkas yang diterima' };
+        return { success: false, error: mainTr('No files received', 'Tidak ada berkas yang diterima') };
       }
 
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
       if (!active?.rootDir || !active?.modsDir) {
-        return { success: false, error: 'Tidak ada instance Minecraft aktif yang dipilih' };
+        return { success: false, error: mainTr('No active Minecraft instance selected', 'Tidak ada instance Minecraft aktif yang dipilih') };
       }
 
       const baseDir =
@@ -1326,13 +1327,13 @@ async function computeInstanceStatus(active: any) {
     const tempFilePaths: string[] = [];
     try {
       if (!Array.isArray(files) || files.length === 0) {
-        return { success: false, error: 'Tidak ada berkas yang diterima' };
+        return { success: false, error: mainTr('No files received', 'Tidak ada berkas yang diterima') };
       }
 
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
       if (!active?.rootDir || !active?.modsDir) {
-        return { success: false, error: 'Tidak ada instance Minecraft aktif yang dipilih' };
+        return { success: false, error: mainTr('No active Minecraft instance selected', 'Tidak ada instance Minecraft aktif yang dipilih') };
       }
 
       const tempDropDir = path.join(os.tmpdir(), 'loadmoder-dropped');
@@ -1343,7 +1344,7 @@ async function computeInstanceStatus(active: any) {
         const buf = Buffer.from(item.buffer);
         totalBytes += buf.byteLength;
         if (buf.byteLength > MAX_DROPPED_FILE_BYTES || totalBytes > MAX_DROPPED_FILE_BYTES) {
-          throw new Error('Ukuran berkas melebihi batas maksimum 256 MB');
+          throw new Error(mainTr('File size exceeds the 256 MB maximum limit', 'Ukuran berkas melebihi batas maksimum 256 MB'));
         }
         const safeName = sanitizeDroppedFilename(item.name, 'dropped-mod.jar');
         const tempPath = path.join(tempDropDir, `${Date.now()}-${Math.random().toString(36).slice(2, 6)}-${safeName}`);
@@ -1385,13 +1386,13 @@ async function computeInstanceStatus(active: any) {
     let tempPath: string | null = null;
     try {
       if (!url || typeof url !== 'string') {
-        return { success: false, error: 'Tautan URL tidak valid' };
+        return { success: false, error: mainTr('Invalid URL link', 'Tautan URL tidak valid') };
       }
 
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
       if (!active?.rootDir || !active?.modsDir) {
-        return { success: false, error: 'Tidak ada instance Minecraft aktif yang dipilih' };
+        return { success: false, error: mainTr('No active Minecraft instance selected', 'Tidak ada instance Minecraft aktif yang dipilih') };
       }
 
       const parsedUrl = new URL(url);
@@ -1409,7 +1410,7 @@ async function computeInstanceStatus(active: any) {
 
       const resp = await fetch(parsedUrl.toString(), { headers: { 'User-Agent': USER_AGENT } });
       if (!resp.ok || !resp.body) {
-        throw new Error(`Gagal mengunduh berkas dari URL (HTTP ${resp.status})`);
+        throw new Error(mainTr(`Failed to download file from URL (HTTP ${resp.status})`, `Gagal mengunduh berkas dari URL (HTTP ${resp.status})`));
       }
 
       const contentLength = Number(resp.headers.get('content-length') || 0);
@@ -1609,7 +1610,7 @@ async function computeInstanceStatus(active: any) {
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
       if (!active?.rootDir || !active?.modsDir || !active?.gameVersion || !active?.loader) {
-        throw new Error('Instance belum lengkap');
+        throw new Error(mainTr('Instance configuration is incomplete', 'Instance belum lengkap'));
       }
 
       const normalizedCurrent = currentFile.replace(/\\/g, '/');
@@ -1622,13 +1623,13 @@ async function computeInstanceStatus(active: any) {
       );
 
       const nextVer = latestMap[sha1];
-      if (!nextVer) throw new Error('Tidak ada versi pembaruan');
+      if (!nextVer) throw new Error(mainTr('No update version available', 'Tidak ada versi pembaruan'));
 
       const nextFile = nextVer.files.find((f: any) => f.primary) ?? nextVer.files[0];
-      if (!nextFile) throw new Error('Berkas unduhan tidak ditemukan');
+      if (!nextFile) throw new Error(mainTr('Download file not found', 'Berkas unduhan tidak ditemukan'));
 
       if (!nextFile.hashes?.sha512) {
-        throw new Error(`Berkas ${nextFile.filename} tidak memiliki hash SHA-512.`);
+        throw new Error(mainTr(`File ${nextFile.filename} is missing a SHA-512 hash.`, `Berkas ${nextFile.filename} tidak memiliki hash SHA-512.`));
       }
 
       const safeNext = path.basename(nextFile.filename);
@@ -1773,7 +1774,7 @@ async function computeInstanceStatus(active: any) {
       desktopOverlayService.notifyRenderer('mods:changed');
       desktopOverlayService.notifyRenderer('instances:changed');
 
-      return { success: true, message: `Berhasil memperbarui ke ${path.basename(destPath)}${liveNote}` };
+      return { success: true, message: mainTr(`Successfully updated to ${path.basename(destPath)}${liveNote}`, `Berhasil memperbarui ke ${path.basename(destPath)}${liveNote}`) };
     } catch (err: any) {
       return { success: false, error: err.message };
     }
@@ -1785,7 +1786,7 @@ async function computeInstanceStatus(active: any) {
       const activeKey = instanceConfig.get().activeInstance;
       const active = instanceConfig.getActiveInstance();
       if (!active?.rootDir || !active?.modsDir || !activeKey) {
-        throw new Error('Tidak ada instance Minecraft aktif yang dipilih');
+        throw new Error(mainTr('No active Minecraft instance selected', 'Tidak ada instance Minecraft aktif yang dipilih'));
       }
 
       let gameVersion = active.gameVersion;
@@ -1899,7 +1900,7 @@ async function computeInstanceStatus(active: any) {
       for (const up of updates) {
         try {
           if (!up.nextFile.hashes?.sha512) {
-            throw new Error(`Berkas ${up.nextFile.filename} tidak memiliki hash SHA-512.`);
+            throw new Error(mainTr(`File ${up.nextFile.filename} is missing a SHA-512 hash.`, `Berkas ${up.nextFile.filename} tidak memiliki hash SHA-512.`));
           }
 
           const safeNext = path.basename(up.nextFile.filename);
@@ -2021,7 +2022,7 @@ async function computeInstanceStatus(active: any) {
         } catch (itemErr: any) {
           errors.push({
             filename: up.current,
-            error: itemErr.message || 'Gagal memperbarui berkas',
+            error: itemErr.message || mainTr('Failed to update file', 'Gagal memperbarui berkas'),
           });
         }
       }
@@ -2141,7 +2142,7 @@ async function computeInstanceStatus(active: any) {
         await instanceConfig.load();
         const active = instanceConfig.getActiveInstance();
         if (!active?.rootDir) {
-          throw new Error('Silakan pilih instance aktif terlebih dahulu di tab Instances.');
+          throw new Error(mainTr('Please select an active instance in the Instances tab first.', 'Silakan pilih instance aktif terlebih dahulu di tab Instances.'));
         }
 
         const activeKey = instanceConfig.get().activeInstance;
@@ -2181,7 +2182,10 @@ async function computeInstanceStatus(active: any) {
           if (!caps.supportsModpack) {
             throw new Error(
               caps.incompatibilityReason ??
+              mainTr(
+              `Launcher "${active.launcher}" does not support the .mrpack format directly. Use a third-party launcher such as TLauncher or Legacy Launcher for modpacks.`,
               `Launcher "${active.launcher}" tidak mendukung format .mrpack secara langsung. Gunakan launcher pihak ketiga seperti TLauncher atau Legacy Launcher untuk modpack.`
+            )
             );
           }
 
@@ -2195,13 +2199,13 @@ async function computeInstanceStatus(active: any) {
             });
 
             if (!versions || versions.length === 0) {
-              throw new Error(`Tidak ditemukan versi modpack yang cocok untuk ${slugOrId}`);
+              throw new Error(mainTr(`No compatible modpack version found for ${slugOrId}`, `Tidak ditemukan versi modpack yang cocok untuk ${slugOrId}`));
             }
             targetVersion = versions[0];
           }
 
           const primaryFile = targetVersion.files.find((f: any) => f.primary) ?? targetVersion.files[0];
-          if (!primaryFile) throw new Error('Tidak ada berkas unduhan modpack (.mrpack) yang valid');
+          if (!primaryFile) throw new Error(mainTr('No valid modpack (.mrpack) download file found', 'Tidak ada berkas unduhan modpack (.mrpack) yang valid'));
           const safeFilename = path.basename(primaryFile.filename);
 
           const tempDir = path.join(active.rootDir, '.loadmoder', 'temp');
@@ -2323,7 +2327,10 @@ async function computeInstanceStatus(active: any) {
 
           return {
             success: true,
-            message: `Modpack "${packLabel}" berhasil dipasang & diaktifkan di wadah ${container.containerName} (${unpackResult.installedFiles.length} berkas diproses).`,
+            message: mainTr(
+              `Modpack "${packLabel}" installed & activated in container ${container.containerName} (${unpackResult.installedFiles.length} files processed).`,
+              `Modpack "${packLabel}" berhasil dipasang & diaktifkan di wadah ${container.containerName} (${unpackResult.installedFiles.length} berkas diproses).`
+            ),
           };
         }
 
@@ -2338,7 +2345,7 @@ async function computeInstanceStatus(active: any) {
             targetVersion = await modrinthClient.getVersion(options.versionId);
           } else {
             const versions = await modrinthClient.getProjectVersions(slugOrId, {});
-            if (!versions || versions.length === 0) throw new Error('Versi shader tidak ditemukan');
+            if (!versions || versions.length === 0) throw new Error(mainTr('Shader version not found', 'Versi shader tidak ditemukan'));
             targetVersion = versions[0];
           }
 
@@ -2400,7 +2407,7 @@ async function computeInstanceStatus(active: any) {
             targetVersion = await modrinthClient.getVersion(options.versionId);
           } else {
             const versions = await modrinthClient.getProjectVersions(slugOrId, {});
-            if (!versions || versions.length === 0) throw new Error('Versi resource pack tidak ditemukan');
+            if (!versions || versions.length === 0) throw new Error(mainTr('Resource pack version not found', 'Versi resource pack tidak ditemukan'));
             targetVersion = versions[0];
           }
 
@@ -2464,7 +2471,10 @@ async function computeInstanceStatus(active: any) {
             (instanceLoader === 'fabric' && requestedLoader === 'quilt');
           if (!isCompatible) {
             throw new Error(
-              `Tidak Kompatibel: Anda mencoba memasang mod untuk loader ${requestedLoader.toUpperCase()}, tetapi instance aktif menggunakan ${instanceLoader.toUpperCase()}.`
+              mainTr(
+                `Incompatible: You tried installing a mod for ${requestedLoader.toUpperCase()}, but the active instance uses ${instanceLoader.toUpperCase()}.`,
+                `Tidak Kompatibel: Anda mencoba memasang mod untuk loader ${requestedLoader.toUpperCase()}, tetapi instance aktif menggunakan ${instanceLoader.toUpperCase()}.`
+              )
             );
           }
         }
@@ -2484,7 +2494,10 @@ async function computeInstanceStatus(active: any) {
             const infoLoader = effectiveLoader ? `loader ${effectiveLoader.toUpperCase()}` : 'loader apapun';
             const infoVer = effectiveGameVersion ? `Minecraft ${effectiveGameVersion}` : 'versi apapun';
             throw new Error(
-              `Tidak ditemukan versi yang cocok untuk "${slugOrId}" pada ${infoVer} dengan ${infoLoader}.`
+              mainTr(
+                `No compatible version found for "${slugOrId}" on ${infoVer} with ${infoLoader}.`,
+                `Tidak ditemukan versi yang cocok untuk "${slugOrId}" pada ${infoVer} dengan ${infoLoader}.`
+              )
             );
           }
           targetVersion = versions.find((v: any) => v.version_type === 'release') ?? versions[0];
@@ -2498,7 +2511,10 @@ async function computeInstanceStatus(active: any) {
 
           if (!isLoaderMatch) {
             throw new Error(
-              `Tidak Kompatibel: Mod "${targetVersion.name || slugOrId}" (${versionLoaders.join(', ')}) tidak cocok untuk loader instance aktif (${effectiveLoader.toUpperCase()}).`
+              mainTr(
+                `Incompatible: Mod "${targetVersion.name || slugOrId}" (${versionLoaders.join(', ')}) does not match the active instance loader (${effectiveLoader.toUpperCase()}).`,
+                `Tidak Kompatibel: Mod "${targetVersion.name || slugOrId}" (${versionLoaders.join(', ')}) tidak cocok untuk loader instance aktif (${effectiveLoader.toUpperCase()}).`
+              )
             );
           }
         }
@@ -2507,13 +2523,16 @@ async function computeInstanceStatus(active: any) {
           const isGameVerMatch = targetVersion.game_versions.includes(effectiveGameVersion);
           if (!isGameVerMatch) {
             throw new Error(
-              `Tidak Kompatibel: Mod "${targetVersion.name || slugOrId}" mendukung versi (${targetVersion.game_versions.join(', ')}), tidak cocok untuk Minecraft instance aktif (${effectiveGameVersion}).`
+              mainTr(
+                `Incompatible: Mod "${targetVersion.name || slugOrId}" supports (${targetVersion.game_versions.join(', ')}), which does not match active Minecraft (${effectiveGameVersion}).`,
+                `Tidak Kompatibel: Mod "${targetVersion.name || slugOrId}" mendukung versi (${targetVersion.game_versions.join(', ')}), tidak cocok untuk Minecraft instance aktif (${effectiveGameVersion}).`
+              )
             );
           }
         }
 
         const primaryFile = targetVersion.files.find((f: any) => f.primary) ?? targetVersion.files[0];
-        if (!primaryFile) throw new Error('Tidak ada berkas unduhan pada versi ini.');
+        if (!primaryFile) throw new Error(mainTr('No downloadable file found for this version.', 'Tidak ada berkas unduhan pada versi ini.'));
 
         const safeDest = path.basename(primaryFile.filename);
         const destPath = path.join(active.modsDir, safeDest);
@@ -2531,7 +2550,10 @@ async function computeInstanceStatus(active: any) {
             const conflict = graph.findMod(incId);
             if (conflict) {
               throw new Error(
-                `Bentrok: Mod "${targetVersion.name || slugOrId}" tidak kompatibel dengan "${conflict.entry.filename}" yang sudah terpasang.`
+                mainTr(
+                  `Conflict: Mod "${targetVersion.name || slugOrId}" is incompatible with installed "${conflict.entry.filename}".`,
+                  `Bentrok: Mod "${targetVersion.name || slugOrId}" tidak kompatibel dengan "${conflict.entry.filename}" yang sudah terpasang.`
+                )
               );
             }
           }
@@ -2540,7 +2562,10 @@ async function computeInstanceStatus(active: any) {
         const reverseConflicts = graph.checkIncompatibilities([targetVersion.project_id, slugOrId]);
         if (reverseConflicts.length > 0) {
           throw new Error(
-            `Bentrok: Mod "${reverseConflicts.join(', ')}" yang sudah terpasang menyatakan tidak kompatibel dengan mod ini.`
+            mainTr(
+              `Conflict: Installed mod(s) "${reverseConflicts.join(', ')}" report incompatibility with this mod.`,
+              `Bentrok: Mod "${reverseConflicts.join(', ')}" yang sudah terpasang menyatakan tidak kompatibel dengan mod ini.`
+            )
           );
         }
 
@@ -2549,7 +2574,10 @@ async function computeInstanceStatus(active: any) {
           if (existingMod.entry.versionId === targetVersion.id || existingMod.entry.filename === safeDest) {
             return {
               success: false,
-              error: `Mod "${existingMod.entry.filename}" dengan versi yang sama sudah terpasang di instance ini.`,
+              error: mainTr(
+                `Mod "${existingMod.entry.filename}" with the same version is already installed in this instance.`,
+                `Mod "${existingMod.entry.filename}" dengan versi yang sama sudah terpasang di instance ini.`
+              ),
             };
           }
           const oldPath = path.join(active.modsDir, existingMod.entry.filename);
@@ -2646,7 +2674,7 @@ async function computeInstanceStatus(active: any) {
               ? ' • Dikirim ke Companion Mod (Homescreen Hot-Swap).'
               : ' • Masuk Staged Queue (akan diterapkan di Homescreen).'
             : '';
-        return { success: true, message: `Berhasil menginstal ${safeDest}${depMsg}${liveNote}` };
+        return { success: true, message: mainTr(`Successfully installed ${safeDest}${depMsg}${liveNote}`, `Berhasil menginstal ${safeDest}${depMsg}${liveNote}`) };
       } catch (err: any) {
         console.error('Error installing project:', err);
         return { success: false, error: err.message };
@@ -2664,7 +2692,7 @@ async function computeInstanceStatus(active: any) {
       try {
         await instanceConfig.load();
         const active = instanceConfig.getActiveInstance();
-        if (!active?.rootDir) throw new Error('Silakan pilih instance aktif terlebih dahulu.');
+        if (!active?.rootDir) throw new Error(mainTr('Please select an active instance first.', 'Silakan pilih instance aktif terlebih dahulu.'));
 
         const isTLMods = await resolveIsTLMods(active);
         const caps = getLauncherCapabilities(active.launcher, {
@@ -2676,7 +2704,10 @@ async function computeInstanceStatus(active: any) {
         if (!caps.supportsModpack) {
           throw new Error(
             caps.incompatibilityReason ??
-            `Launcher "${active.launcher}" tidak mendukung format .mrpack secara langsung. Gunakan launcher pihak ketiga seperti TLauncher atau Legacy Launcher untuk modpack.`
+            mainTr(
+              `Launcher "${active.launcher}" does not support the .mrpack format directly. Use a third-party launcher such as TLauncher or Legacy Launcher for modpacks.`,
+              `Launcher "${active.launcher}" tidak mendukung format .mrpack secara langsung. Gunakan launcher pihak ketiga seperti TLauncher atau Legacy Launcher untuk modpack.`
+            )
           );
         }
 
@@ -2686,7 +2717,7 @@ async function computeInstanceStatus(active: any) {
           const res = await showOpenDialogSafe(win, {
             properties: ['openFile'],
             filters: [{ name: 'Modrinth Modpack', extensions: ['mrpack'] }],
-            title: 'Pilih Berkas .mrpack Modpack',
+            title: mainTr('Select .mrpack Modpack File', 'Pilih Berkas .mrpack Modpack'),
           });
           if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
             win.webContents.focus();
@@ -2798,7 +2829,10 @@ async function computeInstanceStatus(active: any) {
 
         return {
           success: true,
-          message: `Modpack "${result.index.name}" berhasil dipasang & diaktifkan di wadah ${container.containerName} (${result.installedFiles.length} berkas diproses).`,
+          message: mainTr(
+            `Modpack "${result.index.name}" installed & activated in container ${container.containerName} (${result.installedFiles.length} files processed).`,
+            `Modpack "${result.index.name}" berhasil dipasang & diaktifkan di wadah ${container.containerName} (${result.installedFiles.length} berkas diproses).`
+          ),
         };
       } catch (err: any) {
         return { success: false, error: err.message };
@@ -2838,7 +2872,7 @@ async function computeInstanceStatus(active: any) {
     try {
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
-      if (!active?.rootDir) throw new Error('Tidak ada instance aktif');
+      if (!active?.rootDir) throw new Error(mainTr('No active instance', 'Tidak ada instance aktif'));
 
       const unpacker = new ModpackUnpacker(modrinthClient);
       const index = await unpacker.inspect(filePath);
@@ -2898,7 +2932,7 @@ async function computeInstanceStatus(active: any) {
     try {
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
-      if (!active?.rootDir) throw new Error('Instance belum aktif');
+      if (!active?.rootDir) throw new Error(mainTr('No active instance', 'Instance belum aktif'));
 
       const targetDir = active.mode === 'modpack' && active.modsDir ? path.dirname(active.modsDir) : active.rootDir;
       await ModpackProfileManager.activateProfile(targetDir, profileId);
@@ -2912,7 +2946,7 @@ async function computeInstanceStatus(active: any) {
     try {
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
-      if (!active?.rootDir) throw new Error('Instance belum aktif');
+      if (!active?.rootDir) throw new Error(mainTr('No active instance', 'Instance belum aktif'));
 
       const targetDir = active.mode === 'modpack' && active.modsDir ? path.dirname(active.modsDir) : active.rootDir;
       await ModpackProfileManager.disableProfile(targetDir);
@@ -2926,7 +2960,7 @@ async function computeInstanceStatus(active: any) {
     try {
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
-      if (!active?.rootDir) throw new Error('Instance belum aktif');
+      if (!active?.rootDir) throw new Error(mainTr('No active instance', 'Instance belum aktif'));
 
       const targetDir = active.mode === 'modpack' && active.modsDir ? path.dirname(active.modsDir) : active.rootDir;
       await ModpackProfileManager.removeProfile(targetDir, profileId);
@@ -2940,7 +2974,7 @@ async function computeInstanceStatus(active: any) {
     try {
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
-      if (!active?.rootDir) throw new Error('Instance belum aktif');
+      if (!active?.rootDir) throw new Error(mainTr('No active instance', 'Instance belum aktif'));
 
       const targetDir = active.mode === 'modpack' && active.modsDir ? path.dirname(active.modsDir) : active.rootDir;
       const res = await ModpackProfileManager.manualSaveTLModsProfile(targetDir);
@@ -2969,7 +3003,7 @@ async function computeInstanceStatus(active: any) {
         await instanceConfig.load();
         const active = instanceConfig.getActiveInstance();
         if (!active?.rootDir && !active?.modsDir) {
-          throw new Error('Silakan pilih instance aktif terlebih dahulu.');
+          throw new Error(mainTr('Please select an active instance first.', 'Silakan pilih instance aktif terlebih dahulu.'));
         }
 
         const win = BrowserWindow.fromWebContents(event.sender);
@@ -3000,12 +3034,12 @@ async function computeInstanceStatus(active: any) {
 
         if (options.profileId && effectiveInstanceDir) {
           if (!PROFILE_ID_RE.test(options.profileId)) {
-            throw new Error('ID profil modpack tidak valid');
+            throw new Error(mainTr('Invalid modpack profile ID', 'ID profil modpack tidak valid'));
           }
           const profilesRoot = ModpackProfileManager.getProfilesDir(effectiveInstanceDir);
           const profilePath = path.join(profilesRoot, options.profileId);
           if (!isPathInsideDir(profilePath, profilesRoot)) {
-            throw new Error('ID profil modpack tidak valid');
+            throw new Error(mainTr('Invalid modpack profile ID', 'ID profil modpack tidak valid'));
           }
           try {
             const st = await stat(profilePath);
@@ -3059,7 +3093,7 @@ async function computeInstanceStatus(active: any) {
       await instanceConfig.load();
       const activeKey = instanceConfig.get().activeInstance;
       const active = instanceConfig.getActiveInstance();
-      if (!active || !activeKey) throw new Error('Tidak ada instance aktif');
+      if (!active || !activeKey) throw new Error(mainTr('No active instance', 'Tidak ada instance aktif'));
       const snapshot = await profileSnapshotManager.createBackupPoint(activeKey, active, note);
       return { success: true, snapshot };
     } catch (err: any) {
@@ -3072,7 +3106,7 @@ async function computeInstanceStatus(active: any) {
       await instanceConfig.load();
       const activeKey = instanceConfig.get().activeInstance;
       const active = instanceConfig.getActiveInstance();
-      if (!active || !activeKey) throw new Error('Tidak ada instance aktif');
+      if (!active || !activeKey) throw new Error(mainTr('No active instance', 'Tidak ada instance aktif'));
       const res = await profileSnapshotManager.restoreBackupPoint(activeKey, active, snapshotId);
       return { success: true, restoredCount: res.restoredCount };
     } catch (err: any) {
@@ -3084,7 +3118,7 @@ async function computeInstanceStatus(active: any) {
     try {
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
-      if (!active) throw new Error('Tidak ada instance aktif');
+      if (!active) throw new Error(mainTr('No active instance', 'Tidak ada instance aktif'));
       const ok = await profileSnapshotManager.deleteSnapshot(active, snapshotId);
       return { success: ok };
     } catch (err: any) {
@@ -3097,7 +3131,7 @@ async function computeInstanceStatus(active: any) {
       await instanceConfig.load();
       const activeKey = instanceConfig.get().activeInstance;
       const active = instanceConfig.getActiveInstance();
-      if (!active || !activeKey) throw new Error('Tidak ada instance aktif');
+      if (!active || !activeKey) throw new Error(mainTr('No active instance', 'Tidak ada instance aktif'));
       const res = await profileSnapshotManager.saveCurrentSnapshot(activeKey, active, {
         preserveLiveFiles: true,
       });
@@ -3116,7 +3150,7 @@ async function computeInstanceStatus(active: any) {
       await instanceConfig.load();
       const cfg = instanceConfig.get();
       const activeKey = cfg.activeInstance;
-      if (!activeKey) throw new Error('Tidak ada instance aktif');
+      if (!activeKey) throw new Error(mainTr('No active instance', 'Tidak ada instance aktif'));
       const res = await profileSnapshotManager.switchProfile(activeKey, loader, gameVersion);
       const active = instanceConfig.getActiveInstance();
       if (active?.modsDir && active?.rootDir) {
@@ -3135,7 +3169,7 @@ async function computeInstanceStatus(active: any) {
     try {
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
-      if (!active?.rootDir) throw new Error('Instance belum aktif');
+      if (!active?.rootDir) throw new Error(mainTr('No active instance', 'Instance belum aktif'));
       return await logAnalyzer.analyze(active.rootDir);
     } catch (err: any) {
       return {
@@ -3179,7 +3213,7 @@ async function computeInstanceStatus(active: any) {
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
       const modsDir = customDir ?? active?.modsDir;
-      if (!modsDir) throw new Error('Folder mods belum ditentukan.');
+      if (!modsDir) throw new Error(mainTr('Mods folder is not configured.', 'Folder mods belum ditentukan.'));
 
       const runner = new BisectRunner(modsDir);
       if (action === 'start') {
@@ -3209,7 +3243,7 @@ async function computeInstanceStatus(active: any) {
         await runner.reset();
         return { success: true, message: 'Sesi bisect dibatalkan dan seluruh mod dipulihkan ke status semula.' };
       }
-      return { success: false, message: 'Aksi bisect tidak dikenali.' };
+      return { success: false, message: mainTr('Unrecognized bisect action.', 'Aksi bisect tidak dikenali.') };
     } catch (err: any) {
       return { success: false, error: err.message, message: err.message };
     }
@@ -3220,7 +3254,7 @@ async function computeInstanceStatus(active: any) {
     const res = await showOpenDialogSafe(win, {
       properties: ['openFile'],
       filters: [{ name: 'Modrinth Modpack', extensions: ['mrpack'] }],
-      title: 'Pilih Berkas .mrpack Modpack',
+      title: mainTr('Select .mrpack Modpack File', 'Pilih Berkas .mrpack Modpack'),
     });
     if (win && !win.isDestroyed() && !win.webContents.isDestroyed()) {
       win.webContents.focus();
@@ -3525,7 +3559,7 @@ async function computeInstanceStatus(active: any) {
       await instanceConfig.load();
       const active = instanceConfig.getActiveInstance();
       if (!active?.modsDir) {
-        return { success: false, error: 'Instance Minecraft aktif belum dipilih.' };
+        return { success: false, error: mainTr('No active Minecraft instance selected.', 'Instance Minecraft aktif belum dipilih.') };
       }
       const status = await getCompanionModStatus(active ?? null);
       const artifact = targetId
@@ -3534,7 +3568,10 @@ async function computeInstanceStatus(active: any) {
       if (!artifact) {
         return {
           success: false,
-          error: `Belum tersedia Companion Mod untuk ${active.loader || 'fabric'} MC ${active.gameVersion || '?'}.`,
+          error: mainTr(
+          `Companion Mod is not yet available for ${active.loader || 'fabric'} MC ${active.gameVersion || '?'}.`,
+          `Belum tersedia Companion Mod untuk ${active.loader || 'fabric'} MC ${active.gameVersion || '?'}.`
+        ),
         };
       }
       const res = await installCompanionModToInstance(active.modsDir, artifact);
@@ -3543,7 +3580,7 @@ async function computeInstanceStatus(active: any) {
       desktopOverlayService.notifyRenderer('mods:changed');
       return { success: true, fileName: res.fileName, installedPath: res.installedPath };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Gagal memasang Companion Mod.' };
+      return { success: false, error: err?.message || mainTr('Failed to install Companion Mod.', 'Gagal memasang Companion Mod.') };
     }
   });
 
@@ -3557,7 +3594,7 @@ async function computeInstanceStatus(active: any) {
         ? artifacts.find((a) => a.id === targetId) ?? status.recommendedTarget ?? artifacts[0]
         : status.recommendedTarget ?? artifacts[0];
       if (!artifact) {
-        return { success: false, error: 'Paket Companion Mod belum tersedia untuk diekspor.' };
+        return { success: false, error: mainTr('Companion Mod package is not available to export yet.', 'Paket Companion Mod belum tersedia untuk diekspor.') };
       }
       const win = BrowserWindow.fromWebContents(event.sender) ?? getMainWindow?.();
       const defaultName = `LoadModer-Companion-${artifact.loader}-mc${artifact.mcVersion}.zip`;
@@ -3576,7 +3613,7 @@ async function computeInstanceStatus(active: any) {
       shell.showItemInFolder(exported.zipPath);
       return { success: true, zipPath: exported.zipPath, fileName: exported.fileName };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Gagal membuat paket ZIP.' };
+      return { success: false, error: err?.message || mainTr('Failed to create ZIP package.', 'Gagal membuat paket ZIP.') };
     }
   });
 
@@ -3598,6 +3635,13 @@ async function computeInstanceStatus(active: any) {
     safeSend(getMainWindow?.(), 'app:settingsChanged', updated);
     desktopOverlayService.notifyRenderer('app:settingsChanged', updated);
     lifecycleHooks?.onDesktopSettingsChanged?.();
+    return updated;
+  });
+
+  ipcMain.handle('app:setLanguage', async (_event, rawLang: unknown) => {
+    const updated = await updateDesktopSettings({ language: rawLang === 'id' ? 'id' : 'en' });
+    safeSend(getMainWindow?.(), 'app:settingsChanged', updated);
+    desktopOverlayService.notifyRenderer('app:settingsChanged', updated);
     return updated;
   });
 

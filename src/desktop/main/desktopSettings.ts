@@ -230,6 +230,7 @@ export const DEFAULT_COMPAT_SETTINGS: CompatSettingsConfig = {
 };
 
 export interface DesktopSettings {
+  language: 'en' | 'id';
   overlayEnabled: boolean;
   minimizeToTray: boolean;
   hibernateOnPlay: boolean;
@@ -262,6 +263,7 @@ export interface DesktopSettings {
 }
 
 export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
+  language: 'en',
   overlayEnabled: true,
   minimizeToTray: true,
   hibernateOnPlay: true,
@@ -750,6 +752,7 @@ export function normalizeSmtcSyncMode(
 export function normalizeDesktopSettings(raw: unknown): DesktopSettings {
   if (!raw || typeof raw !== 'object') {
     return {
+      language: DEFAULT_DESKTOP_SETTINGS.language,
       overlayEnabled: DEFAULT_DESKTOP_SETTINGS.overlayEnabled,
       minimizeToTray: DEFAULT_DESKTOP_SETTINGS.minimizeToTray,
       hibernateOnPlay: DEFAULT_DESKTOP_SETTINGS.hibernateOnPlay,
@@ -797,6 +800,7 @@ export function normalizeDesktopSettings(raw: unknown): DesktopSettings {
       : DEFAULT_DESKTOP_SETTINGS.blurMode
   );
   return {
+    language: obj.language === 'id' ? 'id' : 'en',
     overlayEnabled:
       typeof obj.overlayEnabled === 'boolean'
         ? obj.overlayEnabled
@@ -1090,6 +1094,10 @@ export async function syncSharedOverlayConfig(patch: {
     };
     await enqueueAtomicWrite(SHARED_OVERLAY_CONFIG_PATH, JSON.stringify(next, null, 2) + '\n');
   } catch {}
+}
+
+export function mainTr(en: string, id: string): string {
+  return cachedSettings.language === 'id' ? id : en;
 }
 
 export async function updateDesktopSettings(

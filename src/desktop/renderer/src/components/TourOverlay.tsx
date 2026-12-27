@@ -250,7 +250,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
           <button
             onClick={handleSkip}
             className="p-1 rounded text-nordic-muted hover:text-nordic-text hover:bg-obsidian-hover transition-colors cursor-pointer"
-            title={t.tour?.skipTooltip || 'Tutup & Lewati Tur'}
+            title={t.tour?.skipTooltip || 'Close & Skip Tour'}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -270,7 +270,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
             onClick={handleSkip}
             className="text-[10px] text-nordic-muted hover:text-nordic-text transition-colors cursor-pointer"
           >
-            {t.tour?.skip || 'Lewati'}
+            {t.tour?.skip || 'Skip'}
           </button>
 
           <div className="flex items-center space-x-1.5">
@@ -288,7 +288,7 @@ export const TourOverlay: React.FC<TourOverlayProps> = ({
               onClick={handleNext}
               className="flex items-center space-x-1 px-3 py-1 rounded bg-emerald-500 text-obsidian-bg hover:bg-emerald-400 text-[11px] font-bold transition-colors cursor-pointer shadow-lg shadow-emerald-950/40"
             >
-              <span>{isLastStep ? (t.tour?.finish || 'Selesai') : (t.tour?.next || 'Lanjut')}</span>
+              <span>{isLastStep ? (t.tour?.finish || 'Finish') : (t.tour?.next || 'Next')}</span>
               {isLastStep ? <Check className="w-3 h-3" /> : <ArrowRight className="w-3 h-3" />}
             </button>
           </div>
