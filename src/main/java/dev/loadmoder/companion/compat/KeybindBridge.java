@@ -142,6 +142,19 @@ public final class KeybindBridge {
     public static void openControlsScreen(Minecraft client) {
         if (client == null || client.options == null) return;
         Screen parent = RuntimeModBridge.getCurrentScreen(client);
+        if (GraphicsCompatDetector.getCached().controlling()) {
+            try {
+                Class<?> newScreenCls = Class.forName("com.blamejared.controlling.client.NewKeyBindsScreen");
+                Object screen = newScreenCls
+                    .getConstructor(Screen.class, net.minecraft.client.Options.class)
+                    .newInstance(parent, client.options);
+                if (screen instanceof Screen s) {
+                    RuntimeModBridge.setCurrentScreen(client, s);
+                    return;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         RuntimeModBridge.setCurrentScreen(client, new KeyBindsScreen(parent, client.options));
     }
 }

@@ -5,6 +5,8 @@ import dev.loadmoder.companion.compat.ChatHistoryBuffer;
 import dev.loadmoder.companion.compat.LagDiagnosticsBridge;
 import dev.loadmoder.companion.compat.SimpleVoiceChatBridge;
 import dev.loadmoder.companion.compat.WorldScopeResolver;
+import dev.loadmoder.companion.config.CompanionI18n;
+import dev.loadmoder.companion.config.OverlayClientConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -131,5 +133,25 @@ class FinalAuditCompatTest {
         assertFalse(sp.has("negVal"));
         assertFalse(sp.has("nullVal"));
         assertFalse(sp.has("strVal"));
+    }
+
+    @Test
+    void companionI18nDefaultsToEnglishAndDetectsIndonesianLocale() {
+        assertTrue(CompanionI18n.isIndonesianCode("id_id"));
+        assertTrue(CompanionI18n.isIndonesianCode("ID"));
+        assertTrue(CompanionI18n.isIndonesianCode(" id_ID "));
+        assertFalse(CompanionI18n.isIndonesianCode("en_us"));
+        assertFalse(CompanionI18n.isIndonesianCode("fr_fr"));
+        assertFalse(CompanionI18n.isIndonesianCode(null));
+        assertFalse(CompanionI18n.isIndonesianCode(""));
+
+        assertFalse(CompanionI18n.isIndonesian());
+        assertEquals("English", CompanionI18n.tr("English", "Indonesia"));
+        assertEquals("Direct Sub-Rect (Fast)", OverlayClientConfig.GpuUploadMode.DIRECT_SUBRECT.label());
+        assertEquals("Automatic", OverlayClientConfig.ShaderCompatMode.AUTO.label());
+        assertEquals("Force Native", OverlayClientConfig.RenderModePref.NATIVE.label());
+        assertEquals("Force OSR", OverlayClientConfig.RenderModePref.OSR.label());
+        assertEquals("Disable Blur (Light)", OverlayClientConfig.BlurModePref.REDUCED.label());
+        assertEquals("Full Blur", OverlayClientConfig.BlurModePref.FULL.label());
     }
 }

@@ -49,7 +49,7 @@ java {
 
 sourceSets {
     main {
-        if (modLoader == "fabric") {
+        if (modLoader == "fabric" || modLoader == "neoforge") {
             java.srcDir(rootProject.file("src/compileOnlyStubs/java"))
             if (isUnobfuscated) {
                 java.srcDir(rootProject.file("src/compileOnlyStubsSodium26/java"))

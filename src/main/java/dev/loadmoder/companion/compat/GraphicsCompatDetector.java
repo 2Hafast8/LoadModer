@@ -46,7 +46,13 @@ public final class GraphicsCompatDetector {
 
         public String ecosystemSummaryLabel() {
             List<String> extras = new ArrayList<>();
-            if (modMenu) extras.add("ModMenu");
+            if (modMenu) {
+                //? if fabric {
+                extras.add("ModMenu");
+                //?} else {
+                /*extras.add(PlatformBridge.isModLoaded("configured") ? "ModList (+Configured)" : "ModList");*/
+                //?}
+            }
             if (litematica) extras.add("Litematica");
             if (controlling) extras.add("Controlling");
             if (searchables) extras.add("Searchables");
@@ -97,8 +103,13 @@ public final class GraphicsCompatDetector {
         }
         boolean optifine = isClassPresent("net.optifine.Config");
         boolean vulkanMod = isModOrClassPresent("vulkanmod", "net.vulkanmod.Initializer");
+        //? if fabric {
         boolean modMenu = isModOrClassPresent("modmenu", "com.terraformersmc.modmenu.api.ModMenuApi");
-        boolean litematica = isModOrClassPresent("litematica", "fi.dy.masa.litematica.Litematica");
+        //?} else {
+        /*boolean modMenu = true;*/
+        //?}
+        boolean litematica = isModOrClassPresent("litematica", "fi.dy.masa.litematica.Litematica")
+            || PlatformBridge.isModLoaded("forgematica");
         boolean controlling = PlatformBridge.isModLoaded("controlling")
             || isClassPresent("com.blamejared.controlling.ControllingCommon")
             || isClassPresent("com.blamejared.controlling.ControllingConstants")
@@ -110,6 +121,7 @@ public final class GraphicsCompatDetector {
         boolean voicechat = SimpleVoiceChatBridge.isInstalled();
         boolean melody = MelodyCompatBridge.isMelodyInstalled();
         boolean xaeroMinimap = PlatformBridge.isModLoaded("xaerominimap")
+            || PlatformBridge.isModLoaded("xaerominimapfair")
             || isClassPresent("xaero.common.XaeroMinimapSession")
             || isClassPresent("xaero.hud.minimap.BuiltInHudModules");
         boolean xaeroWorldMap = isModOrClassPresent("xaeroworldmap", "xaero.map.WorldMap");
@@ -176,6 +188,8 @@ public final class GraphicsCompatDetector {
                     Object opt = getPackOpt.invoke(irisConfig);
                     if (opt instanceof java.util.Optional<?> optional && optional.isPresent()) {
                         packName = String.valueOf(optional.get()).trim();
+                    } else if (opt instanceof String s) {
+                        packName = s.trim();
                     }
                 } catch (Throwable ignored) {}
 

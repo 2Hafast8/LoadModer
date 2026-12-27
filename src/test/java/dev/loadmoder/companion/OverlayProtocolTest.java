@@ -224,7 +224,11 @@ class OverlayProtocolTest {
             true, false, false, true, false, false, false, true, true, true, false, true, true, true, false, true, false
         );
         assertEquals("Sodium + Iris", stack.summaryLabel());
+        //? if fabric {
         assertEquals("ModMenu, Litematica, Controlling, SimpleVoiceChat, Melody, Xaero, Spark", stack.ecosystemSummaryLabel());
+        //?} else {
+        /*assertEquals("ModList, Litematica, Controlling, SimpleVoiceChat, Melody, Xaero, Spark", stack.ecosystemSummaryLabel());*/
+        //?}
 
         JsonObject graphics = OverlayProtocol.parseJsonObject(
             OverlayProtocol.buildGraphicsStatusMessage("req-gfx-1", stack)

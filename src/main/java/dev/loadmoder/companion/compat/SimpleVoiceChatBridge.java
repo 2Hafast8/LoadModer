@@ -107,13 +107,14 @@ public final class SimpleVoiceChatBridge {
             Object svcClient = invokeStatic(cmClass, "getClient");
             Object stateMgr = invokeStatic(cmClass, "getPlayerStateManager");
 
-            // SVC 2.6.x: ClientVoicechat.getConnection().isConnected() (ClientVoicechat itself has no isConnected())
+            // SVC 2.6.x uses getConnection().isConnected(); older 2.4.x/2.5.x expose ClientVoicechat.isConnected()
             Object conn = svcClient != null ? invokeNoArg(svcClient, "getConnection") : null;
             boolean connActive = conn != null && Boolean.TRUE.equals(invokeNoArg(conn, "isConnected"));
+            boolean clientDirectConnected = svcClient != null && Boolean.TRUE.equals(invokeNoArg(svcClient, "isConnected"));
             boolean stateMgrOnline = stateMgr != null
                 && !Boolean.TRUE.equals(invokeNoArg(stateMgr, "isDisconnected"))
                 && svcClient != null;
-            boolean connected = connActive || stateMgrOnline;
+            boolean connected = connActive || clientDirectConnected || stateMgrOnline;
             boolean muted = stateMgr != null && Boolean.TRUE.equals(invokeNoArg(stateMgr, "isMuted"));
             boolean deafened = stateMgr != null && Boolean.TRUE.equals(invokeNoArg(stateMgr, "isDisabled"));
 

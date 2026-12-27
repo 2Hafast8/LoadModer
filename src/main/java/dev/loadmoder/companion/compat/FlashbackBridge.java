@@ -469,7 +469,11 @@ public final class FlashbackBridge {
         Vector3f pos = client.player.getEyePosition().toVector3f();
         String dimId = "minecraft:overworld";
         try {
-            dimId = client.level.dimension().toString();
+            //? if >=26.1 {
+            dimId = client.level.dimension().identifier().toString();
+            //?} else {
+            /*dimId = client.level.dimension().location().toString();*/
+            //?}
         } catch (Throwable ignored) {
         }
 

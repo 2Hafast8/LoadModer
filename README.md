@@ -1,4 +1,4 @@
-# LoadModer Companion Mod (`v2.0.0`)
+# LoadModer Companion Mod (`v2.0.1`)
 
 Client-side multi-loader mod powering the **LoadModer Fullscreen In-Game Overlay (`Shift+Tab`)**, **Pinned Telemetry HUD**, **Context-Guarded Live Shader/Resource Reload**, and **Homescreen Mod Hot-Swap (`3B` / `3A`)** across Minecraft **`1.20.1` – `26.4.1`** (unified `26.4` JAR for both `26.4` & `26.4.1`).
 
@@ -11,6 +11,14 @@ Client-side multi-loader mod powering the **LoadModer Fullscreen In-Game Overlay
   - **Shader Packs & Resource Packs**: Always reloaded live (`client.reloadResources()` + Sodium/Iris/Embeddium/Oculus pipeline refresh).
   - **Homescreen Mod Hot-Swap (3B / 3A)**: Mod JAR additions/toggles apply directly on the Homescreen (`client.world == null`) with optional JBR DCEVM class retransformation, or stage cleanly for 1-click relaunch when In-World.
 - **10-Target Stonecutter Matrix (`1.20.1` – `26.4.1`)**: Supports **Fabric**, **Forge**, and **NeoForge** via **Stonecutter `0.10.1`** and **Gradle `9.x`** (`JDK 25` toolchain targeting Java 17/21/25 bytecode per version). The `26.4` JARs serve both `26.4` and `26.4.1`.
+
+## Recent Highlights (`v2.0.1`)
+
+- **Fixed Invisible Overlay / HUD / Radial Wheel on MC `< 26.1`**: Restored 2D orthographic projection, `ModelViewStack` (`z = -11000`), and main render target binding inside `GameRendererMixin` for `1.20.1`, `1.21.1`, and `1.21.4` (Fabric, Forge, and NeoForge), plus `GL_PIXEL_UNPACK_BUFFER` save/unbind/restore safety in `OverlayRenderer`.
+- **Borderless Fullscreen & Windows Z-Order**: Detected true Exclusive Fullscreen on MC `< 26.1` via `glfwGetWindowMonitor != 0L` so Borderless Fullscreen stays on **Native Overlay**.
+- **NeoForge Sodium & Reese's Sodium Options**: Enabled `SodiumConfigCompat` across all 4 NeoForge targets (`1.21.1`, `1.21.4`, `26.3`, `26.4`) via `META-INF/neoforge.mods.toml` (`sodium:config_api_user`).
+- **Multi-Version Mod Compatibility & Handshake Refresh**: Native `ModList` (+ `Configured`) support on NeoForge/Forge, `forgematica` & `xaerominimapfair` detection, adaptive Iris/Oculus `getShaderPackName()`, Controlling `NewKeyBindsScreen` refresh, Melody `1.0.10` `MinecraftSoundSettingsObserver` ducking, Simple Voice Chat `2.4–2.6+` connection fallback, and cross-version Flashback marker dimension IDs.
+- **Bilingual In-Game UI (`CompanionI18n`)**: Defaults to **English** across all non-Indonesian locales (`en_us`, etc.) and switches automatically to **Bahasa Indonesia** when Minecraft is set to `id_id` (fixes GitHub Issue `#4`).
 
 ## Building & Testing
 

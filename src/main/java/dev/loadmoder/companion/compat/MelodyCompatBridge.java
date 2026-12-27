@@ -91,12 +91,14 @@ public final class MelodyCompatBridge {
         }
 
         if (isMelodyInstalled()) {
+            notifyMelodyVolumeListeners(SoundSource.MUSIC, 0.0f);
             pauseActiveMelodyClips();
         }
     }
 
     private static void restoreGameAndMelodyMusic(Minecraft client) {
         currentlyDucked = false;
+        Float restoreVol = savedVanillaMusicVolume != null ? savedVanillaMusicVolume.floatValue() : null;
         try {
             if (savedVanillaMusicVolume != null && client != null && client.options != null) {
                 OptionInstance<Double> musicOpt = client.options.getSoundSourceOptionInstance(SoundSource.MUSIC);
@@ -110,7 +112,32 @@ public final class MelodyCompatBridge {
             savedVanillaMusicVolume = null;
         }
 
+        if (restoreVol != null && isMelodyInstalled()) {
+            notifyMelodyVolumeListeners(SoundSource.MUSIC, restoreVol);
+        }
         resumePausedMelodyClips();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void notifyMelodyVolumeListeners(SoundSource source, float volume) {
+        try {
+            Class<?> observerCls = Class.forName(
+                "de.keksuccino.melody.resources.audio.MinecraftSoundSettingsObserver"
+            );
+            Method getListeners = observerCls.getMethod("getVolumeListeners");
+            Object result = getListeners.invoke(null);
+            if (result instanceof Collection<?> listeners) {
+                for (Object item : new ArrayList<>(listeners)) {
+                    if (item instanceof java.util.function.BiConsumer consumer) {
+                        try {
+                            consumer.accept(source, volume);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private static void pauseActiveMelodyClips() {

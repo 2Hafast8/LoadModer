@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import dev.loadmoder.companion.bridge.OverlayProtocol;
 import dev.loadmoder.companion.compat.GraphicsCompatDetector;
 import dev.loadmoder.companion.compat.SimpleVoiceChatBridge;
+import dev.loadmoder.companion.config.CompanionI18n;
 import dev.loadmoder.companion.config.OverlayClientConfig;
 import net.minecraft.client.Minecraft;
 //? if >=26.4 {
@@ -25,7 +26,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
-import org.lwjgl.opengl.GL11;*/
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL21;*/
 //?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -1343,7 +1345,9 @@ public final class OverlayRenderer {
     ) {
         List<ChatRenderRow> rows = new ArrayList<>();
         if (entries == null || entries.isEmpty()) {
-            String placeholder = chatConnected ? "Menunggu pesan viewer..." : "Hubungkan Twitch / YouTube di Overlay";
+            String placeholder = chatConnected
+                ? CompanionI18n.tr("Waiting for viewer messages...", "Menunggu pesan viewer...")
+                : CompanionI18n.tr("Connect Twitch / YouTube in Overlay", "Hubungkan Twitch / YouTube di Overlay");
             FormattedCharSequence seq = Component.literal(placeholder).getVisualOrderText();
             rows.add(new ChatRenderRow(null, 0, 0, null, 0, 0, seq, 0xFF9CA3AF, client.font.width(seq)));
             return rows;
@@ -1664,22 +1668,32 @@ public final class OverlayRenderer {
                         directUploadScratch.put(rgba, 0, requiredBytes);
                         directUploadScratch.flip();
 
-                        GlStateManager._bindTexture(texture.getId());
-                        GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
-                        GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
-                        GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
-                        GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 4);
-                        GL11.glTexSubImage2D(
-                            GL11.GL_TEXTURE_2D,
-                            0,
-                            dx,
-                            dy,
-                            dw,
-                            dh,
-                            GL11.GL_RGBA,
-                            GL11.GL_UNSIGNED_BYTE,
-                            directUploadScratch
-                        );
+                        int prevPbo = GL11.glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING);
+                        if (prevPbo != 0) {
+                            GL21.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0);
+                        }
+                        try {
+                            GlStateManager._bindTexture(texture.getId());
+                            GlStateManager._pixelStore(GL11.GL_UNPACK_ROW_LENGTH, 0);
+                            GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_ROWS, 0);
+                            GlStateManager._pixelStore(GL11.GL_UNPACK_SKIP_PIXELS, 0);
+                            GlStateManager._pixelStore(GL11.GL_UNPACK_ALIGNMENT, 4);
+                            GL11.glTexSubImage2D(
+                                GL11.GL_TEXTURE_2D,
+                                0,
+                                dx,
+                                dy,
+                                dw,
+                                dh,
+                                GL11.GL_RGBA,
+                                GL11.GL_UNSIGNED_BYTE,
+                                directUploadScratch
+                            );
+                        } finally {
+                            if (prevPbo != 0) {
+                                GL21.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, prevPbo);
+                            }
+                        }
                         usedDirectSubRect = true;
                     } catch (Throwable ex) {
                         LOGGER.warn("Direct OpenGL sub-rect upload failed, falling back to full upload: {}", ex.getMessage());

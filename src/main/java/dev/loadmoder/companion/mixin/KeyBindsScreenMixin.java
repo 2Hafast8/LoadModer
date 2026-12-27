@@ -126,6 +126,20 @@ public abstract class KeyBindsScreenMixin extends OptionsSubScreen {
         //?} else {
         /*if (this.keyBindsList != null) {
             this.keyBindsList.resetMappingAndUpdateButtons();
+        }
+        try {
+            Object altList = this.getClass().getMethod("getKeyBindsList").invoke(this);
+            if (altList != null && altList != this.keyBindsList) {
+                try {
+                    altList.getClass().getMethod("resetMappingAndUpdateButtons").invoke(altList);
+                } catch (NoSuchMethodException ignored) {
+                    try {
+                        altList.getClass().getMethod("refreshList").invoke(altList);
+                    } catch (Throwable ignored2) {
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
         }*/
         //?}
         LoadModerCompanionMod mod = LoadModerCompanionMod.getInstance();

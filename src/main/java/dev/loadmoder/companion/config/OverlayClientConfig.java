@@ -29,21 +29,29 @@ public final class OverlayClientConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     public enum GpuUploadMode {
-        DIRECT_SUBRECT("Direct Sub-Rect (Cepat)"),
-        SAFE_FULL("Safe Full Upload");
+        DIRECT_SUBRECT("Direct Sub-Rect (Fast)", "Direct Sub-Rect (Cepat)"),
+        SAFE_FULL("Safe Full Upload", "Safe Full Upload");
 
-        private final String label;
-        GpuUploadMode(String label) { this.label = label; }
-        public String label() { return label; }
+        private final String labelEn;
+        private final String labelId;
+        GpuUploadMode(String labelEn, String labelId) {
+            this.labelEn = labelEn;
+            this.labelId = labelId;
+        }
+        public String label() { return CompanionI18n.tr(labelEn, labelId); }
     }
 
     public enum ShaderCompatMode {
-        AUTO("Otomatis"),
-        SAFE_POST_HUD("Safe HUD (Iris/Oculus)");
+        AUTO("Automatic", "Otomatis"),
+        SAFE_POST_HUD("Safe HUD (Iris/Oculus)", "Safe HUD (Iris/Oculus)");
 
-        private final String label;
-        ShaderCompatMode(String label) { this.label = label; }
-        public String label() { return label; }
+        private final String labelEn;
+        private final String labelId;
+        ShaderCompatMode(String labelEn, String labelId) {
+            this.labelEn = labelEn;
+            this.labelId = labelId;
+        }
+        public String label() { return CompanionI18n.tr(labelEn, labelId); }
     }
 
     public enum PowerProfilePref {
@@ -73,18 +81,20 @@ public final class OverlayClientConfig {
     }
 
     public enum RenderModePref {
-        AUTO("auto", "Auto (Native/OSR)"),
-        NATIVE("native", "Paksa Native"),
-        OSR("osr", "Paksa OSR");
+        AUTO("auto", "Auto (Native/OSR)", "Auto (Native/OSR)"),
+        NATIVE("native", "Force Native", "Paksa Native"),
+        OSR("osr", "Force OSR", "Paksa OSR");
 
         private final String wireId;
-        private final String label;
-        RenderModePref(String wireId, String label) {
+        private final String labelEn;
+        private final String labelId;
+        RenderModePref(String wireId, String labelEn, String labelId) {
             this.wireId = wireId;
-            this.label = label;
+            this.labelEn = labelEn;
+            this.labelId = labelId;
         }
         public String wireId() { return wireId; }
-        public String label() { return label; }
+        public String label() { return CompanionI18n.tr(labelEn, labelId); }
 
         public static RenderModePref fromWireId(String raw) {
             if (raw == null) return AUTO;
@@ -97,18 +107,20 @@ public final class OverlayClientConfig {
     }
 
     public enum BlurModePref {
-        AUTO("auto", "Otomatis"),
-        REDUCED("reduced", "Matikan Blur (Ringan)"),
-        FULL("full", "Aktifkan Penuh");
+        AUTO("auto", "Automatic", "Otomatis"),
+        REDUCED("reduced", "Disable Blur (Light)", "Matikan Blur (Ringan)"),
+        FULL("full", "Full Blur", "Aktifkan Penuh");
 
         private final String wireId;
-        private final String label;
-        BlurModePref(String wireId, String label) {
+        private final String labelEn;
+        private final String labelId;
+        BlurModePref(String wireId, String labelEn, String labelId) {
             this.wireId = wireId;
-            this.label = label;
+            this.labelEn = labelEn;
+            this.labelId = labelId;
         }
         public String wireId() { return wireId; }
-        public String label() { return label; }
+        public String label() { return CompanionI18n.tr(labelEn, labelId); }
 
         public static BlurModePref fromWireId(String raw) {
             if (raw == null) return AUTO;

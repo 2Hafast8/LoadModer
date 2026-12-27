@@ -1279,7 +1279,7 @@ public final class LoadModerCompanionMod implements OverlayBridgeClient.BridgeEv
                 cfg.save();
             }
             bridgeClient.sendText(
-                OverlayProtocol.buildCompatCapabilitiesMessage(GraphicsCompatDetector.getCached())
+                OverlayProtocol.buildCompatCapabilitiesMessage(GraphicsCompatDetector.refresh())
             );
             bridgeClient.sendText(
                 OverlayProtocol.buildConfigSyncMessage(
@@ -1617,7 +1617,7 @@ public final class LoadModerCompanionMod implements OverlayBridgeClient.BridgeEv
         //? if >=26.1 {
         return window.isExclusiveFullscreen();
         //?} else {
-        /*return window.isFullscreen();*/
+        /*return window.isFullscreen() && GLFW.glfwGetWindowMonitor(window.getWindow()) != 0L;*/
         //?}
     }
 

@@ -3,7 +3,7 @@
   "id": "${mod_id}",
   "version": "${version}",
   "name": "LoadModer Companion",
-  "description": "LoadModer Companion v2.0.0 — Fullscreen-safe in-game overlay, Native Borderless mode, Game Hub (Mod Menu, Shaders, Resource Packs, Keybinds), Pinned Telemetry & Stream Chat HUD, Radial Quick Wheel, and True Hot-Swap bridge.",
+  "description": "LoadModer Companion v2.0.1 — Fullscreen-safe in-game overlay, Native Borderless mode, Game Hub (Mod Menu, Shaders, Resource Packs, Keybinds), Pinned Telemetry & Stream Chat HUD, Radial Quick Wheel, and True Hot-Swap bridge.",
   "authors": [
     "Hafast2008 (Hafiz Noval Rianto)",
     "LoadModer Community Contributors"
