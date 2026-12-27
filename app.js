@@ -81,7 +81,7 @@
         ok = fallbackCopy(text);
       }
       if (!ok) return;
-      label.textContent = 'Tersalin!';
+      label.textContent = 'Copied!';
       btn.classList.add('is-copied');
       if (timer) window.clearTimeout(timer);
       timer = window.setTimeout(() => {
@@ -170,12 +170,12 @@
           <div style="min-width:0">
             <div class="mod-name-line">
               <span class="mod-name">${m.name}</span>
-              <span class="pill ${m.active ? '' : 'pill--off'}">${m.active ? 'Aktif' : 'Nonaktif'}</span>
+              <span class="pill ${m.active ? '' : 'pill--off'}">${m.active ? 'Active' : 'Disabled'}</span>
             </div>
             <div class="mod-file">${m.file} · ${m.size.toFixed(1)} MB</div>
           </div>
         </div>
-        <button type="button" class="mini-btn ${m.active ? '' : 'mini-btn--em'}" data-toggle-mod="${m.id}">${m.active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+        <button type="button" class="mini-btn ${m.active ? '' : 'mini-btn--em'}" data-toggle-mod="${m.id}">${m.active ? 'Disable' : 'Enable'}</button>
       </div>
     `).join('');
 
@@ -200,9 +200,9 @@
   if (simUpdateBtn) {
     simUpdateBtn.addEventListener('click', () => {
       simUpdateBtn.disabled = true;
-      simUpdateBtn.textContent = 'Memperbarui...';
+      simUpdateBtn.textContent = 'Updating...';
       window.setTimeout(() => {
-        simUpdateBtn.textContent = 'Semua mod terbaru';
+        simUpdateBtn.textContent = 'All mods up to date';
         simUpdateBtn.classList.remove('mini-btn--em');
       }, 950);
     });
@@ -212,26 +212,26 @@
   const cliConsole = document.getElementById('cli-console');
   const cliSamples = {
     install: [
-      ['c-dim', '# Mencari paket dan library wajib di Modrinth API v2'],
+      ['c-dim', '# Resolving packages and required libraries via Modrinth API v2'],
       ['c-cmd', '$ lm install sodium iris'],
-      ['', '  Memeriksa sodium dan iris...'],
-      ['', '  Ditemukan dependensi wajib: fabric-api (2.8 MB)'],
-      ['', '  Mengunduh 3 file dan memverifikasi SHA-512...'],
-      ['c-ok', '  ✔ Selesai! 3 mod terpasang ke instance Fabric 1.21.1.'],
+      ['', '  Checking sodium and iris...'],
+      ['', '  Required dependency found: fabric-api (2.8 MB)'],
+      ['', '  Downloading 3 files and verifying SHA-512 checksums...'],
+      ['c-ok', '  ✔ Done! 3 mods installed to your Fabric 1.21.1 instance.'],
     ],
     diagnose: [
-      ['c-dim', '# Memindai crash-reports dan latest.log terbaru'],
+      ['c-dim', '# Scanning latest crash-reports and latest.log'],
       ['c-cmd', '$ lm diagnose'],
-      ['', '  Membaca crash-2026-12-20.txt...'],
-      ['c-warn', '  ! Terdeteksi konflik antara optifine-old.jar dan Iris Shaders.'],
-      ['c-ok', '  ✔ Saran: jalankan lm disable optifine-old.jar lalu buka ulang game.'],
+      ['', '  Reading crash-2026-12-20.txt...'],
+      ['c-warn', '  ! Conflict detected between optifine-old.jar and Iris Shaders.'],
+      ['c-ok', '  ✔ Suggestion: run lm disable optifine-old.jar and relaunch.'],
     ],
     switch: [
-      ['c-dim', '# Berpindah profil modpack secara aman'],
+      ['c-dim', '# Switching modpack profiles safely'],
       ['c-cmd', '$ lm modpack switch "fabulously"'],
-      ['', '  Menyimpan profil aktif ke brankas .loadmoder/profiles/...'],
-      ['', '  Menjaga cadangan baseline asli tetap utuh.'],
-      ['c-ok', '  ✔ Profil "fabulously" siap dimainkan.'],
+      ['', '  Saving active profile into .loadmoder/profiles/...'],
+      ['', '  Keeping original Golden Baseline backup intact.'],
+      ['c-ok', '  ✔ Profile "fabulously" is ready to play.'],
     ],
   };
 
@@ -278,11 +278,11 @@
   const bisectBtn = document.getElementById('bisect-btn');
   let bisectStep = 1;
   const bisectStates = [
-    { left: 32, note: '32 mod aktif dibagi dua. Coba jalankan game untuk melihat apakah masih crash.' },
-    { left: 16, note: 'Crash masih muncul di separuh pertama. Kandidat menyusut jadi 16 mod.' },
-    { left: 8, note: 'Setengahnya dinonaktifkan lagi. Tersisa 8 mod yang perlu dicek.' },
-    { left: 4, note: 'Hampir ketemu — tinggal 4 mod kandidat terakhir.' },
-    { left: 1, note: 'Ketemu! Mod #14 diduga penyebab crash dan bisa langsung dinonaktifkan.' },
+    { left: 32, note: '32 active mods split in half. Launch Minecraft to check if it still crashes.' },
+    { left: 16, note: 'Crash reproduced in the first half. Candidates narrow down to 16 mods.' },
+    { left: 8, note: 'Half disabled again. Only 8 candidate mods remain to test.' },
+    { left: 4, note: 'Almost there — down to the final 4 candidate mods.' },
+    { left: 1, note: 'Found it! Mod #14 is the suspected crash culprit and can be disabled immediately.' },
   ];
 
   const renderBisect = () => {
@@ -294,9 +294,9 @@
       return '<div class="bisect-dot is-out">×</div>';
     }).join('');
     if (bisectStepEl) bisectStepEl.textContent = `${bisectStep} / 5`;
-    if (bisectLeftEl) bisectLeftEl.textContent = bisectStep === 5 ? '1 mod ketemu' : `${st.left} mod`;
+    if (bisectLeftEl) bisectLeftEl.textContent = bisectStep === 5 ? '1 culprit found' : `${st.left} mods`;
     if (bisectNoteEl) bisectNoteEl.textContent = st.note;
-    if (bisectBtn) bisectBtn.textContent = bisectStep === 5 ? 'Ulangi ↺' : 'Uji langkah →';
+    if (bisectBtn) bisectBtn.textContent = bisectStep === 5 ? 'Reset ↺' : 'Next step →';
   };
   renderBisect();
 
