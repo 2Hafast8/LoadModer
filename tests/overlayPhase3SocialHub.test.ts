@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { waitForCondition } from "./helpers/waitFor.js";
 import os from "node:os";
 import path from "node:path";
 import http from "node:http";
@@ -346,7 +347,7 @@ describe("Fase 3 Social & Audio Hub Services", () => {
           activeLine: "Hidden",
           nextLine: "",
         });
-        await new Promise((r) => setTimeout(r, 30));
+        await new Promise((r) => setTimeout(r, 60));
         expect(received.some((m) => m.type === "music:hud-sync")).toBe(false);
 
         server.setMusicHudConfig({
@@ -369,7 +370,23 @@ describe("Fase 3 Social & Audio Hub Services", () => {
           activeLine: "♪ Instrumental ♪",
           nextLine: "",
         });
-        await new Promise((r) => setTimeout(r, 40));
+        await waitForCondition(
+          () =>
+            received.some((m) => m.type === "overlay:voice-hud-config" && m.config?.pinned === true) &&
+            received.some(
+              (m) =>
+                m.type === "overlay:music-hud-config" &&
+                m.config?.pinned === true &&
+                m.config?.world3dMode === "sky",
+            ) &&
+            received.some((m) => m.type === "music:hud-sync" && m.state?.title === "Sweden") &&
+            received.some(
+              (m) => m.type === "music:playback-state" && m.playing === true && m.autoMuteGameMusic === true,
+            ),
+          2000,
+          5,
+          "phase 3 voice/music bridge sync",
+        );
 
         expect(
           received.some((m) => m.type === "overlay:voice-hud-config" && m.config?.pinned === true),

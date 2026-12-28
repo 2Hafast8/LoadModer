@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { waitForCondition } from "./helpers/waitFor.js";
 import os from "node:os";
 import path from "node:path";
 import http from "node:http";
@@ -420,7 +421,16 @@ describe("Fase 4 World Hub, Waypoints, Xaero Compat & Diagnostics", () => {
           }),
         );
 
-        await new Promise((r) => setTimeout(r, 50));
+        await waitForCondition(
+          () =>
+            receivedByMod.some((m) => m.type === "overlay:waypoint-hud-config" && m.config?.pinned === true) &&
+            receivedByMod.some((m) => m.type === "waypoint:active-sync" && m.target?.name === "Base") &&
+            liveChatEvents.length >= 1 &&
+            deathEvents.length >= 1,
+          2000,
+          5,
+          "phase 4 waypoint/chat/death sync",
+        );
 
         expect(receivedByMod.some((m) => m.type === "overlay:waypoint-hud-config" && m.config?.pinned === true)).toBe(true);
         expect(receivedByMod.some((m) => m.type === "waypoint:active-sync" && m.target?.name === "Base")).toBe(true);

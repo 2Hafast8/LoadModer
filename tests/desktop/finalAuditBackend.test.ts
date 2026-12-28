@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { waitForCondition } from "../helpers/waitFor.js";
 import crypto from "node:crypto";
 import net from "node:net";
 import os from "node:os";
@@ -261,7 +262,8 @@ describe("Final audit backend fixes", () => {
       expect(receivedJson.overlayRenderMode).toBeDefined();
       expect(receivedJson.blurMode).toBeDefined();
 
-      await new Promise((r) => setTimeout(r, 80));
+      await waitForCondition(() => disconnectCount >= 1, 2000, 5, "single disconnect");
+      await new Promise((r) => setTimeout(r, 50));
       expect(disconnectCount).toBe(1);
 
       await server.stop();

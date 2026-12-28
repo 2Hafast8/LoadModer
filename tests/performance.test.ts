@@ -1,4 +1,5 @@
 import {describe, it, expect, beforeEach} from "vitest";
+import { waitForCondition } from "./helpers/waitFor.js";
 import {MemoryCache} from "../src/api/cache.js";
 
 describe("Performance Improvements & Regression Suite", () => {
@@ -32,7 +33,7 @@ describe("Performance Improvements & Regression Suite", () => {
 
       expect(cache.get("short-lived")).toBe("halo");
 
-      await new Promise((resolve) => setTimeout(resolve, 25));
+      await waitForCondition(() => cache.get("short-lived") === undefined, 1000, 5, "cache TTL expiry");
 
       expect(cache.get("short-lived")).toBeUndefined();
     });
